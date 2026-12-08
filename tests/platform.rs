@@ -710,3 +710,335 @@ fn the_gateway_only_serves_an_approved_signed_policy() {
     let st = ws.json(&["policy", "status", "--format", "json"]);
     assert_eq!(h["policy_sha256"], st["policy_sha256"]);
 }
+
+/// A stand-in training command: writes weights, a healthy NeuralSurgeon run
+/// and the manifest `intelos train` reads.
+#[cfg(unix)]
+fn fake_trainer(ws: &Ws) -> String {
+    let script = ws.path().join("train.sh");
+    std::fs::write(
+        &script,
+        r#"#!/bin/sh
+set -e
+test -s "$INTELOS_TRAIN_DATA"
+mkdir -p "$INTELOS_OUT/ns/run-1"
+printf 'tuned weights v1' > "$INTELOS_OUT/weights.bin"
+cat > "$INTELOS_OUT/ns/run-1/meta.json" <<J
+{"format_version": 1, "name": "lora", "created": "2026-12-08T10:00:00", "steps": 100, "status": "ok", "error": null}
+J
+echo '[]' > "$INTELOS_OUT/ns/run-1/findings.json"
+cat > "$INTELOS_OUT/manifest.json" <<J
+{"weights": "$INTELOS_OUT/weights.bin", "neuralsurgeon_run": "$INTELOS_OUT/ns/run-1", "method": {"name": "lora"}}
+J
+"#,
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script.display().to_string()
+}
+
+#[cfg(unix)]
+#[test]
+fn fine_tunes_are_recorded_and_promoted_only_when_significantly_better() {
+    let s = stub();
+    // A lenient task the sloppy model (67%) passes, so it can be the incumbent.
+    let ws = Ws::new(
+        s.port,
+        r#"
+[[tasks]]
+name = "orders-lenient"
+system = "Extract the SKU and quantity as JSON with keys sku and quantity."
+dataset = "evals/orders.jsonl"
+metric = "json_fields"
+fields = ["sku", "quantity"]
+min_score = 0.5
+min_samples = 100
+"#,
+    );
+    let trainer = fake_trainer(&ws);
+    assert!(ws
+        .run(&[
+            "eval",
+            "--task",
+            "orders-lenient",
+            "--model",
+            "small-sloppy"
+        ])
+        .status
+        .success());
+    let o = ws.run(&[
+        "deploy",
+        "orders",
+        "--model",
+        "small-sloppy",
+        "--task",
+        "orders-lenient",
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+
+    // Training data that contains a test item is refused before anything runs.
+    let test0 = std::fs::read_to_string(ws.path().join("evals/orders.jsonl")).unwrap();
+    let mut train = String::new();
+    for i in 1..=50 {
+        train.push_str(
+            &json!({"id": format!("tr{i}"), "input": format!("Order SKU ZZ-{i:04} qty {i} please"),
+                               "expected": {"sku": format!("ZZ-{i:04}"), "quantity": i}})
+            .to_string(),
+        );
+        train.push('\n');
+    }
+    let leaked = format!(
+        "{train}{}\n",
+        test0
+            .lines()
+            .nth(7)
+            .unwrap()
+            .replace("\"id\":\"008\"", "\"id\":\"tr-x\"")
+    );
+    std::fs::write(ws.path().join("leaky.jsonl"), leaked).unwrap();
+    let o = ws.run(&[
+        "train",
+        "--task",
+        "orders-lenient",
+        "--base",
+        "small-sloppy",
+        "--as",
+        "small-tuned",
+        "--data",
+        "leaky.jsonl",
+        "--",
+        &trainer,
+    ]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(
+        text(&o).contains("contains 1 evaluation input"),
+        "{}",
+        text(&o)
+    );
+
+    // Clean data: the run is recorded with its NeuralSurgeon verdict.
+    std::fs::write(ws.path().join("train.jsonl"), &train).unwrap();
+    let o = ws.run(&[
+        "train",
+        "--task",
+        "orders-lenient",
+        "--base",
+        "small-sloppy",
+        "--as",
+        "small-tuned",
+        "--data",
+        "train.jsonl",
+        "--",
+        &trainer,
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let out = text(&o);
+    assert!(
+        out.contains("NeuralSurgeon #") && out.contains("PASS"),
+        "{out}"
+    );
+    let sha = out
+        .lines()
+        .find_map(|l| l.strip_prefix("sha256 = \""))
+        .unwrap()
+        .trim_end_matches('"')
+        .to_string();
+    let weights = out
+        .lines()
+        .find_map(|l| l.strip_prefix("weights = \""))
+        .unwrap()
+        .trim_end_matches('"')
+        .to_string();
+
+    // Register the fine-tune (served by the stand-in as the "good" model).
+    let cfg = ws.path().join("intelos.toml");
+    let mut c = std::fs::read_to_string(&cfg).unwrap();
+    c.push_str(&format!(
+        "\n[[models]]\nname = \"small-tuned\"\nprovider = \"office-gpu\"\nupstream = \"good\"\n\
+         weights = \"{weights}\"\nsha256 = \"{sha}\"\nbase = \"small-sloppy\"\n"
+    ));
+    std::fs::write(&cfg, c).unwrap();
+    // A changed policy blocks promotion until it is approved.
+    let o = ws.run(&[
+        "promote",
+        "orders",
+        "--candidate",
+        "small-tuned",
+        "--task",
+        "orders-lenient",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("not approved"), "{}", text(&o));
+    assert!(ws.run(&["policy", "approve"]).status.success());
+    assert!(ws
+        .run(&["eval", "--task", "orders-lenient", "--model", "small-tuned"])
+        .status
+        .success());
+
+    let o = ws.run(&[
+        "promote",
+        "orders",
+        "--candidate",
+        "small-tuned",
+        "--task",
+        "orders-lenient",
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert!(text(&o).contains("66 better, 0 worse"), "{}", text(&o));
+    let d = ws.json(&["deployments", "--format", "json"]);
+    assert_eq!(d["current"]["orders"]["model"], "small-tuned");
+
+    // Going back to the worse model is not a promotion.
+    let o = ws.run(&[
+        "promote",
+        "orders",
+        "--candidate",
+        "small-sloppy",
+        "--task",
+        "orders-lenient",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        text(&o).contains("not significantly better"),
+        "{}",
+        text(&o)
+    );
+}
+
+/// A stand-in for `cmesh`: `submit` runs every task locally, each in its own
+/// workspace with the --input files, like a worker would; `fetch` copies the
+/// collected file back. `FAKE_CMESH_DROP=k` loses shard k.
+#[cfg(unix)]
+fn fake_cmesh(dir: &Path) -> std::path::PathBuf {
+    let script = dir.join("cmesh");
+    std::fs::write(
+        &script,
+        r#"#!/usr/bin/env python3
+import json, os, shutil, subprocess, sys
+state = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jobs")
+args = sys.argv[1:]
+if args[0] == "submit":
+    rng, inputs, collect, cmd = None, [], [], None
+    i = 1
+    while i < len(args):
+        a = args[i]
+        if a == "--": cmd = " ".join(args[i + 1:]); break
+        if a == "--range": rng = args[i + 1]; i += 2; continue
+        if a == "--input": inputs.append(args[i + 1]); i += 2; continue
+        if a == "--collect": collect.append(args[i + 1]); i += 2; continue
+        if a in ("--name", "--attempts"): i += 2; continue
+        i += 1
+    lo, hi = map(int, rng.split(":"))
+    shutil.rmtree(os.path.join(state, "1"), ignore_errors=True)
+    drop = os.environ.get("FAKE_CMESH_DROP")
+    failed = 0
+    for t in range(lo, hi + 1):
+        w = os.path.join(state, "1", str(t)); os.makedirs(w, exist_ok=True)
+        for spec in inputs:
+            src, dest = spec.rsplit(":", 1)
+            os.makedirs(os.path.dirname(os.path.join(w, dest)) or w, exist_ok=True)
+            shutil.copy2(src, os.path.join(w, dest))
+        if drop == str(t): failed += 1; continue
+        env = dict(os.environ, CMESH_TASK_INDEX=str(t))
+        r = subprocess.run(cmd.replace("{i}", str(t)), shell=True, cwd=w, env=env)
+        failed += r.returncode != 0
+    n = hi - lo + 1
+    print(json.dumps({"id": 1, "total": n, "succeeded": n - failed, "failed": failed, "finished": True,
+                      "state": "failed" if failed else "succeeded", "exit_code": 2 if failed else 0}))
+    sys.exit(2 if failed else 0)
+if args[0] == "fetch":
+    out = args[args.index("--out") + 1]
+    root = os.path.join(state, args[1])
+    for t in os.listdir(root):
+        src = os.path.join(root, t, "intelos-shard.json")
+        if os.path.exists(src):
+            os.makedirs(os.path.join(out, t), exist_ok=True)
+            shutil.copy2(src, os.path.join(out, t, "intelos-shard.json"))
+    sys.exit(0)
+sys.exit(1)
+"#,
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script
+}
+
+#[cfg(unix)]
+#[test]
+fn evaluation_shards_across_a_mesh_and_merges_into_one_record() {
+    if Command::new("python3").arg("--version").output().is_err() {
+        eprintln!("skipped: python3 is needed for the stand-in cmesh");
+        return;
+    }
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let bin = tempfile::tempdir().unwrap();
+    let cmesh = fake_cmesh(bin.path());
+    // Pin some weights; each "worker" keeps its copy under INTELOS_WEIGHTS_ROOT.
+    let store = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(store.path().join("w")).unwrap();
+    std::fs::write(store.path().join("w/small.bin"), b"small weights").unwrap();
+    let pin = intelligenceos::evidence::sha256_hex(b"small weights");
+    let cfg = ws.path().join("intelos.toml");
+    let c = std::fs::read_to_string(&cfg).unwrap().replace(
+        "name = \"small\"\nprovider = \"office-gpu\"\nupstream = \"good\"\n",
+        &format!("name = \"small\"\nprovider = \"office-gpu\"\nupstream = \"good\"\nweights = \"w/small.bin\"\nsha256 = \"{pin}\"\n"),
+    );
+    std::fs::write(&cfg, c).unwrap();
+    assert!(ws.run(&["policy", "approve"]).status.success());
+
+    let mesh_eval = |extra_env: &[(&str, &str)]| {
+        let mut c = ws.cmd();
+        c.args([
+            "eval",
+            "--task",
+            "order-extraction",
+            "--model",
+            "small",
+            "--mesh",
+            "--shards",
+            "3",
+        ])
+        .env("INTELOS_CMESH", &cmesh)
+        .env("INTELOS_WEIGHTS_ROOT", store.path());
+        for (k, v) in extra_env {
+            c.env(k, v);
+        }
+        c.output().unwrap()
+    };
+
+    let o = mesh_eval(&[]);
+    assert!(o.status.success(), "{}", text(&o));
+    let seq = text(&o)
+        .lines()
+        .find_map(|l| l.strip_prefix("recorded #"))
+        .and_then(|l| l.split(':').next())
+        .unwrap()
+        .to_string();
+    let r = ws.json(&["show", &seq, "--format", "json"]);
+    assert_eq!(r["status"], "pass", "{r}");
+    assert_eq!(r["detail"]["result"]["n"], 200);
+    let shards = r["detail"]["execution"]["shards"].as_array().unwrap();
+    assert_eq!(shards.len(), 3);
+    let items: u64 = shards.iter().map(|s| s["items"].as_u64().unwrap()).sum();
+    assert_eq!(items, 200, "every item exactly once");
+
+    // A lost shard: never a pass, and the record says why.
+    let o = mesh_eval(&[("FAKE_CMESH_DROP", "1")]);
+    assert_eq!(o.status.code(), Some(3), "{}", text(&o));
+    assert!(
+        text(&o).contains("Shard 1 produced no results"),
+        "{}",
+        text(&o)
+    );
+
+    // A worker with different weights: refused, nothing recorded.
+    std::fs::write(store.path().join("w/small.bin"), b"other weights").unwrap();
+    let before = ws.json(&["log", "--format", "json", "-n", "1"]);
+    let o = mesh_eval(&[]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("different weights"), "{}", text(&o));
+    assert_eq!(ws.json(&["log", "--format", "json", "-n", "1"]), before);
+}

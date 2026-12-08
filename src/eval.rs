@@ -198,7 +198,7 @@ pub fn verdict(n: u64, ci: Interval, min_score: f64, min_samples: u64) -> Status
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct ItemResult {
     pub id: String,
     pub correct: bool,
@@ -226,12 +226,32 @@ pub async fn run(
     dataset: &Dataset,
     opts: &Options,
 ) -> Result<Outcome> {
-    let z = z_for(task.confidence)?;
     let items: Vec<&Item> = dataset
         .items
         .iter()
         .take(opts.limit.unwrap_or(usize::MAX))
         .collect();
+    let results = run_items(task, model, provider, clients, &items, opts.concurrency).await;
+    let mut extra = Summary::default();
+    if opts.limit.is_some_and(|l| l < dataset.items.len()) {
+        extra.limitations.push(format!(
+            "Limited run: {} of {} items.",
+            results.len(),
+            dataset.items.len()
+        ));
+    }
+    summarize(task, model, provider, dataset, results, extra)
+}
+
+/// Ask the provider about each item and score the answers.
+pub async fn run_items(
+    task: &TaskSpec,
+    model: &ModelSpec,
+    provider: &ProviderSpec,
+    clients: &Clients,
+    items: &[&Item],
+    concurrency: usize,
+) -> Vec<ItemResult> {
     let mut results: Vec<ItemResult> = stream::iter(items.iter().map(|item| async move {
         let body = json!({
             "model": model.upstream(),
@@ -277,10 +297,34 @@ pub async fn run(
             },
         }
     }))
-    .buffer_unordered(opts.concurrency.max(1))
+    .buffer_unordered(concurrency.max(1))
     .collect()
     .await;
     results.sort_by(|a, b| a.id.cmp(&b.id));
+    results
+}
+
+/// What a caller adds to an evaluation record beyond the measured results.
+#[derive(Default)]
+pub struct Summary {
+    pub limitations: Vec<String>,
+    /// Something went wrong outside the items (e.g. a shard was lost):
+    /// never better than inconclusive.
+    pub inconclusive: bool,
+    /// Merged into the record's detail (e.g. `execution`).
+    pub detail: Option<Value>,
+}
+
+/// Turn scored items into a `model_evaluation` record.
+pub fn summarize(
+    task: &TaskSpec,
+    model: &ModelSpec,
+    provider: &ProviderSpec,
+    dataset: &Dataset,
+    results: Vec<ItemResult>,
+    extra: Summary,
+) -> Result<Outcome> {
+    let z = z_for(task.confidence)?;
 
     let n = results.len() as u64;
     let successes = results.iter().filter(|r| r.correct).count() as u64;
@@ -295,11 +339,9 @@ pub async fn run(
     let mut limitations = vec![format!(
         "Measured on {n} held-out item(s) from one dataset; it does not show behaviour on other inputs."
     )];
-    if opts.limit.is_some_and(|l| l < dataset.items.len()) {
-        limitations.push(format!(
-            "Limited run: {n} of {} items.",
-            dataset.items.len()
-        ));
+    limitations.extend(extra.limitations);
+    if extra.inconclusive {
+        status = Status::combine(status, Status::Inconclusive);
     }
     if errors == n && n > 0 {
         // Nothing was actually measured.
@@ -326,7 +368,6 @@ pub async fn run(
     let failed_ids: Vec<&str> = results
         .iter()
         .filter(|r| !r.correct)
-        .take(50)
         .map(|r| r.id.as_str())
         .collect();
     let first_error = results.iter().find_map(|r| r.error.clone());
@@ -375,12 +416,22 @@ pub async fn run(
         "cost": {"usd_per_request": usd_per_request, "p50_latency_ms": p50},
         "binds": {"files": {abs_dataset.display().to_string(): dataset.sha256}},
         "limitations": limitations,
-        "generated_at": humantime::format_rfc3339_seconds(std::time::SystemTime::now()).to_string(),
+        "generated_at": humantime::format_rfc3339_nanos(std::time::SystemTime::now()).to_string(),
     });
-    // Each run is its own evidence, even with identical numbers.
+    let mut detail = detail;
+    if let (Value::Object(d), Some(Value::Object(x))) = (&mut detail, extra.detail) {
+        d.extend(x);
+    }
+    // Each run is its own evidence: the key covers the measured results and
+    // a nanosecond timestamp, so two runs can never be merged into one record.
+    let measured = serde_json::to_vec(&results)?;
     let payload = format!(
-        "{}\0{}\0{}\0{}",
-        task.name, model.name, dataset.sha256, detail["generated_at"]
+        "{}\0{}\0{}\0{}\0{}",
+        task.name,
+        model.name,
+        dataset.sha256,
+        detail["generated_at"],
+        sha256_hex(&measured)
     );
     Ok(Outcome {
         record: NewRecord {

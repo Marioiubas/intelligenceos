@@ -87,6 +87,8 @@ pub struct ModelSpec {
     /// it; an evaluation of different weights does not count for this model.
     pub sha256: Option<String>,
     pub license: Option<String>,
+    /// The model this one was fine-tuned from (lineage, shown by `models`).
+    pub base: Option<String>,
 }
 
 impl ModelSpec {
@@ -265,6 +267,13 @@ pub fn validate(
         }
         if let Some(h) = &m.sha256 {
             check_sha("model", &m.name, h)?;
+        }
+    }
+    for m in models {
+        if let Some(b) = &m.base {
+            if b == &m.name || !models.iter().any(|x| &x.name == b) {
+                bail!("model {:?} has unknown base model {:?}", m.name, b);
+            }
         }
     }
     let mut seen = BTreeSet::new();

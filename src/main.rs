@@ -136,10 +136,34 @@ enum Cmd {
         #[arg(long, short = 'j', default_value_t = 4)]
         concurrency: usize,
         /// Only the first N items (the record says so).
-        #[arg(long)]
+        #[arg(long, conflicts_with = "mesh")]
         limit: Option<usize>,
+        /// Split the items across a ComputeMesh cluster (cmesh on PATH or
+        /// $INTELOS_CMESH; CMESH_COORDINATOR, CMESH_FINGERPRINT, CMESH_ADMIN_TOKEN).
+        /// Each worker queries its own model server.
+        #[arg(long)]
+        mesh: bool,
+        /// Number of shards (ComputeMesh tasks) with --mesh.
+        #[arg(long, default_value_t = 2, requires = "mesh")]
+        shards: usize,
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
+    },
+    /// Run on a ComputeMesh worker by `eval --mesh`: evaluate one shard.
+    #[command(hide = true)]
+    EvalShard {
+        #[arg(long)]
+        task: String,
+        #[arg(long)]
+        model: String,
+        #[arg(long)]
+        shard: usize,
+        #[arg(long)]
+        of: usize,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, short = 'j', default_value_t = 4)]
+        concurrency: usize,
     },
     /// Explain where a request would be routed, without sending it.
     Route {
@@ -179,6 +203,40 @@ enum Cmd {
         model: String,
         #[arg(long)]
         task: Option<String>,
+    },
+    /// Fine-tune a model on task data with your training command, and record
+    /// the run: lineage, data digest, contamination check, NeuralSurgeon verdict.
+    /// The command runs with INTELOS_TRAIN_DATA, INTELOS_SYSTEM and INTELOS_OUT
+    /// set and must write INTELOS_OUT/manifest.json with "weights" (and
+    /// "neuralsurgeon_run").
+    Train {
+        #[arg(long)]
+        task: String,
+        /// Model it starts from.
+        #[arg(long)]
+        base: String,
+        /// Name for the new model.
+        #[arg(long = "as")]
+        name: String,
+        /// Training JSONL ({"id","input","expected"}); must not overlap the task's evaluation set.
+        #[arg(long)]
+        data: PathBuf,
+        #[arg(last = true, required = true)]
+        command: Vec<String>,
+    },
+    /// Replace an alias's model with a candidate only if, on the same evaluation
+    /// items, the candidate is significantly better (exact McNemar test).
+    Promote {
+        alias: String,
+        #[arg(long)]
+        candidate: String,
+        #[arg(long)]
+        task: String,
+        /// Significance level.
+        #[arg(long, default_value_t = 0.05)]
+        alpha: f64,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
     },
     /// Point a deployment alias back at the model it served before.
     Rollback { alias: String },
@@ -484,14 +542,34 @@ fn run(cli: Cli) -> Result<i32> {
             let ws = workspace(&cli.workspace)?;
             platform::models(&ws, hash, matches!(format, Format::Json))
         }
+        Cmd::EvalShard {
+            task,
+            model,
+            shard,
+            of,
+            out,
+            concurrency,
+        } => platform::eval_shard(&task, &model, shard, of, &out, concurrency),
         Cmd::Eval {
             task,
             model,
             concurrency,
             limit,
+            mesh,
+            shards,
             format,
         } => {
             let ws = workspace(&cli.workspace)?;
+            if mesh {
+                return platform::eval_mesh(
+                    &ws,
+                    &task,
+                    &model,
+                    shards,
+                    concurrency,
+                    matches!(format, Format::Json),
+                );
+            }
             platform::eval(
                 &ws,
                 &task,
@@ -534,6 +612,33 @@ fn run(cli: Cli) -> Result<i32> {
         Cmd::Deploy { alias, model, task } => {
             let ws = workspace(&cli.workspace)?;
             platform::deploy(&ws, &alias, &model, task)
+        }
+        Cmd::Train {
+            task,
+            base,
+            name,
+            data,
+            command,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::train(&ws, &task, &base, &name, &data, &command)
+        }
+        Cmd::Promote {
+            alias,
+            candidate,
+            task,
+            alpha,
+            format,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::promote(
+                &ws,
+                &alias,
+                &candidate,
+                &task,
+                alpha,
+                matches!(format, Format::Json),
+            )
         }
         Cmd::Rollback { alias } => {
             let ws = workspace(&cli.workspace)?;

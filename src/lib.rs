@@ -17,4 +17,5 @@ pub mod provider;
 pub mod render;
 pub mod router;
 pub mod spec;
+pub mod train;
 pub mod workspace;
