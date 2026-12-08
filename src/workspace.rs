@@ -25,6 +25,16 @@ pub struct Config {
     pub posture: PostureConfig,
     #[serde(default)]
     pub gate: GateConfig,
+    #[serde(default)]
+    pub codeproof: CodeproofConfig,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeproofConfig {
+    /// Approved codeproof.toml kept outside the verified project (relative to
+    /// the workspace root). Reports produced under any other config cannot pass.
+    pub approved_config: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -70,6 +80,15 @@ pub struct Workspace {
 impl Workspace {
     pub fn ledger_path(&self) -> PathBuf {
         self.root.join(DIR).join(LEDGER_FILE)
+    }
+
+    /// `[codeproof] approved_config`, resolved against the workspace root.
+    pub fn approved_codeproof_config(&self) -> Option<PathBuf> {
+        self.config
+            .codeproof
+            .approved_config
+            .as_ref()
+            .map(|p| self.root.join(p))
     }
 
     pub fn open_ledger(&self) -> Result<Ledger> {
@@ -155,6 +174,13 @@ max_age = "7d"
 # With an empty list the gate is the overall posture.
 require = []
 # require = ["codeproof", "neuralsurgeon/gpt-small", "computemesh/nightly-render"]
+
+[codeproof]
+# An approved codeproof.toml kept OUTSIDE the project under test. When set,
+# `intelos ingest codeproof` runs `codeproof check-proof --config <it>`, so a
+# report produced after an agent edited the project's own codeproof.toml
+# (its tests, thresholds or test_command) cannot pass.
+# approved_config = "policies/codeproof.toml"
 "#;
 
 #[cfg(test)]

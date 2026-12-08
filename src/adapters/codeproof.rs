@@ -27,6 +27,12 @@ pub struct Options {
     pub verify_key: Option<PathBuf>,
     /// Path of the `codeproof` binary (default: `codeproof` on PATH, or `$INTELOS_CODEPROOF`).
     pub binary: Option<PathBuf>,
+    /// An approved `codeproof.toml` kept outside the project. `check-proof
+    /// --config` then fails unless the report was produced under exactly this
+    /// configuration, so an agent that edits the project's own `codeproof.toml`
+    /// (for example to replace `test_command` with one that prints fake
+    /// PASSED lines) cannot produce a passing record.
+    pub approved_config: Option<PathBuf>,
 }
 
 /// Find the report: a JSON file, or a project directory containing `.codeproof/report.json`.
@@ -69,6 +75,9 @@ pub fn ingest(path: &Path, opts: &Options) -> Result<NewRecord> {
         if let Value::Object(map) = &mut record.detail {
             map.insert("check_proof".into(), json!({"skipped": true}));
         }
+        // Unverified evidence cannot pass (docs/INTEGRATION_SPEC.md §3 rule 2);
+        // a FAIL stays a fail.
+        record.status = Status::combine(record.status, Status::Inconclusive);
         record.title = format!("{} · integrity not checked", record.title);
     }
     Ok(record)
@@ -214,7 +223,12 @@ fn run_check_proof(project_root: &Path, opts: &Options) -> Result<CheckProof> {
         .arg("check-proof")
         .arg(project_root);
     if let Some(key) = &opts.verify_key {
-        cmd.arg("--verify-key").arg(key);
+        // --require-signature (CodeProof 0.8+) also rejects an unsigned report;
+        // --verify-key alone only checks a signature that is present.
+        cmd.arg("--verify-key").arg(key).arg("--require-signature");
+    }
+    if let Some(cfg) = &opts.approved_config {
+        cmd.arg("--config").arg(cfg);
     }
     let out = cmd.output().with_context(|| {
         format!(
@@ -233,6 +247,10 @@ fn run_check_proof(project_root: &Path, opts: &Options) -> Result<CheckProof> {
         detail: json!({
             "exit_code": code,
             "verify_key": opts.verify_key.as_ref().map(|p| p.display().to_string()),
+            "approved_config": opts.approved_config.as_ref().map(|p| p.display().to_string()),
+            "approved_config_sha256": opts.approved_config.as_ref()
+                .and_then(|p| std::fs::read(p).ok())
+                .map(|b| sha256_hex(&b)),
             "stdout_tail": tail(&out.stdout),
             "stderr_tail": tail(&out.stderr),
         }),

@@ -262,6 +262,9 @@ impl Server {
                         .get("check_proof")
                         .and_then(Value::as_bool)
                         .unwrap_or(true),
+                    // Only the workspace config can name the approved policy;
+                    // the agent calling this tool cannot supply its own.
+                    approved_config: self.ws.approved_codeproof_config(),
                     ..Default::default()
                 };
                 let a = self.ledger.append(codeproof::ingest(&path, &opts)?)?;

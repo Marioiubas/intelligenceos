@@ -110,7 +110,7 @@ $ intelos status
 | Command | Purpose |
 |---|---|
 | `intelos init [PATH]` | Create `.intelos/` (ledger) and `intelos.toml` |
-| `intelos ingest codeproof <PATH>` | Record a CodeProof report; runs `codeproof check-proof` first (`--verify-key` to require a signature, `--no-check-proof` to skip) |
+| `intelos ingest codeproof <PATH>` | Record a CodeProof report; runs `codeproof check-proof` first (`--verify-key` to require a signature, `--approved-config` to pin the project's policy, `--no-check-proof` to skip, which can then never pass) |
 | `intelos ingest neuralsurgeon <PATH>` | Record a run directory or a directory of runs (`--fail-on info\|warning\|error\|never`) |
 | `intelos ingest envelope <FILE\|->` | Record evidence from any other tool (below) |
 | `intelos record --source … --subject … --kind … --status … --title …` | Record evidence by hand or from a script |

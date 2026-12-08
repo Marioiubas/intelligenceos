@@ -183,6 +183,104 @@ fn failed_check_proof_turns_a_claimed_pass_into_inconclusive() {
         .contains("Digest Valid : NO"));
 }
 
+/// Write a report that claims PASS into `<ws>/proj/.codeproof/report.json`.
+fn claimed_pass_project(ws: &Ws) {
+    let mut report: Value = serde_json::from_slice(
+        &std::fs::read(fixtures().join("codeproof/report-fail.json")).unwrap(),
+    )
+    .unwrap();
+    report["verdict"] = json!("pass");
+    std::fs::create_dir_all(ws.path().join("proj/.codeproof")).unwrap();
+    std::fs::write(
+        ws.path().join("proj/.codeproof/report.json"),
+        serde_json::to_vec(&report).unwrap(),
+    )
+    .unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn approved_config_from_intelos_toml_is_passed_to_check_proof() {
+    // The attack this defends against (reproduced against CodeProof 0.8.0): an
+    // agent sets the project's test_command to print fake "PASSED" lines, so
+    // `codeproof verify` says PASS and `check-proof` alone still exits 0. With
+    // --config <approved>, check-proof reports "Config Fresh: NO" and exits 1.
+    let ws = Ws::new();
+    claimed_pass_project(&ws);
+    std::fs::create_dir_all(ws.path().join("policies")).unwrap();
+    std::fs::write(ws.path().join("policies/codeproof.toml"), "[project]\n").unwrap();
+    std::fs::write(
+        ws.path().join("intelos.toml"),
+        "[codeproof]\napproved_config = \"policies/codeproof.toml\"\n",
+    )
+    .unwrap();
+    let args_file = ws.path().join("args.txt");
+    let fake = ws.script(
+        "fake-codeproof",
+        &format!(
+            "echo \"$@\" > {}; case \"$*\" in *--config*) echo 'Config Fresh : NO'; exit 1;; esac; exit 0",
+            args_file.display()
+        ),
+    );
+    let out = ws
+        .cmd()
+        .env("INTELOS_CODEPROOF", &fake)
+        .args(["ingest", "codeproof", "proj"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", stderr(&out));
+    let args = std::fs::read_to_string(&args_file).unwrap();
+    assert!(
+        args.contains("--config") && args.contains("policies/codeproof.toml"),
+        "{args}"
+    );
+    let rec = ws.json(&["show", "1", "--format", "json"]);
+    assert_eq!(rec["status"], "inconclusive");
+    assert!(rec["detail"]["check_proof"]["approved_config_sha256"].is_string());
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_key_also_requires_a_signature() {
+    let ws = Ws::new();
+    claimed_pass_project(&ws);
+    let args_file = ws.path().join("args.txt");
+    let fake = ws.script(
+        "fake-codeproof",
+        &format!("echo \"$@\" > {}; exit 0", args_file.display()),
+    );
+    let out = ws
+        .cmd()
+        .env("INTELOS_CODEPROOF", &fake)
+        .args(["ingest", "codeproof", "proj", "--verify-key", "k.pem"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", stderr(&out));
+    let args = std::fs::read_to_string(&args_file).unwrap();
+    assert!(
+        args.contains("--verify-key k.pem --require-signature"),
+        "{args}"
+    );
+    assert_eq!(
+        ws.json(&["show", "1", "--format", "json"])["status"],
+        "pass"
+    );
+}
+
+#[test]
+fn skipping_check_proof_cannot_pass() {
+    let ws = Ws::new();
+    claimed_pass_project(&ws);
+    let out = ws.run(&["ingest", "codeproof", "proj", "--no-check-proof"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let rec = ws.json(&["show", "1", "--format", "json"]);
+    assert_eq!(rec["status"], "inconclusive");
+    assert!(rec["title"]
+        .as_str()
+        .unwrap()
+        .ends_with("integrity not checked"));
+}
+
 #[test]
 fn check_proof_is_on_by_default_and_needs_codeproof() {
     let ws = Ws::new();

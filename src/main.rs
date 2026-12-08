@@ -140,6 +140,10 @@ enum Ingest {
         /// Public key: also require a valid Ed25519 signature on the report.
         #[arg(long)]
         verify_key: Option<PathBuf>,
+        /// Approved codeproof.toml outside the project (default: [codeproof]
+        /// approved_config in intelos.toml). The report must have been produced under it.
+        #[arg(long, conflicts_with = "no_check_proof")]
+        approved_config: Option<PathBuf>,
     },
     /// A NeuralSurgeon run directory, or a directory of runs.
     Neuralsurgeon {
@@ -201,12 +205,14 @@ fn run(cli: Cli) -> Result<i32> {
                     subject,
                     no_check_proof,
                     verify_key,
+                    approved_config,
                 } => {
                     let opts = codeproof::Options {
                         subject,
                         check_proof: !no_check_proof,
                         verify_key,
                         binary: None,
+                        approved_config: approved_config.or_else(|| ws.approved_codeproof_config()),
                     };
                     print_appended(&ledger.append(codeproof::ingest(&path, &opts)?)?);
                 }

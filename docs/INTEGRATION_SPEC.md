@@ -127,11 +127,26 @@ Binding rules:
 | `signature.key_id`, `trust_score` | `detail.signed`, `signature_key_id`, title |
 | `schema_version, tool_version, generated_at, root_path, git_commit, diff_base, source_tree_hash, threshold_failures, inconclusive_gates, limitations` | copied into `detail` |
 
-**Integrity:**
-- By default Intelligence OS runs `codeproof --color never check-proof <project> [--verify-key K]`.
-- A non-zero exit combines the status with `inconclusive` and appends "· check-proof failed".
-- `--no-check-proof` records "· integrity not checked".
-- The binary path comes from `$INTELOS_CODEPROOF`, falling back to `codeproof` on `PATH`.
+**Integrity.** Intelligence OS runs `codeproof --color never check-proof <project>` by default, and folds the result into the record:
+
+| Option | What `check-proof` gets | Defends against |
+|---|---|---|
+| default | (nothing extra) | Edited report: digest mismatch; source, dependencies or project config changed since `verify` |
+| `--verify-key K` | `--verify-key K --require-signature` (CodeProof 0.8+) | Forged or recomputed reports. Anyone who can write the file can recompute an unsigned `proof_hash`. |
+| `--approved-config P`, or `[codeproof] approved_config` in `intelos.toml` | `--config P` | **An agent editing the project's own `codeproof.toml`** (below) |
+
+Outcomes:
+- A non-zero `check-proof` exit makes the record at best `inconclusive`, titled "· check-proof failed".
+- `--no-check-proof` is also at best `inconclusive`, titled "· integrity not checked".
+- The MCP tool always uses the workspace's `approved_config`. The calling agent cannot supply one.
+- The binary path is `$INTELOS_CODEPROOF`, falling back to `codeproof` on `PATH`.
+
+**Why `approved_config` matters.** The attack was reproduced against CodeProof 0.8.0:
+1. An agent sets the project's `test_command = "printf 'tests/test_calc.py::test_add_r1 PASSED\\n'"` while the real test fails.
+2. `codeproof verify` then reports PASS with the requirement `verified`/`tested`, and plain `check-proof` exits 0.
+3. With `--config <approved copy>`, `check-proof` reports `Config Fresh: NO` and exits 1, so Intelligence OS records `inconclusive`.
+
+Keep the approved copy outside the project, so the agent under test cannot write it, and review every change to it.
 
 **Compatibility promise.** Renaming or removing any field above in CodeProof's report is a breaking change for Intelligence OS. Adding fields is always safe.
 
@@ -253,8 +268,24 @@ JSON-RPC 2.0 over stdio, one message per line. Protocol versions 2025-06-18, 202
 - `kind` names in §7 are reserved for the shapes above. For experiments, use a different kind (`model_evaluation.x-myexperiment`).
 - Contract tests: every adapter should ship a golden fixture. This repo will add each sibling's fixture under `tests/fixtures/<source>/` and test against it, as it already does for CodeProof and NeuralSurgeon.
 
-## 11. Checklist for a new CodeProof adapter
+## 11. Known CodeProof gaps adapter authors must design around (audit of CodeProof 0.8.0, `main` e9b76b5)
 
+These are CodeProof-side issues, verified in the source. An adapter should not assume they are fixed.
+
+| Gap | Effect | Where | Fix proposed in CodeProof |
+|---|---|---|---|
+| Test results are parsed from the stdout of a free-form `test_command` | Fake `PASSED` lines become `tested` evidence (see §6) | `src/observed.rs` | CodeProof runs the runner itself and reads a structured report (JUnit XML / pytest JSON) |
+| The policy lives in the project's `codeproof.toml`. `check-proof` compares it with whatever is on disk unless `--config` is given | The agent under test can weaken its own gate | `src/artifact.rs:395-396` | `verify --policy <external>` plus `--expect-config-digest`, with the digest in the signed report |
+| `confirmed` is reached if *any* linked contract passes | A trivial `GET → 200` contract confirms a requirement | `src/verifier.rs:1196-1207` | Require mutation **and** contracts, and record which oracle confirmed it |
+| No JSON Schema for `report.json` | Readers rely on field names (§6) | `src/model.rs:838-877` | `schemas/report.v0.8.schema.json` with schema tests |
+| Contracts are exact-match only (`http`, `cli`, `sqlite`) | No numeric thresholds, sampling or confidence intervals | `src/config.rs:174-208` | A new `eval` contract kind that emits §7.1 |
+| Nothing for models or agents | §7 kinds must be produced by new code | none | `src/contracts/eval.rs`, `src/contracts/agent.rs` |
+| v0.8.0 is on `main` but not tagged or released | `uses: Marioiubas/codeproof@v0.8.0`, `install.sh v0.8.0` and `cargo install --tag v0.8.0` fail; `--require-signature` needs 0.8 | README:219 | Tag and release 0.8.0 |
+| Corpus figures (138 "assertionless" tests in ripgrep, 4,354 ignored returns in gson) are raw counts, not verified false positives | Precision on real repositories is unmeasured | `CHANGELOG.md:32-33` | Label a sample by hand and report precision |
+
+## 12. Checklist for a new CodeProof adapter
+
+- [ ] Policy, contracts and eval sets are read from an approved location outside the project under test, or bound in `binds.files`.
 - [ ] Emits a valid envelope (validate against `schemas/evidence-envelope.v1.schema.json`).
 - [ ] Never maps a crash, a parse failure, an empty run or a skipped integrity check to `pass`.
 - [ ] `binds.git` set; `binds.files` covers the eval set, contracts and policy.
