@@ -152,14 +152,19 @@ restricted = ["owned"]
 ```
 
 ```text
+$ intelos policy approve --by "ops lead" --key keys/policy.key
+recorded #1: policy 4bd1bc737c6a… approved (signed) by ops lead
+
 $ intelos eval --task order-extraction --model qwen-0.5b
-recorded #1: order-extraction · qwen-0.5b · json_fields 0.980 [0.950, 0.992] vs ≥ 0.8 · n=200 · PASS
+recorded #2: order-extraction · qwen-0.5b · json_fields 0.980 [0.950, 0.992] vs ≥ 0.8 · n=200 · PASS
 
 $ intelos deploy orders --model qwen-0.5b --task order-extraction
-recorded #2: deploy orders → qwen-0.5b for order-extraction (evidence #1)
+recorded #3: deploy orders → qwen-0.5b for order-extraction (evidence #2)
 
-$ intelos serve
+$ intelos serve --policy-key keys/policy.pub
 ```
+
+The policy is the digest of everything that decides routing in `intelos.toml`: providers, models, tasks, classes and gateway settings. `intelos serve` refuses to start unless the newest `policy_approval` in the ledger matches the file on disk; with `--policy-key` (or `$INTELOS_POLICY_KEYS`) the approval must also be signed by one of those Ed25519 keys. Every evaluation and deployment records the policy digest it ran under. Edit the file and the gateway will not start again until someone approves the change; `intelos policy status` shows what changed. Keys come from `intelos policy keygen keys/policy`; the trusted public keys are never read from `intelos.toml`, since anyone who can edit the policy could otherwise add their own.
 
 ```bash
 curl http://127.0.0.1:8787/v1/chat/completions \
@@ -180,6 +185,35 @@ Each decision is recorded in the ledger: class, model, location, tokens, latency
 
 The gateway listens on loopback by default. To listen on any other address it needs `[gateway] token_env`. The client's `Authorization` header is never passed to a provider; provider keys stay in the gateway's environment.
 
+## Personalize: fine-tune, then promote only on evidence
+
+```bash
+# Train on company data. intelos refuses training data that overlaps the task's
+# held-out set, runs the script, and records a training_run with the base model,
+# data digest, output weights digest and the NeuralSurgeon verdict of the run.
+intelos train --task ticket-routing --base qwen-0.5b --as qwen-0.5b-tickets \
+    --data train.jsonl -- python finetune.py --base models/qwen2.5-0.5b-instruct
+
+# Register the printed [[models]] entry, approve the policy, evaluate.
+intelos policy approve --by "ops lead"
+intelos eval --task ticket-routing --model qwen-0.5b-tickets
+
+# Replace the deployed model only if the candidate is significantly better on
+# the same items (one-sided exact McNemar test, default alpha 0.05).
+intelos promote tickets --candidate qwen-0.5b-tickets --task ticket-routing
+```
+
+`promote` needs a passing training run whose weights digest matches the candidate's pin, a passing full evaluation of the candidate, and a current evaluation of the incumbent on the same dataset digest. Two overlapping confidence intervals are not enough: it counts items only the candidate got right against items only the incumbent got right. [examples/ticket-routing](examples/ticket-routing) is a real run.
+
+## Evaluate on ComputeMesh
+
+```bash
+export CMESH_COORDINATOR=… CMESH_FINGERPRINT=… CMESH_ADMIN_TOKEN=…
+intelos eval --task order-extraction --model qwen-0.5b --mesh --shards 4
+```
+
+intelos submits one ComputeMesh job with a task per shard. It ships its own binary, `intelos.toml` and the pinned dataset; each worker evaluates every Nth item against its own model server, and the results are merged into one `model_evaluation` record that lists each shard, the worker and the endpoint it used. A worker's endpoint can be overridden with `INTELOS_PROVIDER_URL_<PROVIDER>` in the worker's environment. With `INTELOS_WEIGHTS_ROOT` set, a worker hashes its local copy of the weights, and a mismatch with the pin refuses the merge. A lost shard makes the result inconclusive rather than a smaller sample. This needs `cmesh` with `--json` (ComputeMesh branch `claude/intelos-integration`, to be released after 1.2.0).
+
 ## Commands
 
 | Command | Purpose |
@@ -196,9 +230,12 @@ The gateway listens on loopback by default. To listen on any other address it ne
 | `intelos show <SEQ>` | One record with full detail and hashes |
 | `intelos verify` | Recompute the hash chain; exit 1 on tampering |
 | `intelos models [--hash]` | Registered models, weight pins and evaluation status |
-| `intelos eval --task T --model M [-j 4] [--limit N]` | Evaluate a model on a task and record the result |
+| `intelos eval --task T --model M [-j 4] [--limit N] [--mesh --shards N]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh |
+| `intelos policy status` / `approve --by NAME [--key K]` / `keygen PREFIX` | Show, approve or sign the routing policy |
+| `intelos train --task T --base M --as NAME --data F -- <command>` | Run a fine-tune and record it with its lineage |
+| `intelos promote ALIAS --candidate M --task T [--alpha 0.05]` | Move an alias to a candidate only if it is significantly better on the same items |
 | `intelos route [--task T] [--class C] [--model M]` | Explain which model a request would go to, and why the others were rejected |
-| `intelos serve [--listen ADDR]` | OpenAI-compatible gateway |
+| `intelos serve [--listen ADDR] [--policy-key PUB]` | OpenAI-compatible gateway; refuses an unapproved policy |
 | `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases |
 | `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost |
 | `intelos mcp [--allow-write] [--allow-any-path]` | MCP server on stdio |

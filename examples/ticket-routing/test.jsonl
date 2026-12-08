@@ -1,0 +1,200 @@
+{"id": "t0001", "input": "Hi, How do I stop the automatic renewal? Lars", "expected": "CHURN-SAVE"}
+{"id": "t0002", "input": "Good morning, Can we add 39 users to our plan? What would it cost? Thanks, Sami", "expected": "SALES-UP"}
+{"id": "t0003", "input": "Good morning, We were charged twice for #77849. Could you refund the 198 euros? Chen", "expected": "BILLING-L1"}
+{"id": "t0004", "input": "Hello team, Our company card expired, how do I update the payment method? Cheers", "expected": "BILLING-L1"}
+{"id": "t0005", "input": "Good morning, Our company card expired, how do I update the payment method? Regards, Anna (Solano Foods)", "expected": "BILLING-L1"}
+{"id": "t0006", "input": "Good morning, Refund request: 1541 euros, order #45503. The item never worked properly. Cheers", "expected": "FIN-ESC"}
+{"id": "t0007", "input": "Good morning, We were charged twice for #90997. Could you refund the \u20ac1246? Regards, Femke (Solano Foods)", "expected": "FIN-ESC"}
+{"id": "t0008", "input": "Good morning, I lost my phone and can't get the 2FA code. - Sami", "expected": "ACCT-SEC"}
+{"id": "t0009", "input": "Dear support, The payment for #63769 failed. Can we pay by bank transfer instead? - Pia", "expected": "BILLING-L1"}
+{"id": "t0010", "input": "Hey, We were charged twice for #78359. Could you refund the \u20ac770? - Anna", "expected": "FIN-ESC"}
+{"id": "t0011", "input": "Hey, I would like my money back for #73123: EUR 73 in total. Regards, Kaja (Koster Tools)", "expected": "BILLING-L1"}
+{"id": "t0012", "input": "Hey, The invoice for #34037 has the wrong company name, it should be Rheinfeld GmbH. Regards, Quinn (Brightline BV)", "expected": "BILLING-L1"}
+{"id": "t0013", "input": "Hey, We ordered black but received white for #53022. Cheers", "expected": "LOGI-CLAIMS"}
+{"id": "t0014", "input": "Hello team, We need 35 more seats for the new team starting next month. Pia", "expected": "SALES-UP"}
+{"id": "t0015", "input": "Hi, The chairs arrived with a cracked panel (#24495). Photos attached. Cheers", "expected": "LOGI-CLAIMS"}
+{"id": "t0016", "input": "Hey, We keep hitting 429 Too Many Requests during the nightly sync. Emre", "expected": "PLAT-API"}
+{"id": "t0017", "input": "Good morning, Refund request: 1586 euros, order #32206. The item never worked properly. Best, Goran @ Nordvik AS", "expected": "FIN-ESC"}
+{"id": "t0018", "input": "Hey, Could you send a quote for the enterprise plan with SSO? Cheers", "expected": "SALES-UP"}
+{"id": "t0019", "input": "Dear support, Can you send me the tracking number for #84050? Thanks, Femke", "expected": "LOGI-TRACK"}
+{"id": "t0020", "input": "Hello team, We will not renew, the tool is too expensive for us now. Best, Mira @ Tidewater Ltd", "expected": "CHURN-SAVE"}
+{"id": "t0021", "input": "Hi, I can't log in, the password reset email never arrives. Regards, Jun (Nordvik AS)", "expected": "ACCT-SEC"}
+{"id": "t0022", "input": "Hello team, Our bank reversed the payment of \u20ac197 for #84259. What happens now? Regards, Femke (Uvalde Inc)", "expected": "FIN-ESC"}
+{"id": "t0023", "input": "Hello team, We keep hitting 429 Too Many Requests during the nightly sync. - Sami", "expected": "PLAT-API"}
+{"id": "t0024", "input": "Hi, We will not renew, the tool is too expensive for us now. Cheers", "expected": "CHURN-SAVE"}
+{"id": "t0025", "input": "The payment for #28897 failed. Can we pay by bank transfer instead? Omar", "expected": "BILLING-L1"}
+{"id": "t0026", "input": "Close our account and send the final invoice. Cheers", "expected": "CHURN-SAVE"}
+{"id": "t0027", "input": "Good morning, How do I rotate the API key without downtime? - Mira", "expected": "PLAT-API"}
+{"id": "t0028", "input": "Hey, I can't log in, the password reset email never arrives. Thanks, Emre", "expected": "ACCT-SEC"}
+{"id": "t0029", "input": "Dear support, We were charged twice for #41932. Could you refund the 110,00 EUR? Thanks, Goran", "expected": "BILLING-L1"}
+{"id": "t0030", "input": "Please refund EUR 42 for the replacement filters, we returned it last week (#30841). Best, Goran @ Pellegrini Srl", "expected": "BILLING-L1"}
+{"id": "t0031", "input": "Hi, How do I rotate the API key without downtime? Cheers", "expected": "PLAT-API"}
+{"id": "t0032", "input": "I lost my phone and can't get the 2FA code. Regards, Kaja (Quanta Labs)", "expected": "ACCT-SEC"}
+{"id": "t0033", "input": "Hey, We were charged twice for #82427. Could you refund the EUR 864? - Tess", "expected": "FIN-ESC"}
+{"id": "t0034", "input": "Hey, We are closing the company, please delete our account. - Tess", "expected": "CHURN-SAVE"}
+{"id": "t0035", "input": "When will the label printer ship? We need it before the 21th. Cheers", "expected": "LOGI-TRACK"}
+{"id": "t0036", "input": "Hi, Where is #15599? It was supposed to arrive on Monday. Thanks, Femke", "expected": "LOGI-TRACK"}
+{"id": "t0037", "input": "Good morning, Heads up: a chargeback of \u20ac740 is coming for #66265, the charge was not authorised. Thanks, Sami", "expected": "FIN-ESC"}
+{"id": "t0038", "input": "Hi, Please cancel our subscription at the end of the month. Jun", "expected": "CHURN-SAVE"}
+{"id": "t0039", "input": "Hi, My account is locked after too many attempts. Thanks, Goran", "expected": "ACCT-SEC"}
+{"id": "t0040", "input": "Hello team, Where can I download last month's invoices? Thanks, Omar", "expected": "BILLING-L1"}
+{"id": "t0041", "input": "Good morning, We are closing the company, please delete our account. Best, Femke @ Tidewater Ltd", "expected": "CHURN-SAVE"}
+{"id": "t0042", "input": "Hi, Webhooks for order.created are not reaching our endpoint any more. Thanks, Dalia", "expected": "PLAT-API"}
+{"id": "t0043", "input": "Good morning, We need 5 more seats for the new team starting next month. Regards, Femke (Vireo Health)", "expected": "SALES-UP"}
+{"id": "t0044", "input": "We get each webhook three times. Is the retry policy documented? Best, Dalia @ Uvalde Inc", "expected": "PLAT-API"}
+{"id": "t0045", "input": "Dear support, When will order ship? We need it before the 21th. - Omar", "expected": "LOGI-TRACK"}
+{"id": "t0046", "input": "Good morning, How do I rotate the API key without downtime? Cheers", "expected": "PLAT-API"}
+{"id": "t0047", "input": "Hi, What is the rate limit on the bulk import API? Best, Bram @ Brightline BV", "expected": "PLAT-API"}
+{"id": "t0048", "input": "Hi, The tracking link for #52646 has not updated in 5 days. Best, Tess @ Tidewater Ltd", "expected": "LOGI-TRACK"}
+{"id": "t0049", "input": "Hi, I would like my money back for #94873: \u20ac117 in total. Mira", "expected": "BILLING-L1"}
+{"id": "t0050", "input": "Hello team, Could you send a quote for the enterprise plan with SSO? - Sami", "expected": "SALES-UP"}
+{"id": "t0051", "input": "Hello team, My account is locked after too many attempts. Best, Anna @ Brightline BV", "expected": "ACCT-SEC"}
+{"id": "t0052", "input": "Hey, We get each webhook three times. Is the retry policy documented? Lars", "expected": "PLAT-API"}
+{"id": "t0053", "input": "Hi, I lost my phone and can't get the 2FA code. Tess", "expected": "ACCT-SEC"}
+{"id": "t0054", "input": "We are comparing vendors. What does the annual plan cost for 200 users? - Rosa", "expected": "SALES-UP"}
+{"id": "t0055", "input": "I would like my money back for #41203: EUR 40 in total. - Quinn", "expected": "BILLING-L1"}
+{"id": "t0056", "input": "Good morning, Where can I download last month's invoices? Best, Jun @ Quanta Labs", "expected": "BILLING-L1"}
+{"id": "t0057", "input": "Hey, The invoice for #13638 has the wrong company name, it should be Pellegrini Srl. Regards, Dalia (Tidewater Ltd)", "expected": "BILLING-L1"}
+{"id": "t0058", "input": "Hey, When will the router kit ship? We need it before the 27th. Cheers", "expected": "LOGI-TRACK"}
+{"id": "t0059", "input": "Hi, Could you send a quote for the enterprise plan with SSO? Thanks, Chen", "expected": "SALES-UP"}
+{"id": "t0060", "input": "Hello team, We will not renew, the tool is too expensive for us now. Sami", "expected": "CHURN-SAVE"}
+{"id": "t0061", "input": "Hey, How do I rotate the API key without downtime? Hana", "expected": "PLAT-API"}
+{"id": "t0062", "input": "Hey, Refund request: 145,00 EUR, order #49069. The item never worked properly. Cheers", "expected": "BILLING-L1"}
+{"id": "t0063", "input": "Hey, We get each webhook three times. Is the retry policy documented? - Bram", "expected": "PLAT-API"}
+{"id": "t0064", "input": "Our bank reversed the payment of 669,00 EUR for #16003. What happens now? Regards, Goran (Brightline BV)", "expected": "FIN-ESC"}
+{"id": "t0065", "input": "We were charged twice for #18942. Could you refund the EUR 2252? - Omar", "expected": "FIN-ESC"}
+{"id": "t0066", "input": "When will the replacement filters ship? We need it before the 8th. Rosa", "expected": "LOGI-TRACK"}
+{"id": "t0067", "input": "Dear support, We keep hitting 429 Too Many Requests during the nightly sync. Best, Chen @ Tidewater Ltd", "expected": "PLAT-API"}
+{"id": "t0068", "input": "Good morning, I can't log in, the password reset email never arrives. Cheers", "expected": "ACCT-SEC"}
+{"id": "t0069", "input": "Good morning, Could you send a quote for the enterprise plan with SSO? Thanks, Femke", "expected": "SALES-UP"}
+{"id": "t0070", "input": "Hey, Could you send a quote for the enterprise plan with SSO? - Chen", "expected": "SALES-UP"}
+{"id": "t0071", "input": "Hello team, Webhooks for order.created are not reaching our endpoint any more. Regards, Chen (Tidewater Ltd)", "expected": "PLAT-API"}
+{"id": "t0072", "input": "Good morning, The invoice for #18376 has the wrong company name, it should be Vireo Health. Cheers", "expected": "BILLING-L1"}
+{"id": "t0073", "input": "Good morning, How do I rotate the API key without downtime? Best, Jun @ Rheinfeld GmbH", "expected": "PLAT-API"}
+{"id": "t0074", "input": "Hey, How do we enforce two-factor authentication for the whole team? Thanks, Jun", "expected": "ACCT-SEC"}
+{"id": "t0075", "input": "Hey, We were charged twice for #16250. Could you refund the EUR 789? Dalia", "expected": "FIN-ESC"}
+{"id": "t0076", "input": "Dear support, My account is locked after too many attempts. - Sami", "expected": "ACCT-SEC"}
+{"id": "t0077", "input": "Our company card expired, how do I update the payment method? Thanks, Kaja", "expected": "BILLING-L1"}
+{"id": "t0078", "input": "Dear support, Can you resend the invoice for #23653? Our accountant needs the VAT number on it. Regards, Omar (Rheinfeld GmbH)", "expected": "BILLING-L1"}
+{"id": "t0079", "input": "When will the monitor arms ship? We need it before the 15th. Best, Rosa @ Solano Foods", "expected": "LOGI-TRACK"}
+{"id": "t0080", "input": "Close our account and send the final invoice. Lars", "expected": "CHURN-SAVE"}
+{"id": "t0081", "input": "Hello team, Could you send a quote for the enterprise plan with SSO? Regards, Mira (Koster Tools)", "expected": "SALES-UP"}
+{"id": "t0082", "input": "Dear support, We are closing the company, please delete our account. - Hana", "expected": "CHURN-SAVE"}
+{"id": "t0083", "input": "Hey, Heads up: a chargeback of 635 euros is coming for #68276, the charge was not authorised. Regards, Pia (Tidewater Ltd)", "expected": "FIN-ESC"}
+{"id": "t0084", "input": "Hey, Is there an estimated delivery date for #29376? Cheers", "expected": "LOGI-TRACK"}
+{"id": "t0085", "input": "Dear support, Is there an estimated delivery date for #88630? Thanks, Goran", "expected": "LOGI-TRACK"}
+{"id": "t0086", "input": "Hi, Please refund EUR 35 for the monitor arms, we returned it last week (#79404). Rosa", "expected": "BILLING-L1"}
+{"id": "t0087", "input": "Hi, Someone logged in to our account from another country last night. Best, Pia @ Pellegrini Srl", "expected": "ACCT-SEC"}
+{"id": "t0088", "input": "Hello team, My account is locked after too many attempts. Cheers", "expected": "ACCT-SEC"}
+{"id": "t0089", "input": "Hey, The invoice for #45498 has the wrong company name, it should be Vireo Health. Thanks, Ivo", "expected": "BILLING-L1"}
+{"id": "t0090", "input": "Good morning, We need 47 more seats for the new team starting next month. Best, Jun @ Tidewater Ltd", "expected": "SALES-UP"}
+{"id": "t0091", "input": "Dear support, We have opened a dispute with our card issuer about #19576 (45,00 EUR). Omar", "expected": "FIN-ESC"}
+{"id": "t0092", "input": "Hi, Wrong item delivered: #31568 contains someone else's package. Rosa", "expected": "LOGI-CLAIMS"}
+{"id": "t0093", "input": "Is there an estimated delivery date for #21833? Lars", "expected": "LOGI-TRACK"}
+{"id": "t0094", "input": "Good morning, What is the rate limit on the bulk import API? - Hana", "expected": "PLAT-API"}
+{"id": "t0095", "input": "Hi, The router kit arrived with a cracked panel (#43164). Photos attached. Rosa", "expected": "LOGI-CLAIMS"}
+{"id": "t0096", "input": "Hello team, Close our account and send the final invoice. Emre", "expected": "CHURN-SAVE"}
+{"id": "t0097", "input": "Good morning, Our company card expired, how do I update the payment method? Thanks, Chen", "expected": "BILLING-L1"}
+{"id": "t0098", "input": "Refund request: EUR 58, order #32489. The item never worked properly. Regards, Emre (Quanta Labs)", "expected": "BILLING-L1"}
+{"id": "t0099", "input": "How do I stop the automatic renewal? Regards, Sami (Solano Foods)", "expected": "CHURN-SAVE"}
+{"id": "t0100", "input": "Hey, Can we add 19 users to our plan? What would it cost? Best, Chen @ Brightline BV", "expected": "SALES-UP"}
+{"id": "t0101", "input": "Hey, The payment for #88893 failed. Can we pay by bank transfer instead? Thanks, Omar", "expected": "BILLING-L1"}
+{"id": "t0102", "input": "How do I rotate the API key without downtime? Best, Ivo @ Rheinfeld GmbH", "expected": "PLAT-API"}
+{"id": "t0103", "input": "Hello team, Is there an estimated delivery date for #30588? Thanks, Ivo", "expected": "LOGI-TRACK"}
+{"id": "t0104", "input": "We are comparing vendors. What does the annual plan cost for 200 users? Pia", "expected": "SALES-UP"}
+{"id": "t0105", "input": "Hey, We get each webhook three times. Is the retry policy documented? - Pia", "expected": "PLAT-API"}
+{"id": "t0106", "input": "Hi, Our bank reversed the payment of EUR 216 for #32354. What happens now? Cheers", "expected": "FIN-ESC"}
+{"id": "t0107", "input": "Can we add 54 users to our plan? What would it cost? - Ivo", "expected": "SALES-UP"}
+{"id": "t0108", "input": "Hi, How do I rotate the API key without downtime? Best, Femke @ Quanta Labs", "expected": "PLAT-API"}
+{"id": "t0109", "input": "What is the rate limit on the bulk import API? Rosa", "expected": "PLAT-API"}
+{"id": "t0110", "input": "How do I stop the automatic renewal? Cheers", "expected": "CHURN-SAVE"}
+{"id": "t0111", "input": "Hey, The replacement filters arrived with a cracked panel (#34444). Photos attached. Chen", "expected": "LOGI-CLAIMS"}
+{"id": "t0112", "input": "Hello team, We are comparing vendors. What does the annual plan cost for 200 users? Rosa", "expected": "SALES-UP"}
+{"id": "t0113", "input": "Hi, Can you resend the invoice for #76111? Our accountant needs the VAT number on it. Mira", "expected": "BILLING-L1"}
+{"id": "t0114", "input": "Dear support, Webhooks for order.created are not reaching our endpoint any more. Cheers", "expected": "PLAT-API"}
+{"id": "t0115", "input": "Good morning, We have opened a dispute with our card issuer about #94853 (54 euros). Thanks, Pia", "expected": "FIN-ESC"}
+{"id": "t0116", "input": "Hey, Could you send a quote for the enterprise plan with SSO? Femke", "expected": "SALES-UP"}
+{"id": "t0117", "input": "Hello team, Is there an estimated delivery date for #66873? Cheers", "expected": "LOGI-TRACK"}
+{"id": "t0118", "input": "Hey, We will not renew, the tool is too expensive for us now. Cheers", "expected": "CHURN-SAVE"}
+{"id": "t0119", "input": "Hello team, We were charged twice for #23278. Could you refund the 93 euros? Thanks, Pia", "expected": "BILLING-L1"}
+{"id": "t0120", "input": "Good morning, I can't log in, the password reset email never arrives. Rosa", "expected": "ACCT-SEC"}
+{"id": "t0121", "input": "Dear support, How do we enforce two-factor authentication for the whole team? Best, Sami @ Uvalde Inc", "expected": "ACCT-SEC"}
+{"id": "t0122", "input": "Hi, Our API key stopped working this morning, every call returns 401. Best, Chen @ Brightline BV", "expected": "PLAT-API"}
+{"id": "t0123", "input": "Dear support, We ordered black but received white for #76395. Cheers", "expected": "LOGI-CLAIMS"}
+{"id": "t0124", "input": "Hi, Webhooks for order.created are not reaching our endpoint any more. Cheers", "expected": "PLAT-API"}
+{"id": "t0125", "input": "Hi, I lost my phone and can't get the 2FA code. Thanks, Goran", "expected": "ACCT-SEC"}
+{"id": "t0126", "input": "Hey, We were charged twice for #94132. Could you refund the EUR 38? Regards, Noor (Nordvik AS)", "expected": "BILLING-L1"}
+{"id": "t0127", "input": "Hi, What is the rate limit on the bulk import API? - Lars", "expected": "PLAT-API"}
+{"id": "t0128", "input": "Hi, I lost my phone and can't get the 2FA code. Best, Emre @ Pellegrini Srl", "expected": "ACCT-SEC"}
+{"id": "t0129", "input": "Dear support, Our API key stopped working this morning, every call returns 401. Best, Ivo @ Brightline BV", "expected": "PLAT-API"}
+{"id": "t0130", "input": "Hello team, How do I stop the automatic renewal? Cheers", "expected": "CHURN-SAVE"}
+{"id": "t0131", "input": "Dear support, How do we enforce two-factor authentication for the whole team? Kaja", "expected": "ACCT-SEC"}
+{"id": "t0132", "input": "Hi, Close our account and send the final invoice. Best, Ivo @ Koster Tools", "expected": "CHURN-SAVE"}
+{"id": "t0133", "input": "Good morning, Please refund 1269,00 EUR for the monitor arms, we returned it last week (#69122). Best, Goran @ Brightline BV", "expected": "FIN-ESC"}
+{"id": "t0134", "input": "Can we add 59 users to our plan? What would it cost? Cheers", "expected": "SALES-UP"}
+{"id": "t0135", "input": "Hello team, We are closing the company, please delete our account. Cheers", "expected": "CHURN-SAVE"}
+{"id": "t0136", "input": "Dear support, We will not renew, the tool is too expensive for us now. Regards, Hana (Pellegrini Srl)", "expected": "CHURN-SAVE"}
+{"id": "t0137", "input": "Hey, Can we add 42 users to our plan? What would it cost? - Kaja", "expected": "SALES-UP"}
+{"id": "t0138", "input": "Good morning, What is the rate limit on the bulk import API? Dalia", "expected": "PLAT-API"}
+{"id": "t0139", "input": "Hi, Can we add 14 users to our plan? What would it cost? Noor", "expected": "SALES-UP"}
+{"id": "t0140", "input": "Hello team, We ordered black but received white for #44699. Cheers", "expected": "LOGI-CLAIMS"}
+{"id": "t0141", "input": "Dear support, How do I stop the automatic renewal? Regards, Sami (Rheinfeld GmbH)", "expected": "CHURN-SAVE"}
+{"id": "t0142", "input": "Close our account and send the final invoice. Thanks, Quinn", "expected": "CHURN-SAVE"}
+{"id": "t0143", "input": "Good morning, We are comparing vendors. What does the annual plan cost for 200 users? Regards, Lars (Brightline BV)", "expected": "SALES-UP"}
+{"id": "t0144", "input": "Hey, Where can I download last month's invoices? Thanks, Omar", "expected": "BILLING-L1"}
+{"id": "t0145", "input": "Dear support, We get each webhook three times. Is the retry policy documented? - Femke", "expected": "PLAT-API"}
+{"id": "t0146", "input": "Good morning, We were charged twice for #87494. Could you refund the \u20ac1350? Best, Omar @ Quanta Labs", "expected": "FIN-ESC"}
+{"id": "t0147", "input": "Hey, Could you send a quote for the enterprise plan with SSO? Dalia", "expected": "SALES-UP"}
+{"id": "t0148", "input": "Hi, The payment for #18107 failed. Can we pay by bank transfer instead? Thanks, Anna", "expected": "BILLING-L1"}
+{"id": "t0149", "input": "Hello team, The /orders endpoint returns 500 for some requests since yesterday. Best, Femke @ Vireo Health", "expected": "PLAT-API"}
+{"id": "t0150", "input": "Hello team, Could you send a quote for the enterprise plan with SSO? - Emre", "expected": "SALES-UP"}
+{"id": "t0151", "input": "Dear support, The box for #12148 was crushed and two parts are bent. Goran", "expected": "LOGI-CLAIMS"}
+{"id": "t0152", "input": "Hey, We were charged twice for #47622. Could you refund the 1289 euros? Thanks, Kaja", "expected": "FIN-ESC"}
+{"id": "t0153", "input": "Hey, I would like my money back for #50105: 85 euros in total. Tess", "expected": "BILLING-L1"}
+{"id": "t0154", "input": "Good morning, Wrong item delivered: #47848 contains someone else's package. Thanks, Chen", "expected": "LOGI-CLAIMS"}
+{"id": "t0155", "input": "The payment for #23060 failed. Can we pay by bank transfer instead? - Lars", "expected": "BILLING-L1"}
+{"id": "t0156", "input": "Hey, We are closing the company, please delete our account. - Quinn", "expected": "CHURN-SAVE"}
+{"id": "t0157", "input": "Hello team, When will the starter bundle ship? We need it before the 22th. Cheers", "expected": "LOGI-TRACK"}
+{"id": "t0158", "input": "Dear support, I can't log in, the password reset email never arrives. Regards, Dalia (Vireo Health)", "expected": "ACCT-SEC"}
+{"id": "t0159", "input": "Is there an estimated delivery date for #53846? Best, Ivo @ Uvalde Inc", "expected": "LOGI-TRACK"}
+{"id": "t0160", "input": "Is there an estimated delivery date for #69040? Regards, Femke (Koster Tools)", "expected": "LOGI-TRACK"}
+{"id": "t0161", "input": "Hi, Heads up: a chargeback of \u20ac177 is coming for #38885, the charge was not authorised. Dalia", "expected": "FIN-ESC"}
+{"id": "t0162", "input": "We will not renew, the tool is too expensive for us now. - Rosa", "expected": "CHURN-SAVE"}
+{"id": "t0163", "input": "Good morning, The box for #53365 was crushed and two parts are bent. Regards, Bram (Vireo Health)", "expected": "LOGI-CLAIMS"}
+{"id": "t0164", "input": "Hello team, The payment for #78717 failed. Can we pay by bank transfer instead? Cheers", "expected": "BILLING-L1"}
+{"id": "t0165", "input": "Can you send me the tracking number for #76846? - Femke", "expected": "LOGI-TRACK"}
+{"id": "t0166", "input": "Our API key stopped working this morning, every call returns 401. Cheers", "expected": "PLAT-API"}
+{"id": "t0167", "input": "Hello team, How do I rotate the API key without downtime? Thanks, Dalia", "expected": "PLAT-API"}
+{"id": "t0168", "input": "Dear support, We need 11 more seats for the new team starting next month. Regards, Jun (Nordvik AS)", "expected": "SALES-UP"}
+{"id": "t0169", "input": "Hey, What is the rate limit on the bulk import API? Best, Jun @ Pellegrini Srl", "expected": "PLAT-API"}
+{"id": "t0170", "input": "Hi, Please cancel our subscription at the end of the month. Thanks, Chen", "expected": "CHURN-SAVE"}
+{"id": "t0171", "input": "We will not renew, the tool is too expensive for us now. Cheers", "expected": "CHURN-SAVE"}
+{"id": "t0172", "input": "We are comparing vendors. What does the annual plan cost for 200 users? Regards, Omar (Rheinfeld GmbH)", "expected": "SALES-UP"}
+{"id": "t0173", "input": "Dear support, The payment for #33212 failed. Can we pay by bank transfer instead? Cheers", "expected": "BILLING-L1"}
+{"id": "t0174", "input": "Dear support, Where can I download last month's invoices? Cheers", "expected": "BILLING-L1"}
+{"id": "t0175", "input": "Dear support, How do I stop the automatic renewal? - Lars", "expected": "CHURN-SAVE"}
+{"id": "t0176", "input": "Wrong item delivered: #77118 contains someone else's package. Best, Hana @ Pellegrini Srl", "expected": "LOGI-CLAIMS"}
+{"id": "t0177", "input": "Hi, Can you resend the invoice for #55465? Our accountant needs the VAT number on it. Cheers", "expected": "BILLING-L1"}
+{"id": "t0178", "input": "We are comparing vendors. What does the annual plan cost for 200 users? - Pia", "expected": "SALES-UP"}
+{"id": "t0179", "input": "Hi, We get each webhook three times. Is the retry policy documented? Regards, Chen (Vireo Health)", "expected": "PLAT-API"}
+{"id": "t0180", "input": "Hey, The /orders endpoint returns 500 for some requests since yesterday. Best, Quinn @ Koster Tools", "expected": "PLAT-API"}
+{"id": "t0181", "input": "Hey, Can you send me the tracking number for #31854? Chen", "expected": "LOGI-TRACK"}
+{"id": "t0182", "input": "Hello team, What is the rate limit on the bulk import API? Femke", "expected": "PLAT-API"}
+{"id": "t0183", "input": "Dear support, Can we add 16 users to our plan? What would it cost? - Pia", "expected": "SALES-UP"}
+{"id": "t0184", "input": "Good morning, We are comparing vendors. What does the annual plan cost for 200 users? Thanks, Anna", "expected": "SALES-UP"}
+{"id": "t0185", "input": "Hey, The invoice for #58113 has the wrong company name, it should be Rheinfeld GmbH. Thanks, Ivo", "expected": "BILLING-L1"}
+{"id": "t0186", "input": "Good morning, Heads up: a chargeback of 54 euros is coming for #29132, the charge was not authorised. Rosa", "expected": "FIN-ESC"}
+{"id": "t0187", "input": "Hey, We were charged twice for #79829. Could you refund the EUR 1183? Regards, Rosa (Vireo Health)", "expected": "FIN-ESC"}
+{"id": "t0188", "input": "Dear support, We were charged twice for #16626. Could you refund the \u20ac1778? Thanks, Goran", "expected": "FIN-ESC"}
+{"id": "t0189", "input": "Good morning, The /orders endpoint returns 500 for some requests since yesterday. Regards, Emre (Vireo Health)", "expected": "PLAT-API"}
+{"id": "t0190", "input": "Hi, Our bank reversed the payment of \u20ac234 for #14560. What happens now? Cheers", "expected": "FIN-ESC"}
+{"id": "t0191", "input": "Dear support, My account is locked after too many attempts. Mira", "expected": "ACCT-SEC"}
+{"id": "t0192", "input": "Dear support, Please refund \u20ac1186 for the standing desk, we returned it last week (#21034). Cheers", "expected": "FIN-ESC"}
+{"id": "t0193", "input": "Hi, Wrong item delivered: #54239 contains someone else's package. Thanks, Ivo", "expected": "LOGI-CLAIMS"}
+{"id": "t0194", "input": "Hi, We are closing the company, please delete our account. Thanks, Quinn", "expected": "CHURN-SAVE"}
+{"id": "t0195", "input": "Can you send me the tracking number for #87301? Mira", "expected": "LOGI-TRACK"}
+{"id": "t0196", "input": "Hello team, Someone logged in to our account from another country last night. Thanks, Tess", "expected": "ACCT-SEC"}
+{"id": "t0197", "input": "Hi, Can you resend the invoice for #52288? Our accountant needs the VAT number on it. Regards, Bram (Nordvik AS)", "expected": "BILLING-L1"}
+{"id": "t0198", "input": "Hello team, Can you send me the tracking number for #27260? - Ivo", "expected": "LOGI-TRACK"}
+{"id": "t0199", "input": "Hey, Close our account and send the final invoice. Hana", "expected": "CHURN-SAVE"}
+{"id": "t0200", "input": "We get each webhook three times. Is the retry policy documented? Mira", "expected": "PLAT-API"}

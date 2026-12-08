@@ -15,16 +15,17 @@ What exists, what is next, and what each engine needs in order for Intelligence 
 | Router and gateway | OpenAI-compatible; data-class policy; fail closed; streaming; audit with no content; token auth |
 | Deployments | Aliases that need passing evidence; rollback re-checks |
 | Usage | Owned share, refusals, cost |
+| Signed policy | Policy digest, `policy approve` (optionally Ed25519-signed), gateway refuses an unapproved policy, digest recorded with every evaluation and deployment |
+| Personalization loop | `train` (contamination check, lineage, NeuralSurgeon verdict) and `promote` (paired exact McNemar test) |
+| Evaluation on ComputeMesh | `eval --mesh --shards N`, merged into one record, weights attested per worker |
 
 ## Next, in order
 
-1. **Frontier comparison on the order-extraction example.** This puts the economics claim on measured numbers: cost per correct extraction for owned vs external.
-2. **Signed policy.** Record a digest of `intelos.toml` in the ledger with each evaluation and deployment. The gateway refuses to start on an unrecorded policy.
-3. **Evaluation on ComputeMesh.** Shard `intelos eval` items across workers, so evaluating a 7B model is practical on a few workstations. This needs ComputeMesh items 1–3 below.
-4. **Personalization loop.** Run a NeuralSurgeon LoRA job, then a training report, then `intelos eval`, then deploy only if it beats the current model. This needs NeuralSurgeon items 1–4.
-5. **Agent contracts** (`agent_contract` evidence kind, already specified in INTEGRATION_SPEC §7.2): CodeProof checks of agent traces.
-6. **AegisQ in the gateway path.** A hybrid post-quantum TLS check on confidential providers, and a CBOM per deployment, once AegisQ has had its review.
-7. **Team:** ledger sync, dashboard, SSO. This waits until the pilot shows what customers use.
+1. **Frontier comparison on the example tasks.** Run the same datasets through a cheap frontier API with its best prompt, and publish cost per correct answer. Needs an API key. [PUBLIC_BENCHMARKS.md](PUBLIC_BENCHMARKS.md) summarises what public leaderboards already say and why they do not replace this.
+2. **Agent contracts** (`agent_contract` evidence kind, already specified in INTEGRATION_SPEC §7.2): CodeProof checks of agent traces.
+3. **Multi-machine ComputeMesh evidence.** The mesh evaluation has run on one host with two workers and two model servers; next is two real machines with a 7B model.
+4. **AegisQ in the gateway path.** A hybrid post-quantum TLS check on confidential providers, and a CBOM per deployment, once AegisQ has had its review.
+5. **Team:** ledger sync, dashboard, SSO. This waits until the pilot shows what customers use.
 
 ## What each engine needs
 
@@ -39,8 +40,8 @@ What exists, what is next, and what each engine needs in order for Intelligence 
 
 ### ComputeMesh (1.2.0)
 
-1. **Bug: a user cancel exits 0.** `exit_code()` in `src/bin/cmesh.rs:1087` returns 2 only for failures or a cancel reason. As a result, intelos records a cancelled job as `pass`. **This affects intelos today.**
-2. **`--json` / NDJSON** on submit, status, job and wait. Intelos currently scrapes `submitted job N` text.
+1. ~~**Bug: a user cancel exits 0.**~~ Fixed on branch `claude/intelos-integration`: exit 0 only when the job state is `succeeded`. Needs a release.
+2. ~~**`--json`** on submit, job and wait.~~ Done on the same branch; intelos's mesh evaluation uses it. `status --json` is still open.
 3. **A slim `computemesh-client` crate**, without the coordinator and rusqlite.
 4. **A service job kind** for model servers: restart policy, health probe and ports.
 5. **Worker telemetry:** GPU utilization, VRAM and temperature.
@@ -66,7 +67,8 @@ What exists, what is next, and what each engine needs in order for Intelligence 
 
 ## Known limitations of intelos itself
 
-- The ComputeMesh adapter inherits the cancel bug above. It can be fixed only properly on the ComputeMesh side.
+- With ComputeMesh 1.2.0 as released, the adapter records a user-cancelled job as `pass`. Use `cmesh` from the integration branch until it is released.
 - The gateway enforces policy only for traffic routed through it (see [THREAT_MODEL.md](THREAT_MODEL.md)).
 - Evaluations are single-turn chat. There is no tool-use or multi-turn evaluation yet.
-- The demo's only real model is CPU-only and 0.5B, run on synthetic data.
+- The demos use one CPU-only 0.5B model on synthetic data.
+- The policy trust root is whoever holds the signing key and the list of trusted public keys given to `serve`. Key rotation and multi-party approval are not implemented.

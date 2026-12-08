@@ -62,12 +62,13 @@ Adapters read artifacts. They never reimplement the tool.
 |---|---|---|---|---|
 | CodeProof | `.codeproof/report.json` (schema 0.4+) | verdict `pass` and `check-proof` OK | verdict `fail` | any other verdict, or `codeproof check-proof` fails (digest, freshness, signature) |
 | NeuralSurgeon | run dir: `meta.json`, `findings.json` | analyzed, no finding ≥ `--fail-on` (default `warning`, like `neuralsurgeon check`) | finding ≥ threshold, or run status `error` | never analyzed, or still `running` |
-| ComputeMesh | wraps `cmesh submit --wait` / `cmesh wait` | exit 0 | exit 2 (task failed or job cancelled) | any other exit (no connection, bad arguments) |
+| ComputeMesh | wraps `cmesh submit --wait` / `cmesh wait` | exit 0 (every task succeeded) | exit 2 (a task failed, or the job was cancelled) | any other exit (no connection, bad arguments) |
 | Envelope | JSON: `source, subject, kind, status, title, detail` | as given | as given | as given |
 
 Details:
 - `cmesh submit` without `--wait` is recorded as `info`. Other `cmesh` subcommands pass through unrecorded.
 - `cmesh`'s exit code is returned unchanged, so existing scripts keep working.
+- ComputeMesh 1.2.0 exits 0 for a job a user cancelled, which intelos would record as `pass`. The fix (exit 0 only when the job state is `succeeded`) is on ComputeMesh branch `claude/intelos-integration`; use a `cmesh` built from it.
 - NeuralSurgeon runs in a directory are ingested in `meta.json` `created` order, so the newest run of a name becomes the latest evidence.
 - `codeproof check-proof` runs by default. `--no-check-proof` skips it, and the record is then titled "integrity not checked".
 - `INTELOS_CODEPROOF` and `INTELOS_CMESH` override the binary paths.
@@ -143,3 +144,26 @@ The router applies its rules in this order:
 3. **Tie-breaks:** owned before external, then by name.
 
 If no model passes the hard constraints, the request is refused with every model's reasons. The evidence kinds are specified in [INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §7, and the threats in [THREAT_MODEL.md](THREAT_MODEL.md).
+
+### Signed policy
+
+`src/policy.rs`. The policy digest is SHA-256 over the canonical JSON of `{providers, models, tasks, policy, gateway}` from `intelos.toml`; posture and gate settings are excluded because they do not decide routing. `intelos policy approve` appends a `policy_approval` record (source `intelos`, subject `policy`) holding the digest, the approver as given, the full policy document, and optionally an Ed25519 signature over `"intelligence.os/policy/v1\n" + digest` with the public key. Only the newest approval counts, so approving an older policy again is how a change is reverted.
+
+`intelos serve` computes the digest at start and refuses to serve if the newest approval does not match, or if trusted keys were given (`--policy-key`, `$INTELOS_POLICY_KEYS`) and the approval is not signed by one of them. `eval`, `deploy`, `rollback` and `promote` record the digest in `detail.policy`; `deploy`, `rollback` and `promote` refuse an unapproved policy.
+
+### Personalization loop
+
+`src/train.rs`. `intelos train` loads the task's evaluation set and the training file, and refuses to run if any evaluation item appears in the training data (input text compared after collapsing whitespace and case, or the same id). It then runs the given command with `INTELOS_TRAIN_DATA`, `INTELOS_SYSTEM`, `INTELOS_OUT`, `INTELOS_TASK` and `INTELOS_BASE_MODEL` set. The command writes `INTELOS_OUT/manifest.json` naming the weights and the NeuralSurgeon run directory. intelos hashes the weights, ingests the NeuralSurgeon run, and records a `training_run`: pass only if the command exited 0, weights exist and NeuralSurgeon found nothing at warning or above; inconclusive if there was no NeuralSurgeon run.
+
+`intelos promote ALIAS --candidate M` moves a deployment only if every one of these holds:
+1. the policy is approved;
+2. the candidate has a passing evaluation on the full dataset;
+3. the incumbent has a current evaluation on the same dataset digest;
+4. if the candidate declares `base`, a passing `training_run` produced exactly its pinned weights;
+5. on the paired items, the one-sided exact McNemar test (wins vs losses, Binomial(n, ½)) gives p < alpha (default 0.05).
+
+The comparison is recorded in the deployment's `detail.promotion`.
+
+### Evaluation on ComputeMesh
+
+`intelos eval --mesh --shards N` submits one job, `cmesh submit --json --wait --range 0:N-1`, with the intelos binary, `intelos.toml` and the dataset as inputs. Task *i* runs the hidden `intelos eval-shard`, which evaluates items *i*, *i+N*, … and writes `intelos-shard.json`: its item results, the dataset digest, the worker's hostname, the endpoint used, and the weights digest if `INTELOS_WEIGHTS_ROOT` is set. The coordinator side fetches the outputs and merges them into one `model_evaluation`. The merge refuses shards that evaluated a different dataset or weights digest. A missing shard makes the result inconclusive, because a sample that lost a deterministic slice is not a random sample.

@@ -23,6 +23,7 @@ python -m llama_cpp.server --model models/qwen2.5-0.5b-instruct-q4_k_m.gguf \
 
 intelos init .                     # keeps the intelos.toml in this folder
 intelos models --hash              # weights match the pinned sha256?
+intelos policy approve --by "$USER"  # the gateway serves only an approved policy
 intelos eval --task order-extraction --model qwen-0.5b
 intelos deploy orders --model qwen-0.5b --task order-extraction
 intelos serve                      # http://127.0.0.1:8787/v1
@@ -98,6 +99,25 @@ ledger OK: 6 records, chain intact
 ```
 
 The audit records contain the decision, class, model, location, token counts and latency. They contain no prompt text. Searching the ledger for the IBAN, the customer name or the product code that were sent finds nothing.
+
+## The same evaluation on ComputeMesh
+
+A ComputeMesh coordinator and two workers, `workstation-a` and `workstation-b`, each with one slot and its own llama.cpp server (`:8081`, and `:8083` through `INTELOS_PROVIDER_URL_WORKSTATION`). Both workers ran on one 4-vCPU host, so this shows the mechanics, not a speed-up. `INTELOS_WEIGHTS_ROOT` points each worker at its copy of the GGUF, so each shard attests the weights it served.
+
+```text
+$ export CMESH_COORDINATOR=127.0.0.1:7878 CMESH_FINGERPRINT=sha256:fd6e… CMESH_ADMIN_TOKEN=…
+$ intelos eval --task order-extraction --model qwen-0.5b --mesh --shards 4
+evaluating qwen-0.5b on order-extraction: 200 items in 4 shards on ComputeMesh ...
+inputs sha256:283a826e…: uploaded 111.8 MiB, skipped 0 B already on the coordinator (deduplicated per whole file)
+submitted job 1 (4 tasks)
+recorded #8: order-extraction · qwen-0.5b · json_fields 0.980 [0.950, 0.992] vs ≥ 0.8 · n=200 · PASS
+  shard 0 vm: 50 items, 49 correct (http://127.0.0.1:8083/v1)
+  shard 1 vm: 50 items, 47 correct (http://127.0.0.1:8081/v1)
+  shard 2 vm: 50 items, 50 correct (http://127.0.0.1:8081/v1)
+  shard 3 vm: 50 items, 50 correct (http://127.0.0.1:8083/v1)
+```
+
+The merged score is identical to the single-machine run (greedy decoding, same weights). `vm` is the host name, the same for both workers here. The 111.8 MiB upload is mostly the debug `intelos` binary; ComputeMesh caches inputs by digest, so a second run uploads nothing new.
 
 ## What this does not show
 

@@ -22,6 +22,10 @@ Scope: `intelos serve`, `intelos eval`, `intelos deploy`, and the ledger they wr
 | Unauthenticated network access | `serve` refuses a non-loopback listen address unless `gateway.token_env` is set. Tokens are compared in constant time. | `tests/platform.rs` public listen |
 | Owned traffic leaks through an HTTP proxy | Clients for loopback providers ignore proxy settings. | `provider.rs` unit test |
 | Audit trail leaks content | Audit records hold class, model, location, decision, token counts, latency and cost. They hold no text and no hash of the text, since a hash of a short prompt can be brute-forced. | `tests/platform.rs` no content leak; checked again in the real demo |
+| The policy is edited to send restricted data to a new external provider | The gateway refuses to start unless the newest `policy_approval` matches the policy digest; with `--policy-key` the approval must be signed by a trusted Ed25519 key that is not read from `intelos.toml`. Evaluations and deployments record the digest they ran under. | `tests/platform.rs` approved signed policy |
+| A fine-tune is evaluated on data it was trained on | `intelos train` refuses training data that shares an input or id with the evaluation set. | `train.rs` unit test, `tests/platform.rs` |
+| A worse or merely lucky fine-tune replaces the deployed model | `promote` needs a significant paired improvement on the same items, and the training run that produced exactly the candidate's pinned weights. | `train.rs` unit tests, `tests/platform.rs` |
+| A mesh worker evaluates different weights or a different dataset | Each shard reports the dataset digest and, with `INTELOS_WEIGHTS_ROOT`, the weights digest; the merge refuses a mismatch. A missing shard is inconclusive. | `tests/platform.rs` mesh test |
 | Audit records edited after the fact | Hash-chained ledger; SQLite triggers block UPDATE/DELETE; `intelos verify`. | `ledger.rs` tests |
 
 ## What it does not guarantee
@@ -29,7 +33,9 @@ Scope: `intelos serve`, `intelos eval`, `intelos deploy`, and the ledger they wr
 - **The gateway is not a network boundary.** Code that calls `api.openai.com` directly bypasses it. Pair it with egress firewall rules that allow external AI hosts only from the gateway machine.
 - **The data class is declared, not detected.** A client that labels restricted data as `public` is believed. Content classification (DLP) is not implemented. Set the default class (`confidential`) so that forgetting the header is safe.
 - **`owned` is a label.** Intelligence OS trusts the configuration's claim that a provider runs on owned hardware. A misconfigured `base_url` defeats the policy. Remote owned providers should use TLS on a private network.
-- **Anyone who can edit `intelos.toml` can change the policy.** Policy changes are not signed or recorded in the ledger yet (roadmap).
+- **Policy approval is only as strong as its keys.** Without `--policy-key`, anyone with write access to the workspace can run `policy approve`, and the approval only records who they said they were. With keys, the trust root is the signing key and whoever controls the gateway's start command (which lists trusted keys). There is no multi-party approval or key rotation yet.
+- **The policy is checked when the gateway starts.** A gateway that is already running keeps the policy it started with; restart it to pick up a change.
+- **A mesh worker is trusted to report what it ran.** The weights digest is computed by the worker itself; a compromised worker can lie. ComputeMesh does not yet isolate jobs from each other (no cgroups, see ROADMAP).
 - **Evaluation measures the dataset, not the world.** A passing evaluation means that the model clears the bar on these items, at this confidence. A dataset that does not represent production traffic produces a misleading pass.
 - **A ledger file that is replaced or truncated** is detected only if the head hash is kept elsewhere (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 - **No rate limiting or per-client quotas yet.**

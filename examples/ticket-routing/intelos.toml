@@ -1,0 +1,41 @@
+# Example Intelligence OS workspace: routing support tickets to one
+# company's own queues. The base model is fine-tuned on the company's past
+# tickets, and the fine-tune replaces it only if it is measurably better on
+# held-out tickets. See README.md in this folder.
+
+[posture]
+max_age = "7d"
+
+# Owned: serve_hf.py on this machine (same runtime and precision for the base
+# model and its fine-tunes, so the comparison is fair).
+[[providers]]
+name = "workstation"
+base_url = "http://127.0.0.1:8091/v1"
+location = "owned"
+timeout = "120s"
+
+[[models]]
+name = "qwen-0.5b"
+provider = "workstation"
+upstream = "qwen2.5-0.5b-instruct"
+weights = "models/qwen2.5-0.5b-instruct/model.safetensors"
+sha256 = "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe"
+license = "apache-2.0"
+
+[[tasks]]
+name = "ticket-routing"
+system = "Route the customer support ticket to exactly one queue: BILLING-L1, FIN-ESC, LOGI-CLAIMS, LOGI-TRACK, PLAT-API, ACCT-SEC, SALES-UP, CHURN-SAVE. Answer with the queue code only."
+dataset = "test.jsonl"
+dataset_sha256 = "e39ce4c42abcc04fb28e06becddc1cae47e79f27d68fe7541f1996e9cc31907e"
+metric = "exact_match"
+min_score = 0.85
+min_samples = 150
+max_tokens = 8
+
+[policy]
+default_class = "confidential"
+
+[policy.classes]
+public = ["owned", "confidential", "external"]
+confidential = ["owned", "confidential"]
+restricted = ["owned"]
