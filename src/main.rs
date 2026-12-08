@@ -1,3 +1,5 @@
+mod platform;
+
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -112,6 +114,73 @@ enum Cmd {
     },
     /// Recompute the ledger's hash chain; exit 1 if anything was tampered with.
     Verify {
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Declared models, their providers, locations and evaluations.
+    Models {
+        /// Hash each model's weights file and compare it with its pinned sha256.
+        #[arg(long)]
+        hash: bool,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Evaluate a model on a task's held-out dataset and record the result.
+    /// Exits 0 (pass), 1 (fail) or 3 (inconclusive).
+    Eval {
+        #[arg(long)]
+        task: String,
+        #[arg(long)]
+        model: String,
+        /// Concurrent requests.
+        #[arg(long, short = 'j', default_value_t = 4)]
+        concurrency: usize,
+        /// Only the first N items (the record says so).
+        #[arg(long)]
+        limit: Option<usize>,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Explain where a request would be routed, without sending it.
+    Route {
+        #[arg(long)]
+        task: Option<String>,
+        /// Data class (default: [policy] default_class).
+        #[arg(long = "class")]
+        data_class: Option<String>,
+        /// Model name or deployment alias (default: any).
+        #[arg(long)]
+        model: Option<String>,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Run the policy-enforcing, OpenAI-compatible inference gateway.
+    Serve {
+        /// HOST:PORT (default: [gateway] listen, 127.0.0.1:8787).
+        #[arg(long)]
+        listen: Option<String>,
+    },
+    /// Point a deployment alias at a model. Requires the model's current
+    /// evaluation on the task to pass.
+    Deploy {
+        alias: String,
+        #[arg(long)]
+        model: String,
+        #[arg(long)]
+        task: Option<String>,
+    },
+    /// Point a deployment alias back at the model it served before.
+    Rollback { alias: String },
+    /// Current deployments and their history.
+    Deployments {
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// What the gateway served: requests by location and class, refusals, cost.
+    Usage {
+        /// Only requests newer than this, e.g. 24h.
+        #[arg(long)]
+        since: Option<String>,
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
     },
@@ -374,6 +443,56 @@ fn run(cli: Cli) -> Result<i32> {
                 }
             }
             Ok(if v.ok { 0 } else { 1 })
+        }
+        Cmd::Models { hash, format } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::models(&ws, hash, matches!(format, Format::Json))
+        }
+        Cmd::Eval {
+            task,
+            model,
+            concurrency,
+            limit,
+            format,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::eval(
+                &ws,
+                &task,
+                &model,
+                concurrency,
+                limit,
+                matches!(format, Format::Json),
+            )
+        }
+        Cmd::Route {
+            task,
+            data_class,
+            model,
+            format,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::route(&ws, task, data_class, model, matches!(format, Format::Json))
+        }
+        Cmd::Serve { listen } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::serve(ws, listen)
+        }
+        Cmd::Deploy { alias, model, task } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::deploy(&ws, &alias, &model, task)
+        }
+        Cmd::Rollback { alias } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::rollback(&ws, &alias)
+        }
+        Cmd::Deployments { format } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::deployments(&ws, matches!(format, Format::Json))
+        }
+        Cmd::Usage { since, format } => {
+            let ws = workspace(&cli.workspace)?;
+            platform::usage(&ws, since, matches!(format, Format::Json))
         }
         Cmd::Mcp {
             allow_write,

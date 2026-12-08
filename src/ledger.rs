@@ -405,6 +405,20 @@ mod tests {
     }
 
     #[test]
+    fn floats_in_detail_verify_after_reading_back() {
+        // Regression: without serde_json's exact float parsing, some floats
+        // (such as a Wilson interval bound) read back one ulp off, and
+        // `verify` reported an untouched record as tampered.
+        let mut l = Ledger::open_in_memory().unwrap();
+        let xs: Vec<f64> = (1..2000).map(|i| (i as f64 * 0.7919).sin() / 3.0).collect();
+        let mut r = rec("s", Status::Info, "floats");
+        r.detail = serde_json::json!({"xs": xs, "sum": 0.1 + 0.2});
+        l.append(r).unwrap();
+        let v = l.verify().unwrap();
+        assert!(v.ok, "{:?}", v.error);
+    }
+
+    #[test]
     fn chain_links_and_verifies() {
         let mut l = Ledger::open_in_memory().unwrap();
         let a = l

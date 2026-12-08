@@ -13,6 +13,7 @@ use serde::Deserialize;
 
 use crate::ledger::Ledger;
 use crate::posture::Requirement;
+use crate::spec::{GatewayConfig, ModelSpec, PolicySpec, ProviderSpec, TaskSpec};
 
 pub const DIR: &str = ".intelos";
 pub const LEDGER_FILE: &str = "ledger.db";
@@ -27,6 +28,16 @@ pub struct Config {
     pub gate: GateConfig,
     #[serde(default)]
     pub codeproof: CodeproofConfig,
+    #[serde(default)]
+    pub providers: Vec<ProviderSpec>,
+    #[serde(default)]
+    pub models: Vec<ModelSpec>,
+    #[serde(default)]
+    pub tasks: Vec<TaskSpec>,
+    #[serde(default)]
+    pub policy: PolicySpec,
+    #[serde(default)]
+    pub gateway: GatewayConfig,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -64,6 +75,18 @@ impl Config {
     pub fn requirements(&self) -> Result<Vec<Requirement>> {
         self.gate.require.iter().map(|r| r.parse()).collect()
     }
+
+    pub fn provider(&self, name: &str) -> Option<&ProviderSpec> {
+        self.providers.iter().find(|p| p.name == name)
+    }
+
+    pub fn model(&self, name: &str) -> Option<&ModelSpec> {
+        self.models.iter().find(|m| m.name == name)
+    }
+
+    pub fn task(&self, name: &str) -> Option<&TaskSpec> {
+        self.tasks.iter().find(|t| t.name == name)
+    }
 }
 
 pub fn parse_duration(s: &str) -> Result<Duration> {
@@ -89,6 +112,11 @@ impl Workspace {
             .approved_config
             .as_ref()
             .map(|p| self.root.join(p))
+    }
+
+    /// Resolve a path from intelos.toml against the workspace root.
+    pub fn resolve(&self, p: &Path) -> PathBuf {
+        self.root.join(p)
     }
 
     pub fn open_ledger(&self) -> Result<Ledger> {
@@ -140,6 +168,13 @@ impl Workspace {
         // Validate eagerly so a typo fails every command, not just `gate`.
         config.max_age()?;
         config.requirements()?;
+        crate::spec::validate(
+            &config.providers,
+            &config.models,
+            &config.tasks,
+            &config.policy,
+        )
+        .with_context(|| format!("in {}", cfg_path.display()))?;
         Ok(Self { root, config })
     }
 

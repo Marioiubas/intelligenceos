@@ -6,9 +6,14 @@
 //! how the pieces fit.
 
 pub mod adapters;
+pub mod eval;
 pub mod evidence;
+pub mod gateway;
 pub mod ledger;
 pub mod mcp;
 pub mod posture;
+pub mod provider;
 pub mod render;
+pub mod router;
+pub mod spec;
 pub mod workspace;
