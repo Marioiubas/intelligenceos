@@ -44,5 +44,8 @@ A point estimate alone never passes. For example, 75% on 200 items with a bar of
 | Task | Model | Location | n | Score [95% CI] | Verdict | Hardware |
 |---|---|---|---|---|---|---|
 | order-extraction (synthetic) | Qwen2.5-0.5B-Instruct Q4_K_M | owned | 200 | 0.980 [0.950, 0.992] | pass | 4 vCPU, no GPU, llama.cpp |
+| order-extraction (synthetic), 4 shards on ComputeMesh | same | owned, 2 workers | 200 | 0.980 [0.950, 0.992] | pass | 2 workers on one 4-vCPU host |
+| ticket-routing (synthetic) | Qwen2.5-0.5B-Instruct fp32 | owned | 200 | 0.145 [0.103, 0.200] | fail | 4 vCPU, no GPU, transformers |
+| ticket-routing (synthetic) | + LoRA r=16, 100 steps on 800 tickets | owned | 200 | 0.930 [0.886, 0.958] | pass | same; training 14 min on CPU |
 
-There is no frontier comparison yet; it needs an API key and is the next step. See [examples/order-extraction](../examples/order-extraction).
+There is no frontier comparison yet; it needs an API key and is the next step. The ticket-routing baseline was prompted with the queue codes only, not the routing rules. See [examples/order-extraction](../examples/order-extraction) and [examples/ticket-routing](../examples/ticket-routing).
