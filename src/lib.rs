@@ -11,6 +11,7 @@ pub mod evidence;
 pub mod gateway;
 pub mod ledger;
 pub mod mcp;
+pub mod policy;
 pub mod posture;
 pub mod provider;
 pub mod render;

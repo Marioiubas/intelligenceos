@@ -28,6 +28,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time",
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
 futures-util = "0.3"
+ed25519-dalek = "2"
+getrandom = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

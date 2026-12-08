@@ -169,6 +169,8 @@ min_samples = 100
 "#
         );
         std::fs::write(ws.path().join("intelos.toml"), cfg).unwrap();
+        let o = ws.run(&["policy", "approve", "--by", "test"]);
+        assert!(o.status.success(), "{}", text(&o));
         ws
     }
 
@@ -238,7 +240,7 @@ fn evaluation_verdicts_follow_the_confidence_interval() {
     ]);
     assert_eq!(o.status.code(), Some(3), "{}", text(&o));
 
-    let rec = ws.json(&["show", "1", "--format", "json"]);
+    let rec = ws.json(&["show", "2", "--format", "json"]);
     assert_eq!(rec["kind"], "model_evaluation");
     assert_eq!(rec["subject"], "order-extraction/small");
     assert_eq!(rec["detail"]["result"]["n"], 200);
@@ -612,4 +614,99 @@ fn deployments_need_passing_evidence_and_roll_back() {
     // After rollback the alias points at an external model: restricted data is refused.
     let o = ws.run(&["route", "--model", "orders", "--class", "restricted"]);
     assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+}
+
+#[test]
+fn the_gateway_only_serves_an_approved_signed_policy() {
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    assert!(ws
+        .run(&["eval", "--task", "order-extraction", "--model", "small"])
+        .status
+        .success());
+    // An evaluation records which policy it ran under.
+    let e = ws.json(&["show", "2", "--format", "json"]);
+    assert_eq!(e["detail"]["policy"]["approved"], true, "{e}");
+
+    // Someone widens the policy: restricted data may now go to external APIs.
+    let cfg = ws.path().join("intelos.toml");
+    let text0 = std::fs::read_to_string(&cfg).unwrap();
+    std::fs::write(
+        &cfg,
+        format!("{text0}\n[policy.classes]\npublic = [\"owned\", \"external\"]\nconfidential = [\"owned\"]\nrestricted = [\"owned\", \"external\"]\n"),
+    )
+    .unwrap();
+    let o = ws.run(&["policy", "status"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("policy changed"), "{}", text(&o));
+    let o = ws.run(&["serve", "--listen", "127.0.0.1:0"]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(
+        text(&o).contains("refusing to serve policy"),
+        "{}",
+        text(&o)
+    );
+    let o = ws.run(&[
+        "deploy",
+        "orders",
+        "--model",
+        "small",
+        "--task",
+        "order-extraction",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("not approved"), "{}", text(&o));
+
+    // With a trusted key outside the workspace, an unsigned approval is not enough.
+    let keys = tempfile::tempdir().unwrap();
+    let prefix = keys.path().join("owner");
+    assert!(ws
+        .run(&["policy", "keygen", prefix.to_str().unwrap()])
+        .status
+        .success());
+    let public = keys.path().join("owner.pub");
+    let secret = keys.path().join("owner.key");
+    assert!(ws.run(&["policy", "approve"]).status.success());
+    let o = ws.run(&[
+        "serve",
+        "--listen",
+        "127.0.0.1:0",
+        "--policy-key",
+        public.to_str().unwrap(),
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(text(&o).contains("not signed"), "{}", text(&o));
+
+    // Signed by the owner: it serves, and reports the policy it enforces.
+    let o = ws.run(&[
+        "policy",
+        "approve",
+        "--key",
+        secret.to_str().unwrap(),
+        "--by",
+        "owner",
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let o = ws.run(&["policy", "status", "--policy-key", public.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", text(&o));
+    let (_g, port) = serve(&ws, &[("INTELOS_POLICY_KEYS", public.to_str().unwrap())]);
+    let h: Value = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            reqwest::Client::builder()
+                .no_proxy()
+                .build()
+                .unwrap()
+                .get(format!("http://127.0.0.1:{port}/healthz"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap()
+        });
+    let st = ws.json(&["policy", "status", "--format", "json"]);
+    assert_eq!(h["policy_sha256"], st["policy_sha256"]);
 }

@@ -47,6 +47,7 @@ pub struct Gateway {
     token: Option<String>,
     refresh: Duration,
     counter: AtomicU64,
+    policy: crate::policy::Check,
 }
 
 pub struct Options {
@@ -54,6 +55,8 @@ pub struct Options {
     /// How long routing evidence is cached before the ledger is re-read.
     pub refresh: Duration,
     pub posture: posture::Options,
+    /// Keys the policy approval must be signed by (empty: any approval).
+    pub trusted_policy_keys: Vec<ed25519_dalek::VerifyingKey>,
 }
 
 impl Gateway {
@@ -66,6 +69,17 @@ impl Gateway {
             None => None,
         };
         let ledger = ws.open_ledger()?;
+        // The policy this gateway enforces is the one in memory now; it must be
+        // the approved one. Later edits to intelos.toml do not affect a running
+        // gateway, and a restart checks them again.
+        let policy = crate::policy::check(&ledger, cfg, &opts.trusted_policy_keys)?;
+        if !policy.approved {
+            bail!(
+                "refusing to serve policy {}…: {}",
+                &policy.policy_sha256[..12],
+                policy.reason.as_deref().unwrap_or("not approved")
+            );
+        }
         let evidence = Evidence::load(&ledger, &opts.posture)?;
         Ok(Arc::new(Self {
             clients: Clients::new(&cfg.providers)?,
@@ -75,6 +89,7 @@ impl Gateway {
             token,
             refresh: opts.refresh,
             counter: AtomicU64::new(0),
+            policy,
             ws,
         }))
     }
@@ -196,8 +211,11 @@ fn error(status: StatusCode, kind: &str, message: String, extra: Option<Value>) 
     (status, Json(body)).into_response()
 }
 
-async fn healthz() -> Json<Value> {
-    Json(json!({"status": "ok"}))
+async fn healthz(State(gw): State<Arc<Gateway>>) -> Json<Value> {
+    Json(
+        json!({"status": "ok", "policy_sha256": gw.policy.policy_sha256,
+                "policy_approval_seq": gw.policy.approval_seq}),
+    )
 }
 
 async fn models(State(gw): State<Arc<Gateway>>, headers: HeaderMap) -> Response {
@@ -349,6 +367,7 @@ async fn chat(
     let id = gw.request_id();
     let subject = decision.task.clone().unwrap_or_else(|| "untasked".into());
     let mut detail = audit_detail(&id, &decision, &body);
+    detail["policy_sha256"] = json!(gw.policy.policy_sha256);
 
     let Some(model_name) = decision.selected.clone() else {
         let why = decision.refusal.clone().unwrap_or_default();

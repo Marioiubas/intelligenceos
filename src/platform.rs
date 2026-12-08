@@ -1,6 +1,7 @@
 //! CLI commands for the platform: models, eval, route, serve, deploy, usage.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{bail, Context, Result};
@@ -10,6 +11,7 @@ use intelligenceos::eval;
 use intelligenceos::evidence::{sha256_hex, NewRecord, Status};
 use intelligenceos::gateway::{self, Gateway, AUDIT_KIND};
 use intelligenceos::ledger::Query;
+use intelligenceos::policy;
 use intelligenceos::posture;
 use intelligenceos::provider::Clients;
 use intelligenceos::router::{self, Evidence, DEPLOYMENT_KIND};
@@ -181,7 +183,14 @@ pub fn eval(
         &ds,
         &eval::Options { concurrency, limit },
     ))?;
-    let a = ws.open_ledger()?.append(outcome.record)?;
+    let mut ledger = ws.open_ledger()?;
+    let mut record = outcome.record;
+    record.detail["policy"] = policy_detail(&policy::check(
+        &ledger,
+        &ws.config,
+        &policy::trusted_keys(&[])?,
+    )?);
+    let a = ledger.append(record)?;
     let r = &a.record;
     if as_json {
         println!("{}", serde_json::to_string_pretty(r)?);
@@ -270,11 +279,12 @@ pub fn route(
     Ok(if d.selected.is_some() { 0 } else { 1 })
 }
 
-pub fn serve(ws: Workspace, listen: Option<String>) -> Result<i32> {
+pub fn serve(ws: Workspace, listen: Option<String>, policy_keys: &[PathBuf]) -> Result<i32> {
     let opts = gateway::Options {
         listen: listen.clone(),
         refresh: Duration::from_secs(5),
         posture: posture_opts(&ws)?,
+        trusted_policy_keys: policy::trusted_keys(policy_keys)?,
     };
     let rt = runtime()?;
     rt.block_on(async move {
@@ -367,6 +377,13 @@ pub fn deploy(ws: &Workspace, alias: &str, model: &str, task: Option<String>) ->
         bail!("alias {alias:?} is also a model name; pick another");
     }
     let mut ledger = ws.open_ledger()?;
+    let pol = match approved_policy(ws, &ledger) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("refused: {e:#}");
+            return Ok(1);
+        }
+    };
     let ev = Evidence::load(&ledger, &posture_opts(ws)?)?;
     let eval_seq = match check_deployable(ws, &ev, model, task.as_deref()) {
         Ok(s) => s,
@@ -384,7 +401,8 @@ pub fn deploy(ws: &Workspace, alias: &str, model: &str, task: Option<String>) ->
         alias,
         model,
         task.as_deref(),
-        json!({"evaluation_seq": eval_seq, "previous": previous.map(|p| json!({"model": p.model, "seq": p.seq}))}),
+        json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol),
+               "previous": previous.map(|p| json!({"model": p.model, "seq": p.seq}))}),
     ))?;
     println!(
         "recorded #{}: {}{}",
@@ -424,6 +442,13 @@ pub fn rollback(ws: &Workspace, alias: &str) -> Result<i32> {
         .unwrap_or_default()
         .to_string();
     let task = prev.record.detail["task"].as_str().map(str::to_string);
+    let pol = match approved_policy(ws, &ledger) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("refused: {e:#}");
+            return Ok(1);
+        }
+    };
     let ev = Evidence::load(&ledger, &posture_opts(ws)?)?;
     // The router would refuse to serve it anyway: say so now.
     let eval_seq = match check_deployable(ws, &ev, &model, task.as_deref()) {
@@ -437,7 +462,7 @@ pub fn rollback(ws: &Workspace, alias: &str) -> Result<i32> {
         alias,
         &model,
         task.as_deref(),
-        json!({"evaluation_seq": eval_seq, "rollback_of": current.seq, "previous": {"model": cur_model, "seq": current.seq}}),
+        json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "rollback_of": current.seq, "previous": {"model": cur_model, "seq": current.seq}}),
     ))?;
     println!(
         "recorded #{}: {} (rollback from {cur_model}, #{})",
@@ -572,6 +597,101 @@ pub fn usage(ws: &Workspace, since: Option<String>, as_json: bool) -> Result<i32
         } else {
             String::new()
         }
+    );
+    Ok(0)
+}
+
+fn policy_detail(c: &policy::Check) -> Value {
+    json!({"sha256": c.policy_sha256, "approved": c.approved, "approval_seq": c.approval_seq,
+           "signed_by": c.signed_by})
+}
+
+/// Deployments change what production serves, so they need the policy in
+/// force to be the approved one (signed, when $INTELOS_POLICY_KEYS is set).
+fn approved_policy(
+    ws: &Workspace,
+    ledger: &intelligenceos::ledger::Ledger,
+) -> Result<policy::Check> {
+    let c = policy::check(ledger, &ws.config, &policy::trusted_keys(&[])?)?;
+    if !c.approved {
+        bail!(
+            "policy {}… is not approved: {}",
+            &c.policy_sha256[..12],
+            c.reason.as_deref().unwrap_or("")
+        );
+    }
+    Ok(c)
+}
+
+pub fn policy_status(ws: &Workspace, keys: &[PathBuf], as_json: bool) -> Result<i32> {
+    let c = policy::check(&ws.open_ledger()?, &ws.config, &policy::trusted_keys(keys)?)?;
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&c)?);
+    } else {
+        println!("policy {}", c.policy_sha256);
+        if c.approved {
+            println!(
+                "  approved in record #{}{}",
+                c.approval_seq.unwrap_or_default(),
+                c.signed_by
+                    .as_deref()
+                    .map(|k| format!(", signed by trusted key {}…", &k[..16]))
+                    .unwrap_or_default()
+            );
+        } else {
+            println!("  NOT APPROVED: {}", c.reason.as_deref().unwrap_or(""));
+            for ch in &c.changes {
+                println!("    {ch}");
+            }
+        }
+    }
+    Ok(if c.approved { 0 } else { 1 })
+}
+
+pub fn policy_approve(
+    ws: &Workspace,
+    key: Option<&Path>,
+    by: Option<&str>,
+    note: Option<&str>,
+) -> Result<i32> {
+    let mut ledger = ws.open_ledger()?;
+    let key = key.map(policy::load_signing).transpose()?;
+    let prev = policy::latest_approval(&ledger)?;
+    let digest = policy::digest(&ws.config);
+    if prev
+        .as_ref()
+        .is_some_and(|p| p.policy_sha256 == digest && (key.is_none() || p.signature.is_some()))
+    {
+        println!("policy {}… is already approved", &digest[..12]);
+        return Ok(0);
+    }
+    let rec = policy::approval_record(&ws.config, key.as_ref(), by, note, prev.as_ref());
+    let changes: Vec<String> = rec.detail["changes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str().map(String::from))
+        .collect();
+    let a = ledger.append(rec)?;
+    println!("recorded #{}: {}", a.record.seq, a.record.record.title);
+    for c in changes {
+        println!("  {c}");
+    }
+    if key.is_none() {
+        println!("  unsigned: a gateway started with --policy-key will not accept it");
+    }
+    Ok(0)
+}
+
+pub fn policy_keygen(prefix: &Path) -> Result<i32> {
+    let (secret, public) = policy::keygen(prefix)?;
+    println!(
+        "secret key {} (keep it away from agents and the workspace)",
+        secret.display()
+    );
+    println!(
+        "public key {} (give it to `intelos serve --policy-key`)",
+        public.display()
     );
     Ok(0)
 }

@@ -159,6 +159,17 @@ enum Cmd {
         /// HOST:PORT (default: [gateway] listen, 127.0.0.1:8787).
         #[arg(long)]
         listen: Option<String>,
+        /// Public key (from `intelos policy keygen`) whose signature the policy
+        /// approval must carry. Repeatable; also read from $INTELOS_POLICY_KEYS.
+        /// Keep these outside the workspace.
+        #[arg(long = "policy-key")]
+        policy_keys: Vec<PathBuf>,
+    },
+    /// Approve the policy in intelos.toml (providers, models, tasks, data
+    /// classes, gateway), or see whether it changed since the last approval.
+    Policy {
+        #[command(subcommand)]
+        action: PolicyCmd,
     },
     /// Point a deployment alias at a model. Requires the model's current
     /// evaluation on the task to pass.
@@ -193,6 +204,31 @@ enum Cmd {
         #[arg(long)]
         allow_any_path: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum PolicyCmd {
+    /// The current policy digest and whether it is approved.
+    Status {
+        /// Trusted public keys, as for `serve`.
+        #[arg(long = "policy-key")]
+        policy_keys: Vec<PathBuf>,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Record approval of the current policy in the ledger.
+    Approve {
+        /// Ed25519 signing key from `intelos policy keygen`.
+        #[arg(long)]
+        key: Option<PathBuf>,
+        /// Who approves (recorded as given).
+        #[arg(long)]
+        by: Option<String>,
+        #[arg(long)]
+        note: Option<String>,
+    },
+    /// Create an Ed25519 key pair: PREFIX.key (secret) and PREFIX.pub.
+    Keygen { prefix: PathBuf },
 }
 
 #[derive(Subcommand)]
@@ -474,10 +510,27 @@ fn run(cli: Cli) -> Result<i32> {
             let ws = workspace(&cli.workspace)?;
             platform::route(&ws, task, data_class, model, matches!(format, Format::Json))
         }
-        Cmd::Serve { listen } => {
+        Cmd::Serve {
+            listen,
+            policy_keys,
+        } => {
             let ws = workspace(&cli.workspace)?;
-            platform::serve(ws, listen)
+            platform::serve(ws, listen, &policy_keys)
         }
+        Cmd::Policy { action } => match action {
+            PolicyCmd::Status {
+                policy_keys,
+                format,
+            } => {
+                let ws = workspace(&cli.workspace)?;
+                platform::policy_status(&ws, &policy_keys, matches!(format, Format::Json))
+            }
+            PolicyCmd::Approve { key, by, note } => {
+                let ws = workspace(&cli.workspace)?;
+                platform::policy_approve(&ws, key.as_deref(), by.as_deref(), note.as_deref())
+            }
+            PolicyCmd::Keygen { prefix } => platform::policy_keygen(&prefix),
+        },
         Cmd::Deploy { alias, model, task } => {
             let ws = workspace(&cli.workspace)?;
             platform::deploy(&ws, &alias, &model, task)
