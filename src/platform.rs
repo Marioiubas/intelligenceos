@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use intelligenceos::eval;
 use intelligenceos::evidence::{sha256_hex, NewRecord, Status};
 use intelligenceos::gateway::{self, Gateway, AUDIT_KIND};
-use intelligenceos::ledger::Query;
+use intelligenceos::ledger::{Ledger, Query};
 use intelligenceos::policy;
 use intelligenceos::posture;
 use intelligenceos::provider::Clients;
@@ -378,7 +378,13 @@ fn check_deployable(
     Ok(c.evaluation.as_ref().map(|e| e.seq))
 }
 
-pub fn deploy(ws: &Workspace, alias: &str, model: &str, task: Option<String>) -> Result<i32> {
+pub fn deploy(
+    ws: &Workspace,
+    alias: &str,
+    model: &str,
+    task: Option<String>,
+    waiver: &Waiver,
+) -> Result<i32> {
     intelligenceos::evidence::validate_name("deployment alias", alias)?;
     if ws.config.model(alias).is_some() {
         bail!("alias {alias:?} is also a model name; pick another");
@@ -399,6 +405,21 @@ pub fn deploy(ws: &Workspace, alias: &str, model: &str, task: Option<String>) ->
             return Ok(1);
         }
     };
+    let training = if ws.config.model(model).is_some_and(|m| m.base.is_some()) {
+        let Some(t) = task.as_deref() else {
+            eprintln!("refused: {model} is a fine-tune; deploy it for the task it was trained on (--task)");
+            return Ok(1);
+        };
+        match lineage(ws, &ledger, model, t, waiver) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("refused: {e:#}");
+                return Ok(1);
+            }
+        }
+    } else {
+        None
+    };
     let previous = ev.deployments.get(alias);
     if previous.is_some_and(|p| p.model == model && p.task == task) {
         println!("{alias} already serves {model}");
@@ -408,7 +429,7 @@ pub fn deploy(ws: &Workspace, alias: &str, model: &str, task: Option<String>) ->
         alias,
         model,
         task.as_deref(),
-        json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol),
+        json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "training": training,
                "previous": previous.map(|p| json!({"model": p.model, "seq": p.seq}))}),
     ))?;
     println!(
@@ -812,6 +833,17 @@ pub fn train(
         }
         None => None,
     };
+    #[cfg(unix)]
+    if let Some(sig) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        problems.push(format!(
+            "training command was killed by signal {sig}{}",
+            if sig == 9 {
+                " (often the out-of-memory killer)"
+            } else {
+                ""
+            }
+        ));
+    }
     let train_path_s = train_path.display().to_string();
     let rec = train::training_record(&train::TrainingRun {
         task,
@@ -867,6 +899,131 @@ fn full_eval(ledger: &intelligenceos::ledger::Ledger, seq: i64) -> Result<Value>
     Ok(d)
 }
 
+/// NeuralSurgeon warnings a person accepts for one deployment decision.
+#[derive(Debug, Clone, Default)]
+pub struct Waiver {
+    pub detectors: Vec<String>,
+    pub reason: String,
+    pub by: String,
+}
+
+/// A fine-tuned model (one that declares `base`) may serve a task only if its
+/// newest training run for that task produced exactly its pinned weights and
+/// passed. A run that failed only on NeuralSurgeon *warnings* can be accepted
+/// with a waiver naming each detector; errors, a failed command or missing
+/// weights cannot. Returns what to record with the deployment.
+fn lineage(
+    ws: &Workspace,
+    ledger: &Ledger,
+    model: &str,
+    task: &str,
+    waiver: &Waiver,
+) -> Result<Option<Value>> {
+    use intelligenceos::train;
+    let spec = ws.config.model(model).context("unknown model")?;
+    let Some(base) = &spec.base else {
+        if !waiver.detectors.is_empty() {
+            bail!("--waive applies only to fine-tuned models (with `base`)");
+        }
+        return Ok(None);
+    };
+    let run = ledger
+        .query(&Query {
+            source: Some(eval::SOURCE.into()),
+            subject: Some(format!("{task}/{model}")),
+            kind: Some(train::KIND.into()),
+            limit: Some(1),
+            ..Default::default()
+        })?
+        .into_iter()
+        .next()
+        .with_context(|| {
+            format!("{model} declares base {base:?} but has no training run for {task}")
+        })?;
+    let d = &run.record.detail;
+    if d["weights_sha256"].as_str() != spec.sha256.as_deref() {
+        bail!(
+            "training run #{} produced different weights than {model}'s pinned sha256",
+            run.seq
+        );
+    }
+    let mut waived = Vec::new();
+    if run.record.status != Status::Pass {
+        let why = format!(
+            "training run #{} is {}: {}",
+            run.seq,
+            run.record.status.as_str(),
+            run.record.title
+        );
+        if waiver.detectors.is_empty() {
+            bail!("{why}");
+        }
+        // Only NeuralSurgeon warnings on an otherwise good run can be waived.
+        let ok_run = d["exit_code"].as_i64() == Some(0)
+            && d["problems"].as_array().is_some_and(|p| p.is_empty());
+        if !ok_run {
+            bail!(
+                "{why}; only NeuralSurgeon warnings can be waived, and this run has other problems"
+            );
+        }
+        let ns_seq = d.pointer("/neuralsurgeon/seq").and_then(Value::as_i64);
+        let ns = match ns_seq {
+            Some(seq) => ledger.get(seq)?,
+            None => None,
+        }
+        .with_context(|| format!("{why}; no NeuralSurgeon record to waive findings of"))?;
+        let nd = &ns.record.detail;
+        if nd["run_status"].as_str() != Some("ok")
+            || nd["findings_omitted"].as_i64().unwrap_or(0) > 0
+        {
+            bail!(
+                "{why}; the NeuralSurgeon run #{} did not complete cleanly",
+                ns.seq
+            );
+        }
+        for f in nd["findings"].as_array().into_iter().flatten() {
+            let det = f["detector"].as_str().unwrap_or("?");
+            match f["severity"].as_str() {
+                Some("warning") if waiver.detectors.iter().any(|w| w == det) => {
+                    waived.push(json!({"detector": det, "title": f["title"], "id": f["id"]}));
+                }
+                Some("warning") => bail!("{why}; warning {det:?} is not waived"),
+                Some("error") | Some("critical") => {
+                    bail!("{why}; {det:?} is an error, which cannot be waived")
+                }
+                _ => {}
+            }
+        }
+        if waived.is_empty() {
+            bail!("{why}; none of its findings match --waive");
+        }
+        eprintln!(
+            "waived on training run #{}: {} ({} — {})",
+            run.seq,
+            waived
+                .iter()
+                .map(|w| w["title"].as_str().unwrap_or("?"))
+                .collect::<Vec<_>>()
+                .join("; "),
+            waiver.by,
+            waiver.reason
+        );
+    } else if !waiver.detectors.is_empty() {
+        bail!(
+            "training run #{} passed; there is nothing to waive",
+            run.seq
+        );
+    }
+    Ok(Some(json!({
+        "seq": run.seq,
+        "status": run.record.status,
+        "weights_sha256": d["weights_sha256"],
+        "waived": if waived.is_empty() { Value::Null } else {
+            json!({"findings": waived, "reason": waiver.reason, "by": waiver.by})
+        },
+    })))
+}
+
 pub fn promote(
     ws: &Workspace,
     alias: &str,
@@ -874,6 +1031,7 @@ pub fn promote(
     task: &str,
     alpha: f64,
     as_json: bool,
+    waiver: &Waiver,
 ) -> Result<i32> {
     use intelligenceos::train;
     use std::collections::BTreeSet;
@@ -926,40 +1084,9 @@ pub fn promote(
             inc_eval.seq
         ));
     }
-    // A fine-tuned model also needs a healthy, uncontaminated training run
-    // that produced exactly the weights being promoted.
-    let spec = ws.config.model(candidate).expect("checked");
-    let training = if spec.base.is_some() {
-        let runs = ledger.query(&Query {
-            source: Some(eval::SOURCE.into()),
-            subject: Some(format!("{task}/{candidate}")),
-            kind: Some(train::KIND.into()),
-            limit: Some(1),
-            ..Default::default()
-        })?;
-        let Some(run) = runs.into_iter().next() else {
-            return refuse(format!(
-                "{candidate} declares base {:?} but has no training run for {task}",
-                spec.base
-            ));
-        };
-        if run.record.status != Status::Pass {
-            return refuse(format!(
-                "training run #{} is {}: {}",
-                run.seq,
-                run.record.status.as_str(),
-                run.record.title
-            ));
-        }
-        if run.record.detail["weights_sha256"].as_str() != spec.sha256.as_deref() {
-            return refuse(format!(
-                "training run #{} produced different weights than {candidate}'s pinned sha256",
-                run.seq
-            ));
-        }
-        Some(run.seq)
-    } else {
-        None
+    let training = match lineage(ws, &ledger, candidate, task, waiver) {
+        Ok(l) => l,
+        Err(e) => return refuse(format!("{e:#}")),
     };
     let t = ws.config.task(task).expect("checked");
     let ds = eval::load_dataset(&ws.resolve(&t.dataset), t.dataset_sha256.as_deref())?;
@@ -998,8 +1125,8 @@ pub fn promote(
         Some(task),
         json!({"evaluation_seq": cand_seq, "policy": policy_detail(&pol),
                "previous": {"model": incumbent, "seq": current.seq},
-               "promotion": {"incumbent_evaluation_seq": inc_eval.seq, "training_seq": training,
-                             "comparison": cmp}}),
+               "training": training,
+               "promotion": {"incumbent_evaluation_seq": inc_eval.seq, "comparison": cmp}}),
     ))?;
     if !as_json {
         println!("{summary}");

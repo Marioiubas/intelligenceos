@@ -34,6 +34,38 @@ enum Format {
     Markdown,
 }
 
+/// Accept named NeuralSurgeon warnings on a fine-tune's training run. Only
+/// warnings, only on a run that otherwise succeeded; recorded with the
+/// deployment.
+#[derive(clap::Args, Debug, Clone, Default)]
+struct WaiverArgs {
+    /// NeuralSurgeon detector whose warning is accepted (repeatable).
+    #[arg(long = "waive", value_name = "DETECTOR")]
+    detectors: Vec<String>,
+    /// Why the finding does not apply (required with --waive).
+    #[arg(long, requires = "detectors")]
+    reason: Option<String>,
+    /// Who accepts it (required with --waive).
+    #[arg(long = "waived-by", requires = "detectors")]
+    by: Option<String>,
+}
+
+impl WaiverArgs {
+    fn into_waiver(self) -> anyhow::Result<platform::Waiver> {
+        if self.detectors.is_empty() {
+            return Ok(platform::Waiver::default());
+        }
+        let (Some(reason), Some(by)) = (self.reason, self.by) else {
+            anyhow::bail!("--waive needs --reason and --waived-by");
+        };
+        Ok(platform::Waiver {
+            detectors: self.detectors,
+            reason,
+            by,
+        })
+    }
+}
+
 #[derive(Subcommand)]
 enum Cmd {
     /// Create a workspace (.intelos/ with the ledger, and intelos.toml).
@@ -203,6 +235,8 @@ enum Cmd {
         model: String,
         #[arg(long)]
         task: Option<String>,
+        #[command(flatten)]
+        waiver: WaiverArgs,
     },
     /// Fine-tune a model on task data with your training command, and record
     /// the run: lineage, data digest, contamination check, NeuralSurgeon verdict.
@@ -237,6 +271,8 @@ enum Cmd {
         alpha: f64,
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
+        #[command(flatten)]
+        waiver: WaiverArgs,
     },
     /// Point a deployment alias back at the model it served before.
     Rollback { alias: String },
@@ -609,9 +645,14 @@ fn run(cli: Cli) -> Result<i32> {
             }
             PolicyCmd::Keygen { prefix } => platform::policy_keygen(&prefix),
         },
-        Cmd::Deploy { alias, model, task } => {
+        Cmd::Deploy {
+            alias,
+            model,
+            task,
+            waiver,
+        } => {
             let ws = workspace(&cli.workspace)?;
-            platform::deploy(&ws, &alias, &model, task)
+            platform::deploy(&ws, &alias, &model, task, &waiver.into_waiver()?)
         }
         Cmd::Train {
             task,
@@ -629,6 +670,7 @@ fn run(cli: Cli) -> Result<i32> {
             task,
             alpha,
             format,
+            waiver,
         } => {
             let ws = workspace(&cli.workspace)?;
             platform::promote(
@@ -638,6 +680,7 @@ fn run(cli: Cli) -> Result<i32> {
                 &task,
                 alpha,
                 matches!(format, Format::Json),
+                &waiver.into_waiver()?,
             )
         }
         Cmd::Rollback { alias } => {

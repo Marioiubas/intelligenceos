@@ -91,7 +91,9 @@ pub fn training_record(r: &TrainingRun) -> NewRecord {
     let mut problems = r.problems.clone();
     if r.exit_code != Some(0) {
         status = Status::Fail;
-        problems.push(format!("training command exited with {:?}", r.exit_code));
+        if let Some(code) = r.exit_code {
+            problems.push(format!("training command exited with {code}"));
+        }
     }
     if r.weights_sha256.is_none() {
         status = Status::combine(status, Status::Fail);

@@ -726,7 +726,11 @@ printf 'tuned weights v1' > "$INTELOS_OUT/weights.bin"
 cat > "$INTELOS_OUT/ns/run-1/meta.json" <<J
 {"format_version": 1, "name": "lora", "created": "2026-12-08T10:00:00", "steps": 100, "status": "ok", "error": null}
 J
-echo '[]' > "$INTELOS_OUT/ns/run-1/findings.json"
+if [ -f "$(dirname "$0")/ns-findings.json" ]; then
+  cp "$(dirname "$0")/ns-findings.json" "$INTELOS_OUT/ns/run-1/findings.json"
+else
+  echo '[]' > "$INTELOS_OUT/ns/run-1/findings.json"
+fi
 cat > "$INTELOS_OUT/manifest.json" <<J
 {"weights": "$INTELOS_OUT/weights.bin", "neuralsurgeon_run": "$INTELOS_OUT/ns/run-1", "method": {"name": "lora"}}
 J
@@ -888,6 +892,81 @@ min_samples = 100
     assert!(text(&o).contains("66 better, 0 worse"), "{}", text(&o));
     let d = ws.json(&["deployments", "--format", "json"]);
     assert_eq!(d["current"]["orders"]["model"], "small-tuned");
+
+    // A plain deploy of a fine-tune also needs its training run to pass. A
+    // retrain on which NeuralSurgeon raises a warning blocks it...
+    let finding = |sev: &str| {
+        json!([{"detector": "ignored_labels", "severity": sev, "title": "96% of the target labels are ignore_index (-100)",
+                "summary": "", "step": 0, "confidence": "high", "id": "ignored_labels::0"}])
+        .to_string()
+    };
+    let retrain = |sev: &str| {
+        std::fs::write(ws.path().join("ns-findings.json"), finding(sev)).unwrap();
+        let o = ws.run(&[
+            "train",
+            "--task",
+            "orders-lenient",
+            "--base",
+            "small-sloppy",
+            "--as",
+            "small-tuned",
+            "--data",
+            "train.jsonl",
+            "--",
+            &trainer,
+        ]);
+        assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    };
+    retrain("warning");
+    let deploy_tuned = |extra: &[&str]| {
+        let mut a = vec![
+            "deploy",
+            "orders-2",
+            "--model",
+            "small-tuned",
+            "--task",
+            "orders-lenient",
+        ];
+        a.extend_from_slice(extra);
+        ws.run(&a)
+    };
+    let o = deploy_tuned(&[]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("training run #"), "{}", text(&o));
+    // ...a waiver needs a reason and a name...
+    let o = deploy_tuned(&["--waive", "ignored_labels"]);
+    assert_ne!(o.status.code(), Some(0), "{}", text(&o));
+    // ...waiving a different detector does not help...
+    let o = deploy_tuned(&["--waive", "nan_loss", "--reason", "r", "--waived-by", "me"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("not waived"), "{}", text(&o));
+    // ...and naming the warning, with a reason, records the waiver.
+    let o = deploy_tuned(&[
+        "--waive",
+        "ignored_labels",
+        "--reason",
+        "answer-only loss",
+        "--waived-by",
+        "lead",
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let d = ws.json(&["deployments", "--format", "json"]);
+    let seq = d["current"]["orders-2"]["seq"].as_i64().unwrap();
+    let rec = ws.json(&["show", &seq.to_string(), "--format", "json"]);
+    assert_eq!(rec["detail"]["training"]["waived"]["by"], "lead", "{rec}");
+    // An error-level finding cannot be waived.
+    retrain("error");
+    let o = deploy_tuned(&[
+        "--waive",
+        "ignored_labels",
+        "--reason",
+        "answer-only loss",
+        "--waived-by",
+        "lead",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("cannot be waived"), "{}", text(&o));
+    std::fs::remove_file(ws.path().join("ns-findings.json")).unwrap();
 
     // Going back to the worse model is not a promotion.
     let o = ws.run(&[
