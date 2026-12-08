@@ -1,0 +1,30 @@
+{
+ "format_version": 1,
+ "name": "mlp-classifier",
+ "created": "2026-12-08T15:45:30",
+ "duration_s": 0.273601770401001,
+ "hook_time_s": 0.20533977900061018,
+ "steps": 100,
+ "model": "Sequential",
+ "num_params": 1218,
+ "optimizer": "SGD",
+ "torch": "2.15.0+cpu",
+ "python": "3.13.18",
+ "config": {},
+ "start_step": 0,
+ "status": "ok",
+ "error": null,
+ "hist_every": 10,
+ "profile": "standard",
+ "compiled": false,
+ "loss_kind": "classification",
+ "expect": [],
+ "exact_nonfinite": false,
+ "memory_every": 200,
+ "pid": 8956,
+ "dropped_records": {
+  "batches": 0,
+  "steps": 0,
+  "bytes": 0
+ }
+}

@@ -1,0 +1,14 @@
+//! Intelligence OS: one tamper-evident ledger of evidence across CodeProof,
+//! NeuralSurgeon, ComputeMesh and anything that speaks the evidence envelope,
+//! with a 3-state posture, release gates and an MCP server for agents.
+//!
+//! See `docs/VISION.md` for the product vision and `docs/ARCHITECTURE.md` for
+//! how the pieces fit.
+
+pub mod adapters;
+pub mod evidence;
+pub mod ledger;
+pub mod mcp;
+pub mod posture;
+pub mod render;
+pub mod workspace;

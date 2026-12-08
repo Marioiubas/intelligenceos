@@ -1,0 +1,25 @@
+[
+ {
+  "detector": "eval_mode_during_training",
+  "severity": "error",
+  "title": "Optimizer steps run while the model is in eval mode",
+  "summary": "At step 21 (79 steps in total), '<root>' was in eval mode during optimizer.step(). Dropout is off and BatchNorm uses frozen running stats, so the model trains differently from what you intend.",
+  "step": 21,
+  "location": "<root>",
+  "layers": [],
+  "evidence": {
+   "steps_affected": 79
+  },
+  "causes": [
+   "model.eval() was called for validation and model.train() was not called afterwards"
+  ],
+  "fixes": [
+   "Call model.train() at the start of each training epoch/iteration"
+  ],
+  "confidence": "high",
+  "kind": null,
+  "stat": null,
+  "actions": [],
+  "id": "eval_mode_during_training:<root>:21"
+ }
+]

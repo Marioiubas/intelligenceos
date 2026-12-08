@@ -1,0 +1,409 @@
+use std::io::Read;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use anyhow::{bail, Context, Result};
+use clap::{Parser, Subcommand, ValueEnum};
+
+use intelligenceos::adapters::{codeproof, computemesh, neuralsurgeon};
+use intelligenceos::evidence::{sha256_hex, validate_name, Envelope, NewRecord, Status};
+use intelligenceos::ledger::{Ledger, Query};
+use intelligenceos::mcp::{McpConfig, Server};
+use intelligenceos::posture::{self, Requirement};
+use intelligenceos::render;
+use intelligenceos::workspace::{parse_duration, Workspace};
+
+/// Intelligence OS: one tamper-evident ledger of what your agents, code and
+/// training runs have actually proven.
+#[derive(Parser)]
+#[command(name = "intelos", version, about, long_about = None)]
+struct Cli {
+    /// Workspace directory (default: $INTELOS_WORKSPACE, or the nearest parent with .intelos/).
+    #[arg(long, short = 'C', global = true)]
+    workspace: Option<PathBuf>,
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Format {
+    Text,
+    Json,
+    Markdown,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Create a workspace (.intelos/ with the ledger, and intelos.toml).
+    Init { path: Option<PathBuf> },
+    /// Record evidence produced by a tool.
+    #[command(subcommand)]
+    Ingest(Ingest),
+    /// Record evidence by hand or from a script.
+    Record {
+        #[arg(long)]
+        source: String,
+        #[arg(long)]
+        subject: String,
+        #[arg(long)]
+        kind: String,
+        /// pass, fail, inconclusive or info.
+        #[arg(long)]
+        status: Status,
+        #[arg(long)]
+        title: String,
+        /// Structured detail as a JSON object.
+        #[arg(long)]
+        detail: Option<String>,
+    },
+    /// Run a ComputeMesh command and record the job outcome, e.g.
+    /// `intelos mesh --subject render -- submit -r 1:300 --wait -- blender ...`.
+    Mesh {
+        /// Subject to record under (default: job-<id>).
+        #[arg(long)]
+        subject: Option<String>,
+        /// Arguments for `cmesh`.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
+        args: Vec<String>,
+    },
+    /// Current verdict for every subject.
+    Status {
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+        /// Evidence older than this is inconclusive (overrides intelos.toml), e.g. 7d.
+        #[arg(long)]
+        max_age: Option<String>,
+        /// Do not compare CodeProof reports with the project's current git HEAD.
+        #[arg(long)]
+        no_git: bool,
+    },
+    /// Check requirements and exit 0 (pass), 1 (fail) or 3 (inconclusive), for CI.
+    Gate {
+        /// SOURCE or SOURCE/SUBJECT (repeatable). Default: [gate] require in intelos.toml, else the overall posture.
+        #[arg(long = "require", short = 'r')]
+        require: Vec<Requirement>,
+        #[arg(long)]
+        max_age: Option<String>,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+        #[arg(long)]
+        no_git: bool,
+    },
+    /// List evidence records, newest first.
+    Log {
+        #[arg(long)]
+        source: Option<String>,
+        #[arg(long)]
+        subject: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        status: Option<Status>,
+        #[arg(long, short = 'n', default_value_t = 20)]
+        limit: usize,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Show one record with its full detail.
+    Show {
+        seq: i64,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Recompute the ledger's hash chain; exit 1 if anything was tampered with.
+    Verify {
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
+    },
+    /// Serve the MCP protocol on stdio for coding agents.
+    Mcp {
+        /// Allow the ingest and record tools.
+        #[arg(long)]
+        allow_write: bool,
+        /// Allow ingesting files outside the workspace.
+        #[arg(long)]
+        allow_any_path: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum Ingest {
+    /// A CodeProof report: report.json, or a project with .codeproof/report.json.
+    Codeproof {
+        path: PathBuf,
+        #[arg(long)]
+        subject: Option<String>,
+        /// Skip `codeproof check-proof` (digest, freshness, signature). The record
+        /// is then marked "integrity not checked".
+        #[arg(long, conflicts_with = "verify_key")]
+        no_check_proof: bool,
+        /// Public key: also require a valid Ed25519 signature on the report.
+        #[arg(long)]
+        verify_key: Option<PathBuf>,
+    },
+    /// A NeuralSurgeon run directory, or a directory of runs.
+    Neuralsurgeon {
+        path: PathBuf,
+        /// Findings at or above this severity fail the run (as in `neuralsurgeon check`).
+        #[arg(long, default_value = "warning")]
+        fail_on: String,
+    },
+    /// An evidence envelope (JSON file, or - for stdin) from any other tool, e.g. AegisQ.
+    Envelope { file: String },
+}
+
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(code) => ExitCode::from(code as u8),
+        Err(e) => {
+            eprintln!("error: {e:#}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn workspace(cli_ws: &Option<PathBuf>) -> Result<Workspace> {
+    Workspace::find(cli_ws.as_deref(), &std::env::current_dir()?)
+}
+
+fn print_appended(a: &intelligenceos::ledger::Appended) {
+    let r = &a.record;
+    if a.duplicate {
+        println!("already recorded as #{} ({})", r.seq, r.record.title);
+    } else {
+        println!("recorded #{}: {}", r.seq, r.record.title);
+    }
+}
+
+fn run(cli: Cli) -> Result<i32> {
+    match cli.cmd {
+        Cmd::Init { path } => {
+            let root = path.unwrap_or(std::env::current_dir()?);
+            std::fs::create_dir_all(&root)?;
+            let (ws, created) = Workspace::init(&root)?;
+            println!("Intelligence OS workspace at {}", ws.root.display());
+            println!("  ledger: {}", ws.ledger_path().display());
+            if created {
+                println!(
+                    "  config: {} (created)",
+                    ws.root.join("intelos.toml").display()
+                );
+            }
+            println!("\nNext: intelos ingest codeproof <project>  ·  intelos status");
+            Ok(0)
+        }
+        Cmd::Ingest(what) => {
+            let ws = workspace(&cli.workspace)?;
+            let mut ledger = ws.open_ledger()?;
+            match what {
+                Ingest::Codeproof {
+                    path,
+                    subject,
+                    no_check_proof,
+                    verify_key,
+                } => {
+                    let opts = codeproof::Options {
+                        subject,
+                        check_proof: !no_check_proof,
+                        verify_key,
+                        binary: None,
+                    };
+                    print_appended(&ledger.append(codeproof::ingest(&path, &opts)?)?);
+                }
+                Ingest::Neuralsurgeon { path, fail_on } => {
+                    let fail_on = fail_on.parse()?;
+                    for run in neuralsurgeon::discover(&path)? {
+                        print_appended(&ledger.append(neuralsurgeon::ingest_run(&run, fail_on)?)?);
+                    }
+                }
+                Ingest::Envelope { file } => {
+                    let raw = if file == "-" {
+                        let mut b = Vec::new();
+                        std::io::stdin().read_to_end(&mut b)?;
+                        b
+                    } else {
+                        std::fs::read(&file).with_context(|| format!("reading {file}"))?
+                    };
+                    let env: Envelope =
+                        serde_json::from_slice(&raw).context("not a valid evidence envelope")?;
+                    print_appended(&ledger.append(env.into_record(&raw)?)?);
+                }
+            }
+            Ok(0)
+        }
+        Cmd::Record {
+            source,
+            subject,
+            kind,
+            status,
+            title,
+            detail,
+        } => {
+            validate_name("source", &source)?;
+            validate_name("kind", &kind)?;
+            let detail: serde_json::Value = match detail {
+                Some(d) => serde_json::from_str(&d).context("--detail must be JSON")?,
+                None => serde_json::json!({}),
+            };
+            let payload = format!(
+                "{source}\0{subject}\0{kind}\0{status}\0{title}\0{detail}\0{:?}",
+                std::time::SystemTime::now()
+            );
+            let ws = workspace(&cli.workspace)?;
+            let mut ledger = ws.open_ledger()?;
+            print_appended(&ledger.append(NewRecord {
+                source,
+                subject,
+                kind,
+                status,
+                title,
+                detail,
+                payload_sha256: sha256_hex(payload.as_bytes()),
+            })?);
+            Ok(0)
+        }
+        Cmd::Mesh { subject, args } => {
+            let ws = workspace(&cli.workspace)?;
+            let mut ledger = ws.open_ledger()?;
+            let out = computemesh::run(&args, subject.as_deref())?;
+            if let Some(rec) = out.record {
+                let a = ledger.append(rec)?;
+                eprintln!(
+                    "intelos: recorded #{}: {}",
+                    a.record.seq, a.record.record.title
+                );
+            }
+            // Pass cmesh's own exit code through so scripts keep working.
+            Ok(out.exit_code.unwrap_or(1))
+        }
+        Cmd::Status {
+            format,
+            max_age,
+            no_git,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            let p = compute_posture(&ws, &ws.open_ledger()?, max_age, no_git)?;
+            match format {
+                Format::Text => print!("{}", render::posture_text(&p)),
+                Format::Markdown => print!("{}", render::posture_markdown(&p)),
+                Format::Json => println!("{}", serde_json::to_string_pretty(&p)?),
+            }
+            Ok(0)
+        }
+        Cmd::Gate {
+            require,
+            max_age,
+            format,
+            no_git,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            let p = compute_posture(&ws, &ws.open_ledger()?, max_age, no_git)?;
+            let reqs = if require.is_empty() {
+                ws.config.requirements()?
+            } else {
+                require
+            };
+            let g = posture::gate(&p, &reqs);
+            match format {
+                Format::Json => println!("{}", serde_json::to_string_pretty(&g)?),
+                _ => print!("{}", render::gate_text(&g)),
+            }
+            Ok(g.verdict.exit_code())
+        }
+        Cmd::Log {
+            source,
+            subject,
+            kind,
+            status,
+            limit,
+            format,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            let rows = ws.open_ledger()?.query(&Query {
+                source,
+                subject,
+                kind,
+                status,
+                limit: Some(limit),
+            })?;
+            match format {
+                Format::Json => println!("{}", serde_json::to_string_pretty(&rows)?),
+                _ => {
+                    if rows.is_empty() {
+                        println!("no records");
+                    }
+                    for r in &rows {
+                        println!("{}", render::log_line(r));
+                    }
+                }
+            }
+            Ok(0)
+        }
+        Cmd::Show { seq, format } => {
+            let ws = workspace(&cli.workspace)?;
+            let Some(r) = ws.open_ledger()?.get(seq)? else {
+                bail!("no record #{seq}")
+            };
+            match format {
+                Format::Json => println!("{}", serde_json::to_string_pretty(&r)?),
+                _ => print!("{}", render::record_text(&r)),
+            }
+            Ok(0)
+        }
+        Cmd::Verify { format } => {
+            let ws = workspace(&cli.workspace)?;
+            let v = ws.open_ledger()?.verify()?;
+            match format {
+                Format::Json => println!("{}", serde_json::to_string_pretty(&v)?),
+                _ => {
+                    if v.ok {
+                        println!("ledger OK: {} records, chain intact", v.records);
+                    } else {
+                        println!(
+                            "ledger TAMPERED: {}",
+                            v.error.as_deref().unwrap_or("unknown problem")
+                        );
+                    }
+                    println!("head: {}", v.head);
+                }
+            }
+            Ok(if v.ok { 0 } else { 1 })
+        }
+        Cmd::Mcp {
+            allow_write,
+            allow_any_path,
+        } => {
+            let ws = workspace(&cli.workspace)?;
+            let mut server = Server::new(
+                ws,
+                McpConfig {
+                    allow_write,
+                    allow_any_path,
+                },
+            )?;
+            let stdin = std::io::stdin();
+            server.serve(stdin.lock(), std::io::stdout().lock())?;
+            Ok(0)
+        }
+    }
+}
+
+fn compute_posture(
+    ws: &Workspace,
+    ledger: &Ledger,
+    max_age: Option<String>,
+    no_git: bool,
+) -> Result<posture::Posture> {
+    let max_age = match max_age {
+        Some(s) => Some(parse_duration(&s)?),
+        None => ws.config.max_age()?,
+    };
+    posture::compute(
+        ledger,
+        &posture::Options {
+            max_age,
+            check_git: !no_git,
+            ..Default::default()
+        },
+    )
+}

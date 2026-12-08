@@ -1,0 +1,3 @@
+/target
+.intelos/*.db-wal
+.intelos/*.db-shm

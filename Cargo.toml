@@ -1,0 +1,33 @@
+[package]
+name = "intelligenceos"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Intelligence OS: a tamper-evident evidence ledger, posture and release gate over CodeProof, NeuralSurgeon and ComputeMesh"
+publish = false  # licensing undecided: see docs/VISION.md §8
+repository = "https://github.com/Marioiubas/intelligenceos"
+readme = "README.md"
+keywords = ["verification", "evidence", "mcp", "ai-agents", "ci"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "intelos"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+hex = "0.4"
+humantime = "2"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "0.8"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

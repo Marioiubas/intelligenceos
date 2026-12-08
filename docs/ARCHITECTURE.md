@@ -1,0 +1,120 @@
+# Architecture
+
+Intelligence OS is one binary, `intelos`, and one SQLite file per workspace. It has four layers, and each is a module in `src/`.
+
+```
+adapters/   codeproof.rs  neuralsurgeon.rs  computemesh.rs   (+ the envelope in evidence.rs)
+              │ normalize a tool's native artifact into a NewRecord
+ledger.rs   append-only, hash-chained SQLite table
+              │ newest verdict per (source, subject, kind)
+posture.rs  staleness → effective verdict → overall verdict; gate requirements
+              │
+main.rs (CLI)   render.rs (text / markdown)   mcp.rs (agents)
+```
+
+## 1. The record
+
+Every piece of evidence becomes one record (`src/evidence.rs`):
+
+| Field | Meaning |
+|---|---|
+| `seq` | Position in the ledger (1, 2, ...) |
+| `source` | Tool: `codeproof`, `neuralsurgeon`, `computemesh`, `aegisq`, `manual`, or any `[a-z0-9_.-]{1,64}` name |
+| `subject` | What it is about: a project, a training run, a job |
+| `kind` | Kind of evidence within the source: `verification`, `training_run`, `mesh_job`, ... |
+| `status` | `pass`, `fail`, `inconclusive` or `info` |
+| `title` | One-line summary |
+| `detail` | Source-specific JSON (requirements, findings, job output) |
+| `payload_sha256` | SHA-256 of the raw artifact the record came from |
+| `recorded_at` | RFC 3339 UTC, seconds |
+| `prev_hash`, `hash` | Hash chain (below) |
+
+`info` records something that happened without a verdict (a job was submitted). It never affects the posture.
+
+Records are **idempotent** on `(source, subject, kind, payload_sha256)`: ingesting the same report twice returns the existing record.
+
+## 2. The ledger and its hash chain
+
+`src/ledger.rs`. Table `records`, with SQLite triggers that abort any `UPDATE` or `DELETE`.
+
+```
+hash = SHA-256( {"v":1,"prev_hash":…,"recorded_at":…,"source":…,"subject":…,"kind":…,
+                 "status":…,"title":…,"payload_sha256":…,"detail":<canonical JSON>} )
+```
+
+Strings are JSON-escaped and the field order is fixed, so the material is unambiguous. `detail` is canonical JSON: object keys sorted recursively, no whitespace. The first record's `prev_hash` is 64 zeros.
+
+`intelos verify` walks the chain from the start and recomputes every hash. It detects:
+- a modified record (hash mismatch);
+- a removed or reordered record (the next record no longer links to the one before it).
+
+It does **not** detect, on its own:
+- the newest records being dropped;
+- the whole chain being rewritten from the tampered record onward.
+
+Both need the head hash kept outside the file. `verify` prints it; phase 2 signs it.
+
+## 3. Adapters
+
+Adapters read artifacts. They never reimplement the tool.
+
+| Source | Input | `pass` | `fail` | `inconclusive` |
+|---|---|---|---|---|
+| CodeProof | `.codeproof/report.json` (schema 0.4+) | verdict `pass` and `check-proof` OK | verdict `fail` | any other verdict, or `codeproof check-proof` fails (digest, freshness, signature) |
+| NeuralSurgeon | run dir: `meta.json`, `findings.json` | analyzed, no finding ≥ `--fail-on` (default `warning`, like `neuralsurgeon check`) | finding ≥ threshold, or run status `error` | never analyzed, or still `running` |
+| ComputeMesh | wraps `cmesh submit --wait` / `cmesh wait` | exit 0 | exit 2 (task failed or job cancelled) | any other exit (no connection, bad arguments) |
+| Envelope | JSON: `source, subject, kind, status, title, detail` | as given | as given | as given |
+
+Details:
+- `cmesh submit` without `--wait` is recorded as `info`. Other `cmesh` subcommands pass through unrecorded.
+- `cmesh`'s exit code is returned unchanged, so existing scripts keep working.
+- NeuralSurgeon runs in a directory are ingested in `meta.json` `created` order, so the newest run of a name becomes the latest evidence.
+- `codeproof check-proof` runs by default. `--no-check-proof` skips it, and the record is then titled "integrity not checked".
+- `INTELOS_CODEPROOF` and `INTELOS_CMESH` override the binary paths.
+
+## 4. Posture
+
+`src/posture.rs`. For each `(source, subject, kind)` the newest non-`info` record is taken. Its *effective* status is `inconclusive` if it is stale:
+
+1. it is older than `max_age` (`intelos.toml` `[posture] max_age`, or `--max-age`); or
+2. it is a CodeProof report with a `git_commit`, its `root_path` exists on this machine, and that checkout's `HEAD` is now a different commit.
+
+The overall verdict is fail-dominant:
+- any `fail` → `fail`;
+- otherwise any `inconclusive` → `inconclusive`;
+- otherwise `pass`;
+- **an empty ledger is `inconclusive`**.
+
+### Gates
+
+A requirement is `SOURCE` or `SOURCE/SUBJECT`. Every matching subject must have an effective `pass`. Missing evidence is `inconclusive`. `intelos gate` exits 0, 1 or 3, the same convention as `codeproof verify`. With no requirements, from the command line or from `[gate] require`, the gate is the overall posture.
+
+## 5. MCP server
+
+`src/mcp.rs`. JSON-RPC 2.0 over stdio, one message per line. Protocol versions are negotiated as in CodeProof.
+
+| Tool | Writes | Notes |
+|---|---|---|
+| `posture` | no | Start here |
+| `gate` | no | Requirements as an array |
+| `query_ledger` | no | Summaries, newest first, up to 200 |
+| `get_record` | no | Full detail |
+| `verify_ledger` | no | Chain check plus head hash |
+| `ingest_codeproof` | yes | Runs `check-proof` unless `check_proof: false` |
+| `ingest_neuralsurgeon` | yes | |
+| `record_evidence` | yes | Generic evidence (AegisQ, custom checks) |
+
+Write tools are hidden and refused unless `--allow-write`. Paths for ingest tools are resolved against the workspace root and must stay inside it unless `--allow-any-path`.
+
+## 6. Workspace
+
+`intelos init` creates `.intelos/ledger.db`, `.intelos/.gitignore` (for the WAL files) and a commented `intelos.toml`. Commands find the workspace from `-C/--workspace`, `$INTELOS_WORKSPACE`, or the nearest parent directory containing `.intelos/`. Unknown keys in `intelos.toml` are errors.
+
+## 7. Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success; `gate` passed; `verify` found the chain intact |
+| 1 | `gate` failed; `verify` found tampering |
+| 2 | Usage or runtime error. For `intelos mesh`: `cmesh`'s own exit code, passed through |
+| 3 | `gate` inconclusive |
