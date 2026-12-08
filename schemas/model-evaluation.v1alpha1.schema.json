@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Marioiubas/intelligenceos/schemas/model-evaluation.v1alpha1.schema.json",
+  "title": "detail of a `model_evaluation` record (v1alpha1, proposed)",
+  "description": "See docs/INTEGRATION_SPEC.md §7.1. Verdict: pass iff result.n >= threshold.min_samples and result.ci.low >= threshold.min_score; fail iff result.ci.high < threshold.min_score; otherwise inconclusive.",
+  "type": "object",
+  "required": ["spec", "task", "model", "dataset", "metric", "result", "threshold"],
+  "properties": {
+    "spec": {"const": "intelligence.os/evidence/v1alpha1"},
+    "task": {"type": "string", "minLength": 1},
+    "model": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "provider": {"type": "string"},
+        "location": {"enum": ["owned", "confidential", "external"]}
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "required": ["sha256", "n"],
+      "properties": {
+        "path": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "n": {"type": "integer", "minimum": 0},
+        "split": {"type": "string"}
+      }
+    },
+    "metric": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {"name": {"type": "string"}, "higher_is_better": {"type": "boolean", "default": true}}
+    },
+    "result": {
+      "type": "object",
+      "required": ["n", "successes", "score", "ci"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 0},
+        "successes": {"type": "integer", "minimum": 0},
+        "errors": {"type": "integer", "minimum": 0},
+        "score": {"type": "number", "minimum": 0, "maximum": 1},
+        "ci": {
+          "type": "object",
+          "required": ["method", "confidence", "low", "high"],
+          "properties": {
+            "method": {"enum": ["wilson"]},
+            "confidence": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+            "low": {"type": "number"},
+            "high": {"type": "number"}
+          }
+        }
+      }
+    },
+    "threshold": {
+      "type": "object",
+      "required": ["min_score", "min_samples"],
+      "properties": {"min_score": {"type": "number"}, "min_samples": {"type": "integer", "minimum": 1}}
+    },
+    "cost": {
+      "type": "object",
+      "properties": {"usd_per_request": {"type": "number", "minimum": 0}, "p50_latency_ms": {"type": "number", "minimum": 0}}
+    },
+    "policy": {"type": "object", "properties": {"id": {"type": "string"}, "sha256": {"type": "string"}}},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "binds": {"type": "object"}
+  }
+}

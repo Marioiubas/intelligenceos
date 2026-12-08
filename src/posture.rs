@@ -140,6 +140,62 @@ fn staleness(r: &Record, opts: &Options) -> Option<String> {
             }
         }
     }
+    if let Some(binds) = r.record.detail.get("binds") {
+        if let Some(reason) = binds_stale(binds, opts.check_git) {
+            return Some(reason);
+        }
+    }
+    None
+}
+
+/// Generic input binding, usable by any source (spec: docs/INTEGRATION_SPEC.md §5):
+///
+/// ```json
+/// "binds": {
+///   "git":   {"repo": "/abs/path", "commit": "<sha>"},
+///   "files": {"/abs/path/eval.jsonl": "<sha256>"}
+/// }
+/// ```
+///
+/// The evidence is stale when the repo's HEAD moved or a bound file changed or
+/// disappeared. A git binding whose repo is not on this machine is ignored (the
+/// evidence may come from CI); a missing *file* is stale, because file bindings
+/// are only meaningful on the machine that recorded them.
+fn binds_stale(binds: &Value, check_git: bool) -> Option<String> {
+    if check_git {
+        if let Some(g) = binds.get("git") {
+            if let (Some(repo), Some(commit)) = (
+                g.get("repo").and_then(Value::as_str),
+                g.get("commit").and_then(Value::as_str),
+            ) {
+                let repo = Path::new(repo);
+                if repo.is_dir() {
+                    if let Some(head) = codeproof::git_head(repo) {
+                        if head != commit {
+                            return Some(format!(
+                                "evidence is for commit {}, HEAD is now {}",
+                                short(commit),
+                                short(&head)
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if let Some(files) = binds.get("files").and_then(Value::as_object) {
+        for (path, want) in files {
+            let Some(want) = want.as_str() else { continue };
+            match std::fs::read(path) {
+                Ok(bytes) => {
+                    if crate::evidence::sha256_hex(&bytes) != want.to_ascii_lowercase() {
+                        return Some(format!("bound input {path} changed since it was recorded"));
+                    }
+                }
+                Err(_) => return Some(format!("bound input {path} is missing")),
+            }
+        }
+    }
     None
 }
 
@@ -293,6 +349,41 @@ mod tests {
             now: humantime::parse_rfc3339(now).unwrap(),
             check_git: false,
         }
+    }
+
+    #[test]
+    fn bound_file_change_makes_evidence_stale() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("eval.jsonl");
+        std::fs::write(&f, b"{\"input\":1}\n").unwrap();
+        let mut l = Ledger::open_in_memory().unwrap();
+        l.append_at(
+            NewRecord {
+                source: "codeproof".into(),
+                subject: "order-extraction/qwen".into(),
+                kind: "model_evaluation".into(),
+                status: Status::Pass,
+                title: "t".into(),
+                detail: json!({"binds": {"files": {
+                    f.to_str().unwrap(): sha256_hex(b"{\"input\":1}\n")
+                }}}),
+                payload_sha256: sha256_hex(b"x"),
+            },
+            "2026-12-08T10:00:00Z",
+        )
+        .unwrap();
+        let o = opts("2026-12-08T11:00:00Z", None);
+        assert_eq!(compute(&l, &o).unwrap().verdict, Status::Pass);
+        std::fs::write(&f, b"{\"input\":2}\n").unwrap();
+        let p = compute(&l, &o).unwrap();
+        assert_eq!(p.verdict, Status::Inconclusive);
+        assert!(p.entries[0].stale.as_deref().unwrap().contains("changed"));
+        std::fs::remove_file(&f).unwrap();
+        assert!(compute(&l, &o).unwrap().entries[0]
+            .stale
+            .as_deref()
+            .unwrap()
+            .contains("missing"));
     }
 
     #[test]

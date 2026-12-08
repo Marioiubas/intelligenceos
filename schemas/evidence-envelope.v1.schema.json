@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Marioiubas/intelligenceos/schemas/evidence-envelope.v1.schema.json",
+  "title": "Intelligence OS evidence envelope v1",
+  "description": "One piece of evidence for `intelos ingest envelope`. See docs/INTEGRATION_SPEC.md §2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "subject", "kind", "status", "title"],
+  "properties": {
+    "source": {"type": "string", "pattern": "^[a-z0-9_.-]{1,64}$"},
+    "subject": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "kind": {"type": "string", "pattern": "^[a-z0-9_.-]{1,64}$"},
+    "status": {"enum": ["pass", "fail", "inconclusive", "info"]},
+    "title": {"type": "string"},
+    "detail": {
+      "description": "Source-specific. Optional `binds` makes the evidence go stale when its inputs change (§5).",
+      "properties": {
+        "binds": {
+          "type": "object",
+          "properties": {
+            "git": {
+              "type": "object",
+              "required": ["repo", "commit"],
+              "properties": {"repo": {"type": "string"}, "commit": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"}}
+            },
+            "files": {
+              "type": "object",
+              "additionalProperties": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

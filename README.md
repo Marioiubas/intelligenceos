@@ -164,7 +164,7 @@ Any tool can write to the ledger. This is the integration point for AegisQ and f
 my-checker --json | intelos ingest envelope -
 ```
 
-`status` is `pass`, `fail`, `inconclusive` or `info`. `source` and `kind` are lowercase identifiers. Unknown fields are rejected.
+`status` is `pass`, `fail`, `inconclusive` or `info`. `source` and `kind` are lowercase identifiers. Unknown fields are rejected. `detail.binds` ties the evidence to a git commit and to file digests, so it goes stale when they change. The full contract for adapter authors is [docs/INTEGRATION_SPEC.md](docs/INTEGRATION_SPEC.md), with JSON Schemas in [`schemas/`](schemas).
 
 ## MCP
 
