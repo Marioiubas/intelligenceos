@@ -1,19 +1,23 @@
 # Intelligence OS
 
-**One tamper-evident ledger of what your agents, code and training runs have actually proven.**
+**Infrastructure for companies to own their AI: run open models on hardware you control, prove they are good enough, and enforce where your data goes.**
 
-Your coding agent says the feature is done. CodeProof says whether the claim is backed by evidence. NeuralSurgeon says whether the training run is healthy. ComputeMesh says whether the batch of work actually ran. Today those are three tools, three formats and three places to look, and nothing remembers what was true yesterday.
+Intelligence OS (`intelos`) is the control plane over four open engines: ComputeMesh (compute), NeuralSurgeon (personalization), CodeProof (verification) and AegisQ (security). It adds:
 
-Intelligence OS (`intelos`) is the layer above them:
+- **A model registry with pinned weights.** Each model has a provider, a location (`owned`, `confidential` or `external`), a license and a sha256.
+- **Task evaluations with confidence intervals.** A model passes a task only if the lower bound of its score clears the bar on enough samples.
+- **A policy-enforcing, OpenAI-compatible gateway.** The data class decides where a request may run, and passing evidence decides which model may serve a task. When nothing qualifies, the request is refused.
+- **Evidence-gated deployments,** and usage reports showing how much traffic ran on owned hardware.
+- **One tamper-evident ledger** for all of it, plus CodeProof, NeuralSurgeon and ComputeMesh verdicts. `intelos verify` detects any record that was edited, removed or reordered.
+- **One posture and one gate.** `intelos gate` exits 0 / 1 / 3 for CI.
+- **One MCP server for agents.** It is read-only by default.
 
-- **One ledger.** Every verdict from every tool becomes a normalized record in an append-only, hash-chained SQLite file. `intelos verify` detects any record that was edited, removed or reordered.
-- **One posture.** The newest evidence per subject, reduced to `pass` / `fail` / `inconclusive`. Stale evidence (older than `max_age`, or a CodeProof report for a commit that is no longer `HEAD`) is inconclusive, and so is no evidence at all.
-- **One gate.** `intelos gate -r codeproof -r neuralsurgeon/gpt-small` exits 0 / 1 / 3 for CI.
-- **One MCP server.** Agents ask Intelligence OS what is true instead of running three tools. Read-only by default.
+> **Honest scope.** Intelligence OS records and combines evidence; it produces some (evaluations) and reads the rest from the engines. A pass means "cleared the bar on this dataset at this confidence", nothing more. Missing, stale or unverifiable evidence is `inconclusive`, never `pass`. The gateway enforces policy on the traffic that goes through it; it is not a firewall ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)).
 
-> **Honest scope.** Intelligence OS records and combines evidence; it does not produce it. A record is only as good as the tool behind it, and the hash chain detects tampering *inside* the ledger file, but not a rewritten or truncated file unless you keep the head hash elsewhere (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)). Missing, stale or unverifiable evidence is `inconclusive`, never `pass`.
-
-See [docs/VISION.md](docs/VISION.md) for the product vision, business model and roadmap.
+Further reading:
+- [docs/VISION.md](docs/VISION.md): product and business model
+- [docs/ROADMAP.md](docs/ROADMAP.md): what is built and what each engine still needs
+- [examples/order-extraction](examples/order-extraction): a real run on a local open model
 
 ## Install
 
@@ -105,6 +109,77 @@ $ intelos status
   ? codeproof/demo-auth  #3  ...  CodeProof PASS · demo-auth · ... · check-proof failed
 ```
 
+## Own your models: evaluate, deploy, serve
+
+```toml
+# intelos.toml
+[[providers]]
+name = "workstation"
+base_url = "http://127.0.0.1:8081/v1"      # llama.cpp, vLLM, Ollama: any OpenAI-compatible server
+location = "owned"
+
+[[providers]]
+name = "frontier-api"
+base_url = "https://api.openai.com/v1"
+location = "external"
+api_key_env = "OPENAI_API_KEY"
+cost_per_1k_input = 0.00015
+cost_per_1k_output = 0.0006
+
+[[models]]
+name = "qwen-0.5b"
+provider = "workstation"
+upstream = "qwen2.5-0.5b-instruct"
+weights = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+sha256 = "74a4da8c…"                        # intelos models --hash checks it
+license = "apache-2.0"
+
+[[tasks]]
+name = "order-extraction"
+dataset = "orders.jsonl"                    # {"id","input","expected"} per line
+dataset_sha256 = "…"                        # a changed dataset is refused
+metric = "json_fields"
+fields = ["sku", "quantity"]
+min_score = 0.80
+min_samples = 100
+
+[policy]
+default_class = "confidential"              # a request without a class is treated as confidential
+[policy.classes]
+public = ["owned", "confidential", "external"]
+confidential = ["owned", "confidential"]
+restricted = ["owned"]
+```
+
+```text
+$ intelos eval --task order-extraction --model qwen-0.5b
+recorded #1: order-extraction · qwen-0.5b · json_fields 0.980 [0.950, 0.992] vs ≥ 0.8 · n=200 · PASS
+
+$ intelos deploy orders --model qwen-0.5b --task order-extraction
+recorded #2: deploy orders → qwen-0.5b for order-extraction (evidence #1)
+
+$ intelos serve
+```
+
+```bash
+curl http://127.0.0.1:8787/v1/chat/completions \
+  -H 'x-intelos-data-class: restricted' \
+  -d '{"model": "orders", "messages": [{"role": "user", "content": "..."}]}'
+```
+
+The `model` field can be one of three things:
+- a deployment alias such as `orders`;
+- a registered model name;
+- `auto`, which routes by `x-intelos-task`.
+
+You can also put the hints in the body as `"intelos": {"task": …, "data_class": …}`; they are removed before forwarding.
+
+Responses carry `x-intelos-model`, `x-intelos-location` and `x-intelos-data-class`. A request no eligible model can serve gets `403 policy_denied` with the reasons. `POST /v1/route` explains a decision without sending anything.
+
+Each decision is recorded in the ledger: class, model, location, tokens, latency and cost. No prompt or completion text is stored.
+
+The gateway listens on loopback by default. To listen on any other address it needs `[gateway] token_env`. The client's `Authorization` header is never passed to a provider; provider keys stay in the gateway's environment.
+
 ## Commands
 
 | Command | Purpose |
@@ -120,6 +195,12 @@ $ intelos status
 | `intelos log [--source] [--subject] [--status] [-n 20]` | Records, newest first |
 | `intelos show <SEQ>` | One record with full detail and hashes |
 | `intelos verify` | Recompute the hash chain; exit 1 on tampering |
+| `intelos models [--hash]` | Registered models, weight pins and evaluation status |
+| `intelos eval --task T --model M [-j 4] [--limit N]` | Evaluate a model on a task and record the result |
+| `intelos route [--task T] [--class C] [--model M]` | Explain which model a request would go to, and why the others were rejected |
+| `intelos serve [--listen ADDR]` | OpenAI-compatible gateway |
+| `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases |
+| `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost |
 | `intelos mcp [--allow-write] [--allow-any-path]` | MCP server on stdio |
 
 `intelos status --format markdown` produces a table ready for a PR comment or a job summary.

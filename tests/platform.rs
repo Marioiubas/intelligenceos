@@ -19,6 +19,8 @@ use serde_json::{json, Value};
 struct Counters {
     owned: AtomicUsize,
     external: AtomicUsize,
+    /// Every Authorization header a provider received.
+    auth_seen: std::sync::Mutex<Vec<String>>,
 }
 
 /// Answers order-extraction prompts ("... SKU <sku> ... qty <n> ...").
@@ -26,8 +28,12 @@ struct Counters {
 async fn completions(
     State(c): State<Arc<Counters>>,
     AxPath(loc): AxPath<String>,
+    headers: axum::http::HeaderMap,
     Json(body): Json<Value>,
 ) -> Json<Value> {
+    if let Some(a) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
+        c.auth_seen.lock().unwrap().push(a.to_string());
+    }
     match loc.as_str() {
         "owned" => c.owned.fetch_add(1, Ordering::SeqCst),
         _ => c.external.fetch_add(1, Ordering::SeqCst),
@@ -318,7 +324,7 @@ fn routing_is_policy_first_then_evidence_then_cost() {
     ]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        text(&o).contains("may not be processed at a external"),
+        text(&o).contains("is not allowed at external locations"),
         "{}",
         text(&o)
     );
@@ -508,6 +514,16 @@ fn gateway_routes_confidential_work_to_owned_hardware_and_keeps_keys() {
         .unwrap()
         .contains("AB-9"));
     assert_eq!(s.counters.external.load(Ordering::SeqCst), ext);
+    // The client's gateway token is never passed on to a provider.
+    assert!(
+        !s.counters
+            .auth_seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|a| a.contains("s3cret")),
+        "client token forwarded to a provider"
+    );
 
     // /v1/route explains without sending anything.
     let owned = s.counters.owned.load(Ordering::SeqCst);

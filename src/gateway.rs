@@ -449,6 +449,8 @@ async fn chat(
     if streaming && status.is_success() {
         // Audit the decision now; the stream's size and timing are not recorded.
         detail["latency_ms_to_headers"] = json!(t0.elapsed().as_millis() as u64);
+        // Token counts are not known for a stream; a free provider still costs 0.
+        detail["usd"] = json!(cost_usd(provider, None, None));
         gw.audit(title, subject, detail).await;
         let ct = resp
             .headers()

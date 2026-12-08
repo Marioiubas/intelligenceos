@@ -1,0 +1,200 @@
+{"id": "001", "input": "Re: reorder\n\nItem: shipping boxes\nCode: BX-6076\nAmount: 4\nInvoice ref 69364\n\nIlse Jansen", "expected": {"sku": "BX-6076", "quantity": 4}}
+{"id": "002", "input": "Re: reorder\n\nItem: hand trucks\nCode: KS-9825\nAmount: 20\nInvoice ref 43765\n\nTom Berger", "expected": {"sku": "KS-9825", "quantity": 20}}
+{"id": "003", "input": "Pieter de Wit here from Utrecht. We need MC-1250 x4 again, same as last month (that was 24 units).", "expected": {"sku": "MC-1250", "quantity": 4}}
+{"id": "004", "input": "Order request: SKU FA-2919, quantity 2. Deliver to Antwerp before Friday. - Lena Kovac", "expected": {"sku": "FA-2919", "quantity": 2}}
+{"id": "005", "input": "Order request: SKU RK-4137, quantity 2. Deliver to Hamburg before Friday. - Pieter de Wit", "expected": {"sku": "RK-4137", "quantity": 2}}
+{"id": "006", "input": "Pieter de Wit here from Porto. We need PK-1090 x4 again, same as last month (that was 9 units).", "expected": {"sku": "PK-1090", "quantity": 4}}
+{"id": "007", "input": "please add 4 more hand trucks to the order, product code RK-2181, ship to Gdansk, call me on 06-74657904", "expected": {"sku": "RK-2181", "quantity": 4}}
+{"id": "008", "input": "Could you ship ten boxes of tape guns? Article number ER-7601. Our PO is 78529. Regards, Jonas Weber", "expected": {"sku": "ER-7601", "quantity": 10}}
+{"id": "009", "input": "Hi, please send 20 units of EE-2381 (label rolls) to our Rotterdam warehouse. Thanks, Anna Visser", "expected": {"sku": "EE-2381", "quantity": 20}}
+{"id": "010", "input": "Could you ship two boxes of label rolls? Article number TN-0478. Our PO is 58667. Regards, Clara Duarte", "expected": {"sku": "TN-0478", "quantity": 2}}
+{"id": "011", "input": "Clara Duarte here from Lyon. We need DF-2429 x4 again, same as last month (that was 14 units).", "expected": {"sku": "DF-2429", "quantity": 4}}
+{"id": "012", "input": "Order request: SKU CV-2694, quantity 10. Deliver to Rotterdam before Friday. - Jonas Weber", "expected": {"sku": "CV-2694", "quantity": 10}}
+{"id": "013", "input": "please add 15 more safety gloves to the order, product code KH-8439, ship to Lyon, call me on 06-32782507", "expected": {"sku": "KH-8439", "quantity": 15}}
+{"id": "014", "input": "Hi, please send 20 units of XL-1510 (pallet wrap) to our Antwerp warehouse. Thanks, Anna Visser", "expected": {"sku": "XL-1510", "quantity": 20}}
+{"id": "015", "input": "Could you ship three boxes of tape guns? Article number HE-6192. Our PO is 51103. Regards, Anna Visser", "expected": {"sku": "HE-6192", "quantity": 3}}
+{"id": "016", "input": "Re: reorder\n\nItem: hand trucks\nCode: MN-8873\nAmount: 40\nInvoice ref 60555\n\nLena Kovac", "expected": {"sku": "MN-8873", "quantity": 40}}
+{"id": "017", "input": "Jonas Weber here from Antwerp. We need VA-0377 x24 again, same as last month (that was 29 units).", "expected": {"sku": "VA-0377", "quantity": 24}}
+{"id": "018", "input": "Could you ship three boxes of tape guns? Article number KX-0194. Our PO is 86301. Regards, Mei Lin", "expected": {"sku": "KX-0194", "quantity": 3}}
+{"id": "019", "input": "Lena Kovac here from Hamburg. We need PT-4142 x100 again, same as last month (that was 105 units).", "expected": {"sku": "PT-4142", "quantity": 100}}
+{"id": "020", "input": "Re: reorder\n\nItem: label rolls\nCode: ME-3063\nAmount: 250\nInvoice ref 72951\n\nLena Kovac", "expected": {"sku": "ME-3063", "quantity": 250}}
+{"id": "021", "input": "Could you ship twelve boxes of hand trucks? Article number NB-9781. Our PO is 73858. Regards, Sofia Rossi", "expected": {"sku": "NB-9781", "quantity": 12}}
+{"id": "022", "input": "Could you ship three boxes of safety gloves? Article number MD-2562. Our PO is 99138. Regards, Clara Duarte", "expected": {"sku": "MD-2562", "quantity": 3}}
+{"id": "023", "input": "Sofia Rossi here from Gdansk. We need BX-0496 x15 again, same as last month (that was 25 units).", "expected": {"sku": "BX-0496", "quantity": 15}}
+{"id": "024", "input": "please add 40 more hand trucks to the order, product code LF-5337, ship to Lyon, call me on 06-62559297", "expected": {"sku": "LF-5337", "quantity": 40}}
+{"id": "025", "input": "Anna Visser here from Rotterdam. We need HD-2601 x250 again, same as last month (that was 270 units).", "expected": {"sku": "HD-2601", "quantity": 250}}
+{"id": "026", "input": "Hi, please send 12 units of NS-9058 (pallet wrap) to our Antwerp warehouse. Thanks, Lena Kovac", "expected": {"sku": "NS-9058", "quantity": 12}}
+{"id": "027", "input": "Order request: SKU FE-1832, quantity 15. Deliver to Porto before Friday. - Clara Duarte", "expected": {"sku": "FE-1832", "quantity": 15}}
+{"id": "028", "input": "Order request: SKU TL-8591, quantity 48. Deliver to Lyon before Friday. - Tom Berger", "expected": {"sku": "TL-8591", "quantity": 48}}
+{"id": "029", "input": "Could you ship twelve boxes of safety gloves? Article number CM-4211. Our PO is 85924. Regards, Clara Duarte", "expected": {"sku": "CM-4211", "quantity": 12}}
+{"id": "030", "input": "Clara Duarte here from Hamburg. We need FD-0128 x24 again, same as last month (that was 44 units).", "expected": {"sku": "FD-0128", "quantity": 24}}
+{"id": "031", "input": "Re: reorder\n\nItem: pallet wrap\nCode: SV-8677\nAmount: 48\nInvoice ref 67821\n\nAnna Visser", "expected": {"sku": "SV-8677", "quantity": 48}}
+{"id": "032", "input": "Could you ship two boxes of label rolls? Article number EN-8793. Our PO is 97355. Regards, Ilse Jansen", "expected": {"sku": "EN-8793", "quantity": 2}}
+{"id": "033", "input": "Order request: SKU AC-1280, quantity 48. Deliver to Antwerp before Friday. - Omar Haddad", "expected": {"sku": "AC-1280", "quantity": 48}}
+{"id": "034", "input": "Could you ship two boxes of shipping boxes? Article number VS-9027. Our PO is 65464. Regards, Sofia Rossi", "expected": {"sku": "VS-9027", "quantity": 2}}
+{"id": "035", "input": "Anna Visser here from Utrecht. We need TX-1678 x250 again, same as last month (that was 255 units).", "expected": {"sku": "TX-1678", "quantity": 250}}
+{"id": "036", "input": "Hi, please send 6 units of RC-7419 (hand trucks) to our Antwerp warehouse. Thanks, Tom Berger", "expected": {"sku": "RC-7419", "quantity": 6}}
+{"id": "037", "input": "Order request: SKU CF-7868, quantity 250. Deliver to Lyon before Friday. - Pieter de Wit", "expected": {"sku": "CF-7868", "quantity": 250}}
+{"id": "038", "input": "Hi, please send 40 units of DP-1841 (M8 bolts) to our Lyon warehouse. Thanks, Tom Berger", "expected": {"sku": "DP-1841", "quantity": 40}}
+{"id": "039", "input": "Order request: SKU MG-5533, quantity 100. Deliver to Gdansk before Friday. - Anna Visser", "expected": {"sku": "MG-5533", "quantity": 100}}
+{"id": "040", "input": "Re: reorder\n\nItem: pallet wrap\nCode: SK-2713\nAmount: 48\nInvoice ref 74131\n\nOmar Haddad", "expected": {"sku": "SK-2713", "quantity": 48}}
+{"id": "041", "input": "Re: reorder\n\nItem: hand trucks\nCode: BK-5653\nAmount: 40\nInvoice ref 83536\n\nPieter de Wit", "expected": {"sku": "BK-5653", "quantity": 40}}
+{"id": "042", "input": "please add 6 more tape guns to the order, product code BA-1866, ship to Porto, call me on 06-67180972", "expected": {"sku": "BA-1866", "quantity": 6}}
+{"id": "043", "input": "Re: reorder\n\nItem: pallet wrap\nCode: TA-7068\nAmount: 100\nInvoice ref 44799\n\nTom Berger", "expected": {"sku": "TA-7068", "quantity": 100}}
+{"id": "044", "input": "Order request: SKU LP-7396, quantity 40. Deliver to Gdansk before Friday. - Ilse Jansen", "expected": {"sku": "LP-7396", "quantity": 40}}
+{"id": "045", "input": "Could you ship ten boxes of cable ties? Article number DN-3774. Our PO is 61193. Regards, Omar Haddad", "expected": {"sku": "DN-3774", "quantity": 10}}
+{"id": "046", "input": "Hi, please send 4 units of RM-1910 (cable ties) to our Hamburg warehouse. Thanks, Pieter de Wit", "expected": {"sku": "RM-1910", "quantity": 4}}
+{"id": "047", "input": "Re: reorder\n\nItem: pallet wrap\nCode: RH-5899\nAmount: 40\nInvoice ref 43142\n\nIlse Jansen", "expected": {"sku": "RH-5899", "quantity": 40}}
+{"id": "048", "input": "Order request: SKU SV-6905, quantity 20. Deliver to Rotterdam before Friday. - Omar Haddad", "expected": {"sku": "SV-6905", "quantity": 20}}
+{"id": "049", "input": "Hi, please send 100 units of DC-5895 (M8 bolts) to our Porto warehouse. Thanks, Sofia Rossi", "expected": {"sku": "DC-5895", "quantity": 100}}
+{"id": "050", "input": "Order request: SKU BL-4852, quantity 100. Deliver to Utrecht before Friday. - Jonas Weber", "expected": {"sku": "BL-4852", "quantity": 100}}
+{"id": "051", "input": "Sofia Rossi here from Antwerp. We need TD-7409 x5 again, same as last month (that was 10 units).", "expected": {"sku": "TD-7409", "quantity": 5}}
+{"id": "052", "input": "Could you ship three boxes of safety gloves? Article number PT-2823. Our PO is 41654. Regards, Anna Visser", "expected": {"sku": "PT-2823", "quantity": 3}}
+{"id": "053", "input": "Could you ship five boxes of cable ties? Article number TA-3298. Our PO is 57184. Regards, Anna Visser", "expected": {"sku": "TA-3298", "quantity": 5}}
+{"id": "054", "input": "Could you ship twelve boxes of hand trucks? Article number VA-4983. Our PO is 73454. Regards, Jonas Weber", "expected": {"sku": "VA-4983", "quantity": 12}}
+{"id": "055", "input": "Hi, please send 10 units of PM-8015 (shipping boxes) to our Hamburg warehouse. Thanks, Anna Visser", "expected": {"sku": "PM-8015", "quantity": 10}}
+{"id": "056", "input": "Could you ship three boxes of pallet wrap? Article number BE-6906. Our PO is 89141. Regards, Anna Visser", "expected": {"sku": "BE-6906", "quantity": 3}}
+{"id": "057", "input": "Hi, please send 250 units of LA-8309 (M8 bolts) to our Rotterdam warehouse. Thanks, Jonas Weber", "expected": {"sku": "LA-8309", "quantity": 250}}
+{"id": "058", "input": "please add 6 more label rolls to the order, product code KB-8141, ship to Utrecht, call me on 06-96586590", "expected": {"sku": "KB-8141", "quantity": 6}}
+{"id": "059", "input": "Re: reorder\n\nItem: pallet wrap\nCode: NH-2337\nAmount: 24\nInvoice ref 74468\n\nJonas Weber", "expected": {"sku": "NH-2337", "quantity": 24}}
+{"id": "060", "input": "Could you ship two boxes of safety gloves? Article number GL-7900. Our PO is 56010. Regards, Lena Kovac", "expected": {"sku": "GL-7900", "quantity": 2}}
+{"id": "061", "input": "Could you ship three boxes of label rolls? Article number TH-5746. Our PO is 68584. Regards, Omar Haddad", "expected": {"sku": "TH-5746", "quantity": 3}}
+{"id": "062", "input": "Order request: SKU CF-1567, quantity 20. Deliver to Antwerp before Friday. - Lena Kovac", "expected": {"sku": "CF-1567", "quantity": 20}}
+{"id": "063", "input": "Re: reorder\n\nItem: cable ties\nCode: XP-5020\nAmount: 10\nInvoice ref 60648\n\nJonas Weber", "expected": {"sku": "XP-5020", "quantity": 10}}
+{"id": "064", "input": "Could you ship six boxes of hand trucks? Article number RR-3314. Our PO is 40097. Regards, Sofia Rossi", "expected": {"sku": "RR-3314", "quantity": 6}}
+{"id": "065", "input": "Hi, please send 2 units of TX-2456 (pallet wrap) to our Rotterdam warehouse. Thanks, Tom Berger", "expected": {"sku": "TX-2456", "quantity": 2}}
+{"id": "066", "input": "Mei Lin here from Antwerp. We need SS-8943 x40 again, same as last month (that was 45 units).", "expected": {"sku": "SS-8943", "quantity": 40}}
+{"id": "067", "input": "Could you ship three boxes of M8 bolts? Article number AD-1806. Our PO is 87672. Regards, Omar Haddad", "expected": {"sku": "AD-1806", "quantity": 3}}
+{"id": "068", "input": "Re: reorder\n\nItem: shipping boxes\nCode: KX-8703\nAmount: 4\nInvoice ref 76457\n\nOmar Haddad", "expected": {"sku": "KX-8703", "quantity": 4}}
+{"id": "069", "input": "please add 20 more pallet wrap to the order, product code RM-6063, ship to Utrecht, call me on 06-88247845", "expected": {"sku": "RM-6063", "quantity": 20}}
+{"id": "070", "input": "Hi, please send 40 units of BP-1957 (label rolls) to our Antwerp warehouse. Thanks, Clara Duarte", "expected": {"sku": "BP-1957", "quantity": 40}}
+{"id": "071", "input": "Order request: SKU KL-1468, quantity 250. Deliver to Porto before Friday. - Ilse Jansen", "expected": {"sku": "KL-1468", "quantity": 250}}
+{"id": "072", "input": "Could you ship five boxes of cable ties? Article number SR-2950. Our PO is 99505. Regards, Clara Duarte", "expected": {"sku": "SR-2950", "quantity": 5}}
+{"id": "073", "input": "Order request: SKU MH-8124, quantity 12. Deliver to Gdansk before Friday. - Pieter de Wit", "expected": {"sku": "MH-8124", "quantity": 12}}
+{"id": "074", "input": "Order request: SKU XA-0662, quantity 2. Deliver to Hamburg before Friday. - Jonas Weber", "expected": {"sku": "XA-0662", "quantity": 2}}
+{"id": "075", "input": "Re: reorder\n\nItem: M8 bolts\nCode: DX-6671\nAmount: 15\nInvoice ref 71017\n\nPieter de Wit", "expected": {"sku": "DX-6671", "quantity": 15}}
+{"id": "076", "input": "Hi, please send 12 units of PT-7049 (hand trucks) to our Porto warehouse. Thanks, Clara Duarte", "expected": {"sku": "PT-7049", "quantity": 12}}
+{"id": "077", "input": "Could you ship ten boxes of tape guns? Article number PK-0461. Our PO is 55914. Regards, Jonas Weber", "expected": {"sku": "PK-0461", "quantity": 10}}
+{"id": "078", "input": "Could you ship four boxes of cable ties? Article number RC-1297. Our PO is 60618. Regards, Mei Lin", "expected": {"sku": "RC-1297", "quantity": 4}}
+{"id": "079", "input": "Re: reorder\n\nItem: label rolls\nCode: XG-2796\nAmount: 24\nInvoice ref 78210\n\nClara Duarte", "expected": {"sku": "XG-2796", "quantity": 24}}
+{"id": "080", "input": "Could you ship three boxes of shipping boxes? Article number TR-6846. Our PO is 62577. Regards, Clara Duarte", "expected": {"sku": "TR-6846", "quantity": 3}}
+{"id": "081", "input": "Sofia Rossi here from Antwerp. We need HK-5309 x250 again, same as last month (that was 255 units).", "expected": {"sku": "HK-5309", "quantity": 250}}
+{"id": "082", "input": "Could you ship three boxes of label rolls? Article number XX-6750. Our PO is 52831. Regards, Lena Kovac", "expected": {"sku": "XX-6750", "quantity": 3}}
+{"id": "083", "input": "Order request: SKU VX-9512, quantity 12. Deliver to Porto before Friday. - Tom Berger", "expected": {"sku": "VX-9512", "quantity": 12}}
+{"id": "084", "input": "Could you ship three boxes of safety gloves? Article number BF-4208. Our PO is 85295. Regards, Lena Kovac", "expected": {"sku": "BF-4208", "quantity": 3}}
+{"id": "085", "input": "please add 4 more label rolls to the order, product code KE-8645, ship to Lyon, call me on 06-40549313", "expected": {"sku": "KE-8645", "quantity": 4}}
+{"id": "086", "input": "Tom Berger here from Porto. We need VR-4209 x6 again, same as last month (that was 16 units).", "expected": {"sku": "VR-4209", "quantity": 6}}
+{"id": "087", "input": "Order request: SKU LS-7642, quantity 24. Deliver to Utrecht before Friday. - Mei Lin", "expected": {"sku": "LS-7642", "quantity": 24}}
+{"id": "088", "input": "Sofia Rossi here from Lyon. We need MR-4704 x6 again, same as last month (that was 26 units).", "expected": {"sku": "MR-4704", "quantity": 6}}
+{"id": "089", "input": "Hi, please send 15 units of TE-6540 (tape guns) to our Antwerp warehouse. Thanks, Clara Duarte", "expected": {"sku": "TE-6540", "quantity": 15}}
+{"id": "090", "input": "Jonas Weber here from Antwerp. We need EP-5314 x15 again, same as last month (that was 20 units).", "expected": {"sku": "EP-5314", "quantity": 15}}
+{"id": "091", "input": "Re: reorder\n\nItem: pallet wrap\nCode: DS-9514\nAmount: 15\nInvoice ref 87361\n\nSofia Rossi", "expected": {"sku": "DS-9514", "quantity": 15}}
+{"id": "092", "input": "please add 6 more safety gloves to the order, product code ML-5879, ship to Hamburg, call me on 06-73023908", "expected": {"sku": "ML-5879", "quantity": 6}}
+{"id": "093", "input": "Could you ship two boxes of M8 bolts? Article number AS-8995. Our PO is 74333. Regards, Ilse Jansen", "expected": {"sku": "AS-8995", "quantity": 2}}
+{"id": "094", "input": "please add 10 more tape guns to the order, product code PF-3155, ship to Antwerp, call me on 06-62038381", "expected": {"sku": "PF-3155", "quantity": 10}}
+{"id": "095", "input": "Re: reorder\n\nItem: tape guns\nCode: TA-7667\nAmount: 24\nInvoice ref 47083\n\nClara Duarte", "expected": {"sku": "TA-7667", "quantity": 24}}
+{"id": "096", "input": "please add 4 more M8 bolts to the order, product code HP-7223, ship to Gdansk, call me on 06-83898693", "expected": {"sku": "HP-7223", "quantity": 4}}
+{"id": "097", "input": "Order request: SKU MH-8586, quantity 250. Deliver to Porto before Friday. - Mei Lin", "expected": {"sku": "MH-8586", "quantity": 250}}
+{"id": "098", "input": "Could you ship six boxes of safety gloves? Article number MA-8247. Our PO is 92428. Regards, Mei Lin", "expected": {"sku": "MA-8247", "quantity": 6}}
+{"id": "099", "input": "please add 2 more safety gloves to the order, product code RK-7209, ship to Gdansk, call me on 06-94254578", "expected": {"sku": "RK-7209", "quantity": 2}}
+{"id": "100", "input": "Hi, please send 4 units of VH-6508 (pallet wrap) to our Antwerp warehouse. Thanks, Mei Lin", "expected": {"sku": "VH-6508", "quantity": 4}}
+{"id": "101", "input": "Could you ship twelve boxes of tape guns? Article number LN-0248. Our PO is 90069. Regards, Lena Kovac", "expected": {"sku": "LN-0248", "quantity": 12}}
+{"id": "102", "input": "Re: reorder\n\nItem: shipping boxes\nCode: CH-9143\nAmount: 24\nInvoice ref 67421\n\nClara Duarte", "expected": {"sku": "CH-9143", "quantity": 24}}
+{"id": "103", "input": "Omar Haddad here from Antwerp. We need VR-4871 x12 again, same as last month (that was 17 units).", "expected": {"sku": "VR-4871", "quantity": 12}}
+{"id": "104", "input": "Tom Berger here from Porto. We need VV-3523 x5 again, same as last month (that was 25 units).", "expected": {"sku": "VV-3523", "quantity": 5}}
+{"id": "105", "input": "Order request: SKU GP-6903, quantity 10. Deliver to Porto before Friday. - Mei Lin", "expected": {"sku": "GP-6903", "quantity": 10}}
+{"id": "106", "input": "please add 5 more pallet wrap to the order, product code SB-1028, ship to Porto, call me on 06-22386964", "expected": {"sku": "SB-1028", "quantity": 5}}
+{"id": "107", "input": "Re: reorder\n\nItem: hand trucks\nCode: AR-2459\nAmount: 2\nInvoice ref 70593\n\nPieter de Wit", "expected": {"sku": "AR-2459", "quantity": 2}}
+{"id": "108", "input": "Could you ship ten boxes of hand trucks? Article number XA-5881. Our PO is 43165. Regards, Anna Visser", "expected": {"sku": "XA-5881", "quantity": 10}}
+{"id": "109", "input": "Hi, please send 12 units of LD-6617 (pallet wrap) to our Porto warehouse. Thanks, Sofia Rossi", "expected": {"sku": "LD-6617", "quantity": 12}}
+{"id": "110", "input": "Re: reorder\n\nItem: M8 bolts\nCode: SV-1419\nAmount: 250\nInvoice ref 57374\n\nPieter de Wit", "expected": {"sku": "SV-1419", "quantity": 250}}
+{"id": "111", "input": "Hi, please send 10 units of MM-5153 (tape guns) to our Porto warehouse. Thanks, Mei Lin", "expected": {"sku": "MM-5153", "quantity": 10}}
+{"id": "112", "input": "Hi, please send 12 units of BS-5291 (hand trucks) to our Hamburg warehouse. Thanks, Jonas Weber", "expected": {"sku": "BS-5291", "quantity": 12}}
+{"id": "113", "input": "Could you ship twelve boxes of hand trucks? Article number SE-9071. Our PO is 81420. Regards, Anna Visser", "expected": {"sku": "SE-9071", "quantity": 12}}
+{"id": "114", "input": "Could you ship two boxes of safety gloves? Article number DX-2351. Our PO is 73408. Regards, Ilse Jansen", "expected": {"sku": "DX-2351", "quantity": 2}}
+{"id": "115", "input": "Could you ship six boxes of tape guns? Article number HH-3626. Our PO is 80823. Regards, Lena Kovac", "expected": {"sku": "HH-3626", "quantity": 6}}
+{"id": "116", "input": "Re: reorder\n\nItem: hand trucks\nCode: KN-9566\nAmount: 15\nInvoice ref 99979\n\nMei Lin", "expected": {"sku": "KN-9566", "quantity": 15}}
+{"id": "117", "input": "Could you ship five boxes of shipping boxes? Article number AX-9837. Our PO is 67355. Regards, Jonas Weber", "expected": {"sku": "AX-9837", "quantity": 5}}
+{"id": "118", "input": "Re: reorder\n\nItem: tape guns\nCode: KL-2030\nAmount: 5\nInvoice ref 52170\n\nClara Duarte", "expected": {"sku": "KL-2030", "quantity": 5}}
+{"id": "119", "input": "please add 100 more shipping boxes to the order, product code HD-8865, ship to Utrecht, call me on 06-59737024", "expected": {"sku": "HD-8865", "quantity": 100}}
+{"id": "120", "input": "Order request: SKU TV-0605, quantity 20. Deliver to Lyon before Friday. - Anna Visser", "expected": {"sku": "TV-0605", "quantity": 20}}
+{"id": "121", "input": "Could you ship ten boxes of M8 bolts? Article number AM-3349. Our PO is 80678. Regards, Lena Kovac", "expected": {"sku": "AM-3349", "quantity": 10}}
+{"id": "122", "input": "Hi, please send 12 units of VS-0735 (tape guns) to our Rotterdam warehouse. Thanks, Pieter de Wit", "expected": {"sku": "VS-0735", "quantity": 12}}
+{"id": "123", "input": "Order request: SKU MB-9786, quantity 20. Deliver to Porto before Friday. - Sofia Rossi", "expected": {"sku": "MB-9786", "quantity": 20}}
+{"id": "124", "input": "Re: reorder\n\nItem: cable ties\nCode: BS-4709\nAmount: 5\nInvoice ref 45452\n\nJonas Weber", "expected": {"sku": "BS-4709", "quantity": 5}}
+{"id": "125", "input": "Hi, please send 15 units of SV-2656 (pallet wrap) to our Utrecht warehouse. Thanks, Mei Lin", "expected": {"sku": "SV-2656", "quantity": 15}}
+{"id": "126", "input": "Hi, please send 3 units of LP-8875 (safety gloves) to our Porto warehouse. Thanks, Ilse Jansen", "expected": {"sku": "LP-8875", "quantity": 3}}
+{"id": "127", "input": "Pieter de Wit here from Antwerp. We need CC-2154 x6 again, same as last month (that was 11 units).", "expected": {"sku": "CC-2154", "quantity": 6}}
+{"id": "128", "input": "Could you ship four boxes of cable ties? Article number GV-0396. Our PO is 78654. Regards, Sofia Rossi", "expected": {"sku": "GV-0396", "quantity": 4}}
+{"id": "129", "input": "Re: reorder\n\nItem: label rolls\nCode: MD-5361\nAmount: 40\nInvoice ref 41440\n\nAnna Visser", "expected": {"sku": "MD-5361", "quantity": 40}}
+{"id": "130", "input": "Clara Duarte here from Lyon. We need KL-6142 x10 again, same as last month (that was 30 units).", "expected": {"sku": "KL-6142", "quantity": 10}}
+{"id": "131", "input": "Could you ship three boxes of cable ties? Article number NC-4266. Our PO is 46530. Regards, Lena Kovac", "expected": {"sku": "NC-4266", "quantity": 3}}
+{"id": "132", "input": "Mei Lin here from Gdansk. We need NL-8854 x10 again, same as last month (that was 30 units).", "expected": {"sku": "NL-8854", "quantity": 10}}
+{"id": "133", "input": "Clara Duarte here from Rotterdam. We need KE-6661 x10 again, same as last month (that was 15 units).", "expected": {"sku": "KE-6661", "quantity": 10}}
+{"id": "134", "input": "Pieter de Wit here from Hamburg. We need TH-2127 x12 again, same as last month (that was 32 units).", "expected": {"sku": "TH-2127", "quantity": 12}}
+{"id": "135", "input": "Hi, please send 6 units of KV-6946 (cable ties) to our Lyon warehouse. Thanks, Tom Berger", "expected": {"sku": "KV-6946", "quantity": 6}}
+{"id": "136", "input": "Hi, please send 48 units of GC-3710 (tape guns) to our Antwerp warehouse. Thanks, Lena Kovac", "expected": {"sku": "GC-3710", "quantity": 48}}
+{"id": "137", "input": "Re: reorder\n\nItem: cable ties\nCode: VR-6387\nAmount: 3\nInvoice ref 83254\n\nAnna Visser", "expected": {"sku": "VR-6387", "quantity": 3}}
+{"id": "138", "input": "Could you ship twelve boxes of cable ties? Article number RB-9662. Our PO is 99611. Regards, Lena Kovac", "expected": {"sku": "RB-9662", "quantity": 12}}
+{"id": "139", "input": "Could you ship four boxes of cable ties? Article number FH-4076. Our PO is 82494. Regards, Lena Kovac", "expected": {"sku": "FH-4076", "quantity": 4}}
+{"id": "140", "input": "Could you ship six boxes of pallet wrap? Article number HK-0905. Our PO is 84396. Regards, Tom Berger", "expected": {"sku": "HK-0905", "quantity": 6}}
+{"id": "141", "input": "please add 5 more label rolls to the order, product code SD-7994, ship to Rotterdam, call me on 06-27508331", "expected": {"sku": "SD-7994", "quantity": 5}}
+{"id": "142", "input": "Order request: SKU FX-3049, quantity 6. Deliver to Antwerp before Friday. - Clara Duarte", "expected": {"sku": "FX-3049", "quantity": 6}}
+{"id": "143", "input": "Order request: SKU TV-9072, quantity 12. Deliver to Antwerp before Friday. - Tom Berger", "expected": {"sku": "TV-9072", "quantity": 12}}
+{"id": "144", "input": "Re: reorder\n\nItem: hand trucks\nCode: VS-7830\nAmount: 100\nInvoice ref 89017\n\nJonas Weber", "expected": {"sku": "VS-7830", "quantity": 100}}
+{"id": "145", "input": "Lena Kovac here from Porto. We need SN-2354 x250 again, same as last month (that was 260 units).", "expected": {"sku": "SN-2354", "quantity": 250}}
+{"id": "146", "input": "Hi, please send 20 units of DL-5237 (pallet wrap) to our Gdansk warehouse. Thanks, Omar Haddad", "expected": {"sku": "DL-5237", "quantity": 20}}
+{"id": "147", "input": "Hi, please send 2 units of XN-2597 (cable ties) to our Antwerp warehouse. Thanks, Clara Duarte", "expected": {"sku": "XN-2597", "quantity": 2}}
+{"id": "148", "input": "Could you ship five boxes of shipping boxes? Article number GR-1966. Our PO is 88794. Regards, Ilse Jansen", "expected": {"sku": "GR-1966", "quantity": 5}}
+{"id": "149", "input": "Order request: SKU HD-8102, quantity 6. Deliver to Utrecht before Friday. - Clara Duarte", "expected": {"sku": "HD-8102", "quantity": 6}}
+{"id": "150", "input": "Anna Visser here from Utrecht. We need TT-5164 x48 again, same as last month (that was 68 units).", "expected": {"sku": "TT-5164", "quantity": 48}}
+{"id": "151", "input": "Could you ship two boxes of M8 bolts? Article number CG-4982. Our PO is 84980. Regards, Clara Duarte", "expected": {"sku": "CG-4982", "quantity": 2}}
+{"id": "152", "input": "Tom Berger here from Gdansk. We need HF-9407 x15 again, same as last month (that was 25 units).", "expected": {"sku": "HF-9407", "quantity": 15}}
+{"id": "153", "input": "please add 40 more shipping boxes to the order, product code NV-3324, ship to Antwerp, call me on 06-72043306", "expected": {"sku": "NV-3324", "quantity": 40}}
+{"id": "154", "input": "please add 24 more tape guns to the order, product code HG-5879, ship to Antwerp, call me on 06-49733400", "expected": {"sku": "HG-5879", "quantity": 24}}
+{"id": "155", "input": "Re: reorder\n\nItem: shipping boxes\nCode: SA-4966\nAmount: 3\nInvoice ref 64056\n\nTom Berger", "expected": {"sku": "SA-4966", "quantity": 3}}
+{"id": "156", "input": "Lena Kovac here from Utrecht. We need FP-1836 x6 again, same as last month (that was 11 units).", "expected": {"sku": "FP-1836", "quantity": 6}}
+{"id": "157", "input": "Re: reorder\n\nItem: pallet wrap\nCode: CN-8810\nAmount: 20\nInvoice ref 57354\n\nClara Duarte", "expected": {"sku": "CN-8810", "quantity": 20}}
+{"id": "158", "input": "Hi, please send 2 units of XS-4067 (pallet wrap) to our Porto warehouse. Thanks, Anna Visser", "expected": {"sku": "XS-4067", "quantity": 2}}
+{"id": "159", "input": "Ilse Jansen here from Antwerp. We need EX-0561 x12 again, same as last month (that was 22 units).", "expected": {"sku": "EX-0561", "quantity": 12}}
+{"id": "160", "input": "Could you ship twelve boxes of M8 bolts? Article number EM-3069. Our PO is 52432. Regards, Lena Kovac", "expected": {"sku": "EM-3069", "quantity": 12}}
+{"id": "161", "input": "Hi, please send 20 units of DP-7228 (label rolls) to our Utrecht warehouse. Thanks, Ilse Jansen", "expected": {"sku": "DP-7228", "quantity": 20}}
+{"id": "162", "input": "Re: reorder\n\nItem: pallet wrap\nCode: AC-9809\nAmount: 24\nInvoice ref 83253\n\nOmar Haddad", "expected": {"sku": "AC-9809", "quantity": 24}}
+{"id": "163", "input": "please add 6 more tape guns to the order, product code XG-5629, ship to Hamburg, call me on 06-16423947", "expected": {"sku": "XG-5629", "quantity": 6}}
+{"id": "164", "input": "Re: reorder\n\nItem: M8 bolts\nCode: RD-8502\nAmount: 15\nInvoice ref 92894\n\nAnna Visser", "expected": {"sku": "RD-8502", "quantity": 15}}
+{"id": "165", "input": "Re: reorder\n\nItem: hand trucks\nCode: KP-2939\nAmount: 24\nInvoice ref 56628\n\nOmar Haddad", "expected": {"sku": "KP-2939", "quantity": 24}}
+{"id": "166", "input": "Order request: SKU DM-7156, quantity 3. Deliver to Rotterdam before Friday. - Anna Visser", "expected": {"sku": "DM-7156", "quantity": 3}}
+{"id": "167", "input": "Order request: SKU EB-4637, quantity 5. Deliver to Antwerp before Friday. - Pieter de Wit", "expected": {"sku": "EB-4637", "quantity": 5}}
+{"id": "168", "input": "Omar Haddad here from Gdansk. We need HD-8028 x10 again, same as last month (that was 20 units).", "expected": {"sku": "HD-8028", "quantity": 10}}
+{"id": "169", "input": "please add 20 more shipping boxes to the order, product code KM-2027, ship to Utrecht, call me on 06-99766927", "expected": {"sku": "KM-2027", "quantity": 20}}
+{"id": "170", "input": "Could you ship three boxes of M8 bolts? Article number BS-5195. Our PO is 56576. Regards, Pieter de Wit", "expected": {"sku": "BS-5195", "quantity": 3}}
+{"id": "171", "input": "Hi, please send 24 units of HL-9820 (shipping boxes) to our Utrecht warehouse. Thanks, Omar Haddad", "expected": {"sku": "HL-9820", "quantity": 24}}
+{"id": "172", "input": "Tom Berger here from Hamburg. We need AS-8363 x15 again, same as last month (that was 25 units).", "expected": {"sku": "AS-8363", "quantity": 15}}
+{"id": "173", "input": "please add 6 more label rolls to the order, product code FN-6800, ship to Lyon, call me on 06-32841620", "expected": {"sku": "FN-6800", "quantity": 6}}
+{"id": "174", "input": "Order request: SKU TC-1119, quantity 3. Deliver to Porto before Friday. - Pieter de Wit", "expected": {"sku": "TC-1119", "quantity": 3}}
+{"id": "175", "input": "Could you ship three boxes of safety gloves? Article number SD-9194. Our PO is 98630. Regards, Lena Kovac", "expected": {"sku": "SD-9194", "quantity": 3}}
+{"id": "176", "input": "Re: reorder\n\nItem: hand trucks\nCode: DV-4945\nAmount: 48\nInvoice ref 84015\n\nMei Lin", "expected": {"sku": "DV-4945", "quantity": 48}}
+{"id": "177", "input": "Sofia Rossi here from Porto. We need CM-4170 x10 again, same as last month (that was 30 units).", "expected": {"sku": "CM-4170", "quantity": 10}}
+{"id": "178", "input": "Re: reorder\n\nItem: safety gloves\nCode: HR-6646\nAmount: 250\nInvoice ref 61466\n\nJonas Weber", "expected": {"sku": "HR-6646", "quantity": 250}}
+{"id": "179", "input": "Mei Lin here from Hamburg. We need RL-6784 x24 again, same as last month (that was 29 units).", "expected": {"sku": "RL-6784", "quantity": 24}}
+{"id": "180", "input": "Could you ship six boxes of cable ties? Article number TV-1760. Our PO is 52506. Regards, Clara Duarte", "expected": {"sku": "TV-1760", "quantity": 6}}
+{"id": "181", "input": "Re: reorder\n\nItem: pallet wrap\nCode: HE-2303\nAmount: 40\nInvoice ref 42085\n\nIlse Jansen", "expected": {"sku": "HE-2303", "quantity": 40}}
+{"id": "182", "input": "please add 6 more shipping boxes to the order, product code FN-1556, ship to Rotterdam, call me on 06-10757536", "expected": {"sku": "FN-1556", "quantity": 6}}
+{"id": "183", "input": "Re: reorder\n\nItem: pallet wrap\nCode: LA-3003\nAmount: 2\nInvoice ref 79679\n\nOmar Haddad", "expected": {"sku": "LA-3003", "quantity": 2}}
+{"id": "184", "input": "Order request: SKU HG-4417, quantity 48. Deliver to Rotterdam before Friday. - Anna Visser", "expected": {"sku": "HG-4417", "quantity": 48}}
+{"id": "185", "input": "Order request: SKU CA-1228, quantity 24. Deliver to Antwerp before Friday. - Sofia Rossi", "expected": {"sku": "CA-1228", "quantity": 24}}
+{"id": "186", "input": "Order request: SKU HX-2936, quantity 6. Deliver to Lyon before Friday. - Pieter de Wit", "expected": {"sku": "HX-2936", "quantity": 6}}
+{"id": "187", "input": "please add 4 more hand trucks to the order, product code HD-5284, ship to Utrecht, call me on 06-97634536", "expected": {"sku": "HD-5284", "quantity": 4}}
+{"id": "188", "input": "Re: reorder\n\nItem: tape guns\nCode: BT-0557\nAmount: 250\nInvoice ref 56592\n\nLena Kovac", "expected": {"sku": "BT-0557", "quantity": 250}}
+{"id": "189", "input": "Re: reorder\n\nItem: cable ties\nCode: PD-1882\nAmount: 250\nInvoice ref 73549\n\nPieter de Wit", "expected": {"sku": "PD-1882", "quantity": 250}}
+{"id": "190", "input": "Re: reorder\n\nItem: shipping boxes\nCode: NK-3911\nAmount: 250\nInvoice ref 65113\n\nSofia Rossi", "expected": {"sku": "NK-3911", "quantity": 250}}
+{"id": "191", "input": "Could you ship six boxes of tape guns? Article number EP-2015. Our PO is 61827. Regards, Tom Berger", "expected": {"sku": "EP-2015", "quantity": 6}}
+{"id": "192", "input": "Re: reorder\n\nItem: safety gloves\nCode: SF-5976\nAmount: 15\nInvoice ref 44820\n\nClara Duarte", "expected": {"sku": "SF-5976", "quantity": 15}}
+{"id": "193", "input": "Could you ship six boxes of hand trucks? Article number VN-2784. Our PO is 59620. Regards, Anna Visser", "expected": {"sku": "VN-2784", "quantity": 6}}
+{"id": "194", "input": "Hi, please send 12 units of MH-9120 (shipping boxes) to our Porto warehouse. Thanks, Lena Kovac", "expected": {"sku": "MH-9120", "quantity": 12}}
+{"id": "195", "input": "Could you ship two boxes of label rolls? Article number HP-6400. Our PO is 49388. Regards, Pieter de Wit", "expected": {"sku": "HP-6400", "quantity": 2}}
+{"id": "196", "input": "Order request: SKU CX-8646, quantity 24. Deliver to Rotterdam before Friday. - Ilse Jansen", "expected": {"sku": "CX-8646", "quantity": 24}}
+{"id": "197", "input": "Tom Berger here from Hamburg. We need MS-7566 x15 again, same as last month (that was 25 units).", "expected": {"sku": "MS-7566", "quantity": 15}}
+{"id": "198", "input": "Order request: SKU DG-5868, quantity 15. Deliver to Gdansk before Friday. - Clara Duarte", "expected": {"sku": "DG-5868", "quantity": 15}}
+{"id": "199", "input": "Could you ship four boxes of tape guns? Article number PL-2481. Our PO is 76186. Regards, Clara Duarte", "expected": {"sku": "PL-2481", "quantity": 4}}
+{"id": "200", "input": "Lena Kovac here from Antwerp. We need ER-4533 x10 again, same as last month (that was 20 units).", "expected": {"sku": "ER-4533", "quantity": 10}}

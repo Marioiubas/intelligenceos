@@ -238,7 +238,7 @@ pub fn route(cfg: &Config, ev: &Evidence, req: &Request) -> Result<Decision, Bad
         let mut reasons = Vec::new();
         if !allowed.contains(&p.location) {
             reasons.push(format!(
-                "data class {data_class} may not be processed at a {} location",
+                "data class {data_class} is not allowed at {} locations",
                 p.location.as_str()
             ));
         }
@@ -408,7 +408,7 @@ mod tests {
         assert!(d
             .refusal
             .unwrap()
-            .contains("may not be processed at a external"));
+            .contains("is not allowed at external locations"));
         // Public data may use it.
         let d = route(&c, &ev, &req(Some("extract"), Some("public"))).unwrap();
         assert_eq!(d.selected.as_deref(), Some("big"));

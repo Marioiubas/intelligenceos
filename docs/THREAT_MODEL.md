@@ -1,0 +1,36 @@
+# Threat model: gateway, evaluations and ledger
+
+Scope: `intelos serve`, `intelos eval`, `intelos deploy`, and the ledger they write to. The CodeProof adapter's threats are in [INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §6.
+
+## Assets
+
+1. **Request content.** Prompts and completions, some of them restricted data.
+2. **Provider API keys.**
+3. **The routing policy:** data classes, locations, and which models may serve which task.
+4. **Evidence:** evaluations and deployments, which decide what the policy allows.
+5. **The audit trail.**
+
+## What the gateway guarantees
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Restricted data is sent to an external API | The data class allows only certain locations. A request that forces an external model gets `403 policy_denied`, and the refusal is audited. | `tests/platform.rs` gateway policy test |
+| A model with no evidence serves a task | Task requests need a passing, fresh evaluation of the same pinned weights. Otherwise they are refused (fail closed). | router unit tests, `tests/platform.rs` |
+| Evaluation on a swapped dataset | `dataset_sha256` is pinned in `intelos.toml`, and evaluation refuses a mismatch. The evaluation binds the file digest, so later edits make it stale. | `tests/platform.rs` pinned dataset |
+| Weights swapped after evaluation | The model's `sha256` pin is part of its identity. `intelos models --hash` checks it. | manual: `models --hash` |
+| Client steals the provider key | The client's `Authorization` header is never forwarded. Provider keys are read from the gateway's own environment. | `tests/platform.rs` |
+| Unauthenticated network access | `serve` refuses a non-loopback listen address unless `gateway.token_env` is set. Tokens are compared in constant time. | `tests/platform.rs` public listen |
+| Owned traffic leaks through an HTTP proxy | Clients for loopback providers ignore proxy settings. | `provider.rs` unit test |
+| Audit trail leaks content | Audit records hold class, model, location, decision, token counts, latency and cost. They hold no text and no hash of the text, since a hash of a short prompt can be brute-forced. | `tests/platform.rs` no content leak; checked again in the real demo |
+| Audit records edited after the fact | Hash-chained ledger; SQLite triggers block UPDATE/DELETE; `intelos verify`. | `ledger.rs` tests |
+
+## What it does not guarantee
+
+- **The gateway is not a network boundary.** Code that calls `api.openai.com` directly bypasses it. Pair it with egress firewall rules that allow external AI hosts only from the gateway machine.
+- **The data class is declared, not detected.** A client that labels restricted data as `public` is believed. Content classification (DLP) is not implemented. Set the default class (`confidential`) so that forgetting the header is safe.
+- **`owned` is a label.** Intelligence OS trusts the configuration's claim that a provider runs on owned hardware. A misconfigured `base_url` defeats the policy. Remote owned providers should use TLS on a private network.
+- **Anyone who can edit `intelos.toml` can change the policy.** Policy changes are not signed or recorded in the ledger yet (roadmap).
+- **Evaluation measures the dataset, not the world.** A passing evaluation means that the model clears the bar on these items, at this confidence. A dataset that does not represent production traffic produces a misleading pass.
+- **A ledger file that is replaced or truncated** is detected only if the head hash is kept elsewhere (see [ARCHITECTURE.md](ARCHITECTURE.md)).
+- **No rate limiting or per-client quotas yet.**
+- **AegisQ is not involved yet.** Post-quantum transport and envelope encryption for confidential providers are roadmap items. AegisQ itself has had no independent review.

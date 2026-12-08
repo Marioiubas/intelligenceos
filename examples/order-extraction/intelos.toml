@@ -1,0 +1,58 @@
+# Example Intelligence OS workspace: an order-extraction task served by a
+# small open-weight model on owned hardware, with an external API declared
+# but only usable for data the policy allows. See README.md in this folder.
+
+[posture]
+max_age = "7d"
+
+# Owned: a llama.cpp server on this machine, e.g.
+#   python -m llama_cpp.server --model models/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+#       --model_alias qwen2.5-0.5b-instruct --port 8081
+[[providers]]
+name = "workstation"
+base_url = "http://127.0.0.1:8081/v1"
+location = "owned"
+timeout = "60s"
+
+# External: any OpenAI-compatible API. The key stays in the gateway.
+[[providers]]
+name = "frontier-api"
+base_url = "https://api.openai.com/v1"
+location = "external"
+api_key_env = "OPENAI_API_KEY"
+cost_per_1k_input = 0.00015
+cost_per_1k_output = 0.0006
+
+[[models]]
+name = "qwen-0.5b"
+provider = "workstation"
+upstream = "qwen2.5-0.5b-instruct"
+weights = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+sha256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+license = "apache-2.0"
+
+[[models]]
+name = "frontier-mini"
+provider = "frontier-api"
+upstream = "gpt-4o-mini"
+
+[[tasks]]
+name = "order-extraction"
+system = 'Extract the product code (SKU) and the quantity ordered from the customer message. Answer with JSON only: {"sku": "...", "quantity": N}'
+dataset = "orders.jsonl"
+dataset_sha256 = "9a63eca80c9ec789c3185b04c34e43569b45864fd9b21bccfd3fec32b34a77ef"
+metric = "json_fields"
+fields = ["sku", "quantity"]
+min_score = 0.80
+min_samples = 100
+max_tokens = 64
+
+[policy]
+default_class = "confidential"
+prefer = "cost"
+
+[policy.classes]
+public = ["owned", "confidential", "external"]
+internal = ["owned", "confidential", "external"]
+confidential = ["owned", "confidential"]
+restricted = ["owned"]

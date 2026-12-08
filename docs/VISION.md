@@ -1,108 +1,103 @@
 # Intelligence OS: vision
 
-> **One place to answer: "what do we actually know is true about our code, our models and our compute, and where is the proof?"**
+> **Infrastructure for companies to own their AI.**
 
-## Status of this document
+Companies should be able to run, improve and operate their own AI on hardware they control, without renting all of their intelligence from a frontier API. They need proof that it works and control over where their data goes.
 
-This is a working vision written while starting the build. The ChatGPT conversation that first described Intelligence OS could not be read when this was written: the share link answered `503 Details could not be loaded` to three different fetchers. So this document is **inferred from the four sibling projects** (CodeProof, ComputeMesh, NeuralSurgeon, and AegisQ, which was not accessible either) and the way they are built. Sections marked **(inferred)** should be checked against the original conversation and corrected. Section 8 lists the open questions.
+This document reflects the founding conversation, which proposed the product, pricing hypotheses and the open-core split. It also reflects an audit of the four engine repositories done on 2026-12-08, which established what they can do today. Where the two disagree, the audit wins: see [ROADMAP.md](ROADMAP.md).
 
----
+## 1. The problem
 
-## 1. The portfolio, and what is missing
+Small and mid-sized companies use AI in recurring workflows: support, extraction, internal agents and coding. They face four problems:
 
-Each sibling project answers one question with evidence, not vibes:
+1. **Cost.** Every request is rented, at frontier prices, even when a small open model would be good enough for the task.
+2. **Data.** Restricted data either goes to an external API, or the workflow does not use AI at all.
+3. **Dependence.** Prompts, evaluations and fine-tunes are tied to one vendor's model.
+4. **Proof.** Nobody can say with evidence whether the cheaper or private model is good enough, or whether the agent did what it claims.
 
-| Project | Question it answers | Evidence it emits | Interface |
-|---|---|---|---|
-| **CodeProof** (Rust) | "Did the agent really implement and test what it claims?" | `.codeproof/report.json`: `pass` / `fail` / `inconclusive`, per-requirement evidence levels, SHA-256 proof hash, optional Ed25519 signature | CLI, exit codes 0/1/3, SARIF, MCP (9 tools) |
-| **NeuralSurgeon** (Python) | "Why did my training run break, where and when did it start?" | run directory with `findings.json`: detector, severity, onset step, location, evidence, fixes | CLI (`check` exits non-zero), HTTP API, MCP (11 tools) |
-| **ComputeMesh** (Rust) | "Did my batch of work run, on which machine, and what failed?" | job outcome: exit 0 all succeeded, exit 2 a task failed or the job was cancelled | CLI, TLS wire protocol, artifact store |
-| **AegisQ** | Not accessible from this session. The name suggests security or post-quantum protection (a sibling private repo is called `quantumencrypt`). | Unknown | Unknown |
+Most cannot afford a GPU cluster to find out. They have a few workstations, a spare server, and some approved cloud.
 
-They share a strong house style:
+## 2. The product
 
-- **Local-first, single binary or package, no services.** State is a file (SQLite, Parquet, JSON).
-- **Honest scope.** Every README says what the tool does *not* prove. Missing evidence is `inconclusive`, never `pass`.
-- **Machine-readable outcomes.** Exit codes, JSON artifacts, MCP servers for coding agents.
-- **Claims backed by tests or benchmarks** (bug zoo, CodeProof bench, measured scheduler).
+Intelligence OS is the control plane that turns the four open engines into one system:
 
-**What is missing is the layer above them.** Today an engineer or an agent has to run three tools, read three formats and keep in their head which result is current. Nobody can ask "is this project in a releasable state?" and get one answer with its evidence chain. And no tool remembers what was true yesterday.
-
-## 2. What Intelligence OS is (inferred)
-
-An **operating system for AI-built software**: the control plane that sits over the verification, diagnosis and compute tools and gives humans and agents one consistent view of the truth.
-
-Like an OS it has a small kernel and drivers:
-
-- **Kernel: the evidence ledger.** An append-only, hash-chained SQLite ledger. Every verdict from every tool becomes one normalized record (`source`, `subject`, `kind`, `status`, `title`, `detail`, `payload_sha256`). Records cannot be updated or deleted, and `intelos verify` detects any tampering with the chain.
-- **Drivers: adapters.** Each sibling product has an adapter that reads its native artifact without changing it: CodeProof reports, NeuralSurgeon run directories, ComputeMesh job outcomes. A documented **evidence envelope** (JSON) lets anything else, including AegisQ, write to the ledger.
-- **Scheduler of trust: posture and gates.** `intelos status` reduces the latest evidence for every subject to the same 3-state verdict CodeProof uses (`pass` / `fail` / `inconclusive`), including **staleness**: a CodeProof report for a commit that is no longer `HEAD` is inconclusive, and so is evidence older than a `max_age`. `intelos gate` turns a policy into an exit code for CI.
-- **System calls for agents: one MCP server.** A coding agent asks Intelligence OS, not three tools: "what is the posture?", "what failed and since when?", "record this result". Read-only by default, the same as the siblings.
-
-**Pitch:** *The flight recorder for everything your AI agents and training runs claim, and the gate that refuses to ship on claims without proof.*
-
-## 3. Who it is for (inferred)
-
-1. **Teams shipping code written largely by agents.** They need a release gate that combines "the code claims are verified" (CodeProof) with "the jobs actually ran" (ComputeMesh).
-2. **ML teams.** They need "the training run is healthy" (NeuralSurgeon) attached to "the code that produced it is verified" (CodeProof), and an audit trail of both.
-3. **The agents themselves.** One MCP endpoint that tells an agent what is true right now, so it stops re-running tools or hallucinating status.
-
-## 4. Business model (inferred)
-
-The sibling tools are open source (MIT / Apache-2.0), distributed as CLIs and MCP servers. That fits a classic **open-core funnel**:
-
-| Layer | Model |
-|---|---|
-| CodeProof, NeuralSurgeon, ComputeMesh, the Intelligence OS CLI and local ledger | Free and open source. They act as the distribution wedge: each one solves a painful problem alone. |
-| **Intelligence OS Team** (hosted or self-hosted) | Paid. A shared ledger across machines and CI, signed attestations per release, a dashboard, policy-as-code gates, retention and audit export, SSO. |
-| **Intelligence OS Enterprise** | Paid. Compliance evidence packs (the ledger *is* an audit trail of what was verified and when), on-prem, post-quantum signing (where AegisQ could fit), support. |
-
-What makes it defensible is the **ledger as system of record**: once a team's release history and agent claims live there, it is the source of truth for audits and incident reviews. The single tools are easy to copy; the history accumulated in one team's ledger is not.
-
-## 5. Architecture
-
-```
-  CodeProof ──report.json──┐
-  NeuralSurgeon ─run dir───┤      ┌──────────────── intelos ─────────────────┐
-  ComputeMesh ──exit/job───┼─────►│ adapters ─► evidence ledger (SQLite,     │
-  AegisQ / anything ─envelope─┘   │             append-only, hash-chained)   │
-                                  │                 │                        │
-                                  │      posture (latest per subject,        │
-                                  │      staleness, 3-state verdict)         │
-                                  │        │            │            │       │
-                                  │   CLI status    gate (CI      MCP server │
-                                  │   / report      exit 0/1/3)   (agents)   │
-                                  └──────────────────────────────────────────┘
-```
-
-Design rules, inherited from the siblings:
-
-1. **Never fake a pass.** No evidence, stale evidence or unparseable evidence is `inconclusive`.
-2. **Adapters read artifacts; they do not reimplement tools.** Cryptographic verification of a CodeProof report is delegated to `codeproof check-proof`.
-3. **Append-only and tamper-evident.** The ledger is the audit trail. Corrections are new records, not edits.
-4. **Local-first.** One binary, one SQLite file under `.intelos/`. Team sync is a later, optional layer.
-5. **Every claim in the README is backed by a test.**
-
-## 6. Roadmap
-
-| Phase | Scope | Exit criteria |
+| Engine | Role | Repository |
 |---|---|---|
-| **0: Kernel** (this build) | Ledger with hash chain, CodeProof, NeuralSurgeon and ComputeMesh adapters, the envelope, posture with staleness, `gate`, MCP server | End-to-end on real `codeproof` and `cmesh` binaries; `verify` detects tampering |
-| **1: Orchestration** | `intelos run` workflows: "verify this repo on the mesh", "check this training script on a GPU worker", with results ingested automatically. A native ComputeMesh protocol client instead of wrapping the CLI. | One command verifies a PR on remote workers and gates it |
-| **2: Attestation** | Ed25519 signing of ledger checkpoints, in-toto/DSSE export per release, AegisQ integration for post-quantum signatures | `intelos attest v1.2.0` produces a verifiable bundle |
-| **3: Team** | Ledger sync (push/pull of hash-chained segments), read-only web dashboard, policy-as-code | Two machines plus CI share one posture |
-| **4: Intelligence** | Cross-tool correlation (a code change that NeuralSurgeon links to a new training failure), trend and regression alerts | Finds a real cross-tool regression |
+| **ComputeMesh** | Compute: cluster the hardware you already have (workstations, servers, approved cloud) into one pool | public, MIT OR Apache-2.0 |
+| **NeuralSurgeon** | Personalization: training diagnostics today, adapting open-weight models to company data next | public, Apache-2.0 |
+| **CodeProof** | Verification: evidence that code and agents do what they claim | public, MIT |
+| **AegisQ** | Privacy and security: cryptographic inventory and post-quantum readiness | private until independently reviewed |
 
-## 7. Non-goals for phase 0
+The platform adds what none of the engines has:
+- **Model registry with pinned weights.** Every model has a provider, a location (`owned`, `confidential` or `external`), a license and a sha256 of its weights.
+- **Task evaluations with honest statistics.** A model is good enough for a task only if the lower bound of its confidence interval clears the bar on enough samples. A small sample is `inconclusive`, never `pass`.
+- **Policy-enforcing inference gateway.** It is OpenAI-compatible. A data class decides where a request may run. A task decides which models have earned the right to serve it. When nothing qualifies, the request is refused rather than silently sent elsewhere.
+- **Deployments that need evidence.** An alias such as `orders` points to a model only while that model has a passing, fresh evaluation for the task. Rollback re-checks the evidence too.
+- **One tamper-evident ledger.** Every evaluation, deployment, routing decision and engine verdict is a hash-chained record. This is the audit trail a regulated customer asks for.
+- **Usage economics.** It reports the share of requests that ran on owned hardware, and the cost avoided.
 
-- No hosted service, no accounts.
-- No reimplementation of sibling tool logic.
-- No claims about AegisQ until its repository is available.
+The sales pitch is a measured version of the founding conversation's economics:
 
-## 8. Open questions for the founder
+> 1,000,000 requests a month at $0.020 is $20,000. If 80% move to an owned model at $0.003, plus $1,000 of fixed infrastructure, the bill is $7,400: a 63% saving, *if quality on those tasks stays acceptable.*
 
-1. **What did the original conversation define Intelligence OS as?** If it is a consumer or "personal AI OS" product rather than the control plane over the dev-tool portfolio, the kernel here (the ledger, MCP, adapters) may still be reusable, but the roadmap changes.
-2. **What is AegisQ?** Where is its repository, and is it the post-quantum or security layer?
-3. **Pricing and first customer:** solo developers using agents, ML teams, or regulated enterprises?
-4. **Should the ledger be committed to the repository** (evidence travels with the code) or kept per machine?
-5. **Licensing.** Is the Intelligence OS CLI open source like its siblings (the funnel in section 4), or is it the proprietary layer? The crate is `publish = false` with no license until this is decided.
+The "if" is the product. Intelligence OS measures it for each task, with confidence intervals, on the customer's own data, and it refuses to route a task to a model that has not earned it.
+
+## 3. First customer
+
+The first customer is a small AI-native software company that:
+- already has meaningful inference spend,
+- runs a few recurring, well-defined AI workflows,
+- has proprietary data it would rather keep in-house.
+
+Banks and regulated enterprises are the long-term market, not the first one.
+
+**The first deliverable** is a manually supported pilot. Pick one workflow, evaluate open models against the current API on the customer's data, deploy the winner on their hardware behind the gateway, and report the savings and the evidence. [examples/order-extraction](../examples/order-extraction) is that pilot in miniature.
+
+## 4. Business model: open core
+
+| Layer | License | Revenue |
+|---|---|---|
+| The four engines | Open source (AegisQ after review) | None directly. They are the distribution, the credibility and the hiring signal. |
+| **Intelligence OS** (this repository) | Proprietary, private | Subscriptions |
+
+Pricing hypotheses from the founding conversation. These are not validated, and nothing is sold yet:
+
+| Plan | Price | For |
+|---|---|---|
+| Community | €0 | The open-source engines, run locally |
+| Pro | €29/mo | Individuals: hosted evidence history, saved policies |
+| Team | €199/mo | Shared workspace, protected gates, distributed execution on customer-managed workers, audit history |
+| Enterprise | custom | On-premises, SSO, security policy management, cryptographic inventories, support |
+
+**Start with a Team pilot at €100–300/month**, delivered by hand, and learn what customers actually pay for before fixing prices.
+
+**The moat is not the code.** Agents make code easy to copy. The moat is:
+- customer relationships,
+- per-customer evaluation sets and evidence history,
+- independent, reproducible benchmarks,
+- trust earned by never faking a pass.
+
+Customer data, fine-tunes and evaluation sets stay under the customer's control. Lock-in is not the strategy.
+
+## 5. Competition
+
+Several YC-backed companies are close:
+
+| Company | Overlap |
+|---|---|
+| RightNow | Open-model hosting on dedicated GPUs |
+| OpenLake | Continuously improving company-owned models |
+| Munito AI | Private open-model inference in Europe |
+| CTGT | AI behavior control and policy enforcement |
+| Tinfoil | Confidential inference and training |
+
+The difference is **use the hardware you have + evidence-gated routing + verification of what agents ship**, all in one ledger. None of these companies start from "prove the cheaper model is good enough for this task, then enforce it".
+
+## 6. Design rules
+
+1. **Never fake a pass.** No evidence, stale evidence, too few samples or an unverifiable report is `inconclusive`.
+2. **Fail closed.** A request that no eligible model can serve is refused, not downgraded or sent outside.
+3. **Content stays out of the audit trail.** The ledger records decisions, sizes and costs, never prompts or completions.
+4. **The engines stay independent.** Intelligence OS reads their artifacts and drives their CLIs. It does not fork their logic.
+5. **Local-first.** One binary and one SQLite file. Team features layer on top.
+6. **Every claim in the README is backed by a test or a recorded run.**

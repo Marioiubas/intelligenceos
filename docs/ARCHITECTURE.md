@@ -118,3 +118,28 @@ Write tools are hidden and refused unless `--allow-write`. Paths for ingest tool
 | 1 | `gate` failed; `verify` found tampering |
 | 2 | Usage or runtime error. For `intelos mesh`: `cmesh`'s own exit code, passed through |
 | 3 | `gate` inconclusive |
+
+## 8. Platform: evaluations, router, gateway
+
+```
+intelos.toml ─► spec.rs (providers, models, tasks, policy; validated at load)
+                   │
+ intelos eval ─► eval.rs ──provider.rs──► OpenAI-compatible server
+                   │  Wilson interval → model_evaluation record (binds the dataset file)
+                   ▼
+                ledger ◄── deploy / rollback (kind deployment, needs passing evidence)
+                   │
+                   ▼  Evidence::load (fresh evaluations + current deployments, cached 5 s)
+ intelos serve ─► gateway.rs ─► router.rs ─► provider.rs ─► owned / confidential / external
+                   │  every decision → kind inference record (no content)
+                   ▼
+ intelos usage ─► owned share, refusals, cost
+```
+
+The router applies its rules in this order:
+
+1. **Hard constraints.** The location must be allowed for the data class. For a task request, the model needs a fresh, passing evaluation of the same weights pin.
+2. **Preference:** `cost`, `quality` or `latency`.
+3. **Tie-breaks:** owned before external, then by name.
+
+If no model passes the hard constraints, the request is refused with every model's reasons. The evidence kinds are specified in [INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §7, and the threats in [THREAT_MODEL.md](THREAT_MODEL.md).
