@@ -1113,6 +1113,75 @@ fn evaluation_shards_across_a_mesh_and_merges_into_one_record() {
         text(&o)
     );
 
+    // Mixed operating systems: each worker runs its own `intelos` from PATH.
+    // Nothing is shipped, and every shard reports the same build.
+    let path_dir = tempfile::tempdir().unwrap();
+    let real = env!("CARGO_BIN_EXE_intelos");
+    let wrapper = |body: &str| {
+        let w = path_dir.path().join("intelos");
+        std::fs::write(&w, format!("#!/bin/sh\n{body}\n")).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&w, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let path = format!(
+        "{}:{}",
+        path_dir.path().display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let installed_eval = |extra_env: &[(&str, &str)]| {
+        let mut c = ws.cmd();
+        c.args([
+            "eval",
+            "--task",
+            "order-extraction",
+            "--model",
+            "small",
+            "--mesh",
+            "--shards",
+            "2",
+            "--worker-bin",
+            "installed",
+        ])
+        .env("INTELOS_CMESH", &cmesh)
+        .env("INTELOS_WEIGHTS_ROOT", store.path())
+        .env("PATH", &path);
+        for (k, v) in extra_env {
+            c.env(k, v);
+        }
+        c.output().unwrap()
+    };
+    wrapper(&format!("exec '{real}' \"$@\""));
+    let o = installed_eval(&[]);
+    assert!(o.status.success(), "{}", text(&o));
+    let seq = text(&o)
+        .lines()
+        .find_map(|l| l.strip_prefix("recorded #"))
+        .and_then(|l| l.split(':').next())
+        .unwrap()
+        .to_string();
+    let r = ws.json(&["show", &seq, "--format", "json"]);
+    assert_eq!(
+        r["detail"]["execution"]["computemesh"]["worker_bin"],
+        "installed"
+    );
+    let sh = &r["detail"]["execution"]["shards"][0];
+    assert!(
+        sh["build"]["commit"].is_string() && sh["platform"].is_string(),
+        "{sh}"
+    );
+
+    // A worker whose intelos was built from other code: refused, nothing recorded.
+    wrapper(&format!(
+        "'{real}' \"$@\" || exit $?\n\
+         python3 -c 'import json,sys; p=\"intelos-shard.json\"; d=json.load(open(p)); \
+         d[\"build\"][\"commit\"]=\"0\"*40; json.dump(d,open(p,\"w\"))'"
+    ));
+    let before = ws.json(&["log", "--format", "json", "-n", "1"]);
+    let o = installed_eval(&[]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("same commit"), "{}", text(&o));
+    assert_eq!(ws.json(&["log", "--format", "json", "-n", "1"]), before);
+
     // A worker with different weights: refused, nothing recorded.
     std::fs::write(store.path().join("w/small.bin"), b"other weights").unwrap();
     let before = ws.json(&["log", "--format", "json", "-n", "1"]);

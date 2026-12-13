@@ -1143,14 +1143,50 @@ pub fn promote(
 /// File each shard writes in its task workspace; collected by ComputeMesh.
 const SHARD_FILE: &str = "intelos-shard.json";
 
+/// What code this binary is: version, git commit, and whether the source tree
+/// had uncommitted changes when it was built. Shards whose build differs from
+/// the submitter's are refused at merge.
+pub fn build_info() -> Value {
+    json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "commit": env!("INTELOS_GIT_COMMIT"),
+        "dirty": env!("INTELOS_GIT_DIRTY") == "true",
+    })
+}
+
+fn build_label(b: &Value) -> String {
+    if b.is_null() {
+        return "of unknown build (too old to report one)".into();
+    }
+    let c = b["commit"].as_str().unwrap_or("?");
+    format!(
+        "{} @ {}{}",
+        b["version"].as_str().unwrap_or("?"),
+        &c[..c.len().min(12)],
+        if b["dirty"] == true { "+dirty" } else { "" }
+    )
+}
+
+/// How mesh workers get `intelos`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum WorkerBin {
+    /// Send this binary with the job (every worker must share this OS and CPU).
+    Ship,
+    /// Run the `intelos` on each worker's PATH, built on that machine (mixed
+    /// operating systems). Shards must report the same build as this binary.
+    Installed,
+}
+
 /// This machine's name for the shard report: `/etc/hostname` (Linux), else
-/// `$HOSTNAME`, else the `hostname` command (macOS has no `/etc/hostname`).
+/// `$HOSTNAME`, `%COMPUTERNAME%` (Windows), else the `hostname` command
+/// (macOS has no `/etc/hostname`).
 fn host_name() -> String {
     let clean = |s: String| Some(s.trim().to_string()).filter(|s| !s.is_empty());
     std::fs::read_to_string("/etc/hostname")
         .ok()
         .and_then(clean)
         .or_else(|| std::env::var("HOSTNAME").ok().and_then(clean))
+        .or_else(|| std::env::var("COMPUTERNAME").ok().and_then(clean))
         .or_else(|| {
             std::process::Command::new("hostname")
                 .output()
@@ -1222,6 +1258,8 @@ pub fn eval_shard(
         "shard": shard, "of": of,
         "task_index": std::env::var("CMESH_TASK_INDEX").ok(),
         "host": host,
+        "platform": format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH),
+        "build": build_info(),
         "provider_url": p.base_url,
         "dataset_sha256": ds.sha256,
         "weights_sha256": weights_sha256,
@@ -1244,6 +1282,7 @@ pub fn eval_mesh(
     model: &str,
     shards: usize,
     concurrency: usize,
+    worker_bin: WorkerBin,
     as_json: bool,
 ) -> Result<i32> {
     let cfg = &ws.config;
@@ -1275,9 +1314,26 @@ pub fn eval_mesh(
         .join(format!("{task}-{model}-{stamp}"));
     // A fresh directory per run: results of an earlier run can never be merged.
     std::fs::create_dir(&fetch_dir).with_context(|| format!("creating {}", fetch_dir.display()))?;
+    // Workers run tasks under `sh -c` (Unix) or `cmd /C` (Windows). A shipped
+    // binary lands in the task workspace under the submitter's naming; an
+    // installed one is found on the worker's PATH by either shell.
+    let (program, ship_as) = match worker_bin {
+        WorkerBin::Installed => ("intelos", None),
+        WorkerBin::Ship if cfg!(windows) => (".\\intelos.exe", Some("intelos.exe")),
+        WorkerBin::Ship => ("./intelos", Some("intelos")),
+    };
+    for name in [task, model] {
+        if !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        {
+            bail!("for --mesh, task and model names must be letters, digits, '-', '_' or '.' ({name:?})");
+        }
+    }
     let inner = format!(
-        "./intelos eval-shard --task {task} --model {model} --shard {{i}} --of {shards} --out {SHARD_FILE} -j {concurrency}"
+        "{program} eval-shard --task {task} --model {model} --shard {{i}} --of {shards} --out {SHARD_FILE} -j {concurrency}"
     );
+    let my_build = build_info();
     eprintln!(
         "evaluating {model} on {task}: {} items in {shards} shards on ComputeMesh ...",
         ds.items.len()
@@ -1286,7 +1342,11 @@ pub fn eval_mesh(
         .args(["submit", "--json", "--wait", "--attempts", "2"])
         .args(["--range", &format!("0:{}", shards - 1)])
         .args(["--name", &format!("intelos eval {task}/{model}")])
-        .args(["--input", &format!("{}:intelos", exe.display())])
+        .args(
+            ship_as
+                .map(|n| vec!["--input".to_string(), format!("{}:{n}", exe.display())])
+                .unwrap_or_default(),
+        )
         .args([
             "--input",
             &format!("{}:intelos.toml", ws.root.join("intelos.toml").display()),
@@ -1338,6 +1398,20 @@ pub fn eval_mesh(
         if doc["dataset_sha256"].as_str() != Some(ds.sha256.as_str()) {
             bail!("shard {i} evaluated a different dataset; refusing to merge");
         }
+        if doc["build"] != my_build {
+            bail!(
+                "shard {i} on {} ({}) ran intelos {} but this is {}; build both from the same commit, refusing to merge",
+                doc["host"].as_str().unwrap_or("?"),
+                doc["platform"].as_str().unwrap_or("?"),
+                build_label(&doc["build"]),
+                build_label(&my_build)
+            );
+        }
+        if my_build["dirty"] == true {
+            extra.limitations.push(
+                "intelos was built from a source tree with uncommitted changes; the commit does not fully identify the code.".into(),
+            );
+        }
         match (doc["weights_sha256"].as_str(), &m.sha256) {
             (Some(w), Some(pin)) if !w.eq_ignore_ascii_case(pin) => bail!(
                 "shard {i} on {} has different weights ({}…) than {model}'s pin; refusing to merge",
@@ -1356,7 +1430,8 @@ pub fn eval_mesh(
         }
         let rs: Vec<eval::ItemResult> = serde_json::from_value(doc["results"].clone())?;
         shard_info.push(json!({
-            "shard": i, "ok": true, "host": doc["host"], "provider_url": doc["provider_url"],
+            "shard": i, "ok": true, "host": doc["host"], "platform": doc["platform"],
+            "build": doc["build"], "provider_url": doc["provider_url"],
             "items": rs.len(), "correct": rs.iter().filter(|r| r.correct).count(),
             "weights_sha256": doc["weights_sha256"], "seconds": doc["seconds"],
         }));
@@ -1371,7 +1446,8 @@ pub fn eval_mesh(
         ));
     }
     extra.detail = Some(json!({"execution": {
-        "computemesh": {"job": job_id, "state": state, "shards": shards},
+        "computemesh": {"job": job_id, "state": state, "shards": shards,
+                        "worker_bin": format!("{worker_bin:?}").to_lowercase()},
         "shards": shard_info,
     }}));
     let outcome = eval::summarize(t, m, p, &ds, results, extra)?;

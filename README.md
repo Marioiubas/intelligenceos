@@ -212,7 +212,15 @@ export CMESH_COORDINATOR=… CMESH_FINGERPRINT=… CMESH_ADMIN_TOKEN=…
 intelos eval --task order-extraction --model qwen-0.5b --mesh --shards 4
 ```
 
-intelos submits one ComputeMesh job with a task per shard. It ships its own binary, `intelos.toml` and the pinned dataset; each worker evaluates every Nth item against its own model server, and the results are merged into one `model_evaluation` record that lists each shard, the worker and the endpoint it used. A worker's endpoint can be overridden with `INTELOS_PROVIDER_URL_<PROVIDER>` in the worker's environment. With `INTELOS_WEIGHTS_ROOT` set, a worker hashes its local copy of the weights, and a mismatch with the pin refuses the merge. A lost shard makes the result inconclusive rather than a smaller sample. This needs `cmesh` with `--json` (ComputeMesh branch `claude/intelos-integration`, to be released after 1.2.0).
+intelos submits one ComputeMesh job with a task per shard. It ships its own binary, `intelos.toml` and the pinned dataset; each worker evaluates every Nth item against its own model server, and the results are merged into one `model_evaluation` record that lists each shard, the worker and the endpoint it used. A worker's endpoint can be overridden with `INTELOS_PROVIDER_URL_<PROVIDER>` in the worker's environment. With `INTELOS_WEIGHTS_ROOT` set, a worker hashes its local copy of the weights, and a mismatch with the pin refuses the merge. A lost shard makes the result inconclusive rather than a smaller sample.
+
+By default intelos ships its own binary, so every worker must have the same OS and CPU as the submitting machine. For a mixed mesh (say a Mac and a Windows PC), build `intelos` on each worker from the same commit, put it on the PATH of the `cmesh worker` process, and pass `--worker-bin installed`:
+
+```bash
+intelos eval --task order-extraction --model qwen-0.5b --mesh --shards 8 --worker-bin installed
+```
+
+Each shard reports the build it ran (version, git commit, uncommitted changes) and its platform; a shard whose build differs from the submitter's is refused. This needs `cmesh` with `--json` (ComputeMesh branch `claude/intelos-integration`, to be released after 1.2.0).
 
 ## Commands
 
@@ -230,7 +238,7 @@ intelos submits one ComputeMesh job with a task per shard. It ships its own bina
 | `intelos show <SEQ>` | One record with full detail and hashes |
 | `intelos verify` | Recompute the hash chain; exit 1 on tampering |
 | `intelos models [--hash]` | Registered models, weight pins and evaluation status |
-| `intelos eval --task T --model M [-j 4] [--limit N] [--mesh --shards N]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh |
+| `intelos eval --task T --model M [-j 4] [--limit N] [--mesh --shards N [--worker-bin ship|installed]]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh |
 | `intelos policy status` / `approve --by NAME [--key K]` / `keygen PREFIX` | Show, approve or sign the routing policy |
 | `intelos train --task T --base M --as NAME --data F -- <command>` | Run a fine-tune and record it with its lineage |
 | `intelos promote ALIAS --candidate M --task T [--alpha 0.05]` | Move an alias to a candidate only if it is significantly better on the same items |

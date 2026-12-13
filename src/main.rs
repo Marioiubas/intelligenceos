@@ -178,6 +178,11 @@ enum Cmd {
         /// Number of shards (ComputeMesh tasks) with --mesh.
         #[arg(long, default_value_t = 2, requires = "mesh")]
         shards: usize,
+        /// With --mesh: `ship` sends this binary (same OS and CPU on every
+        /// worker); `installed` runs each worker's own `intelos` from its PATH
+        /// (mixed operating systems; same commit required).
+        #[arg(long, value_enum, default_value = "ship", requires = "mesh")]
+        worker_bin: platform::WorkerBin,
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
     },
@@ -593,6 +598,7 @@ fn run(cli: Cli) -> Result<i32> {
             limit,
             mesh,
             shards,
+            worker_bin,
             format,
         } => {
             let ws = workspace(&cli.workspace)?;
@@ -603,6 +609,7 @@ fn run(cli: Cli) -> Result<i32> {
                     &model,
                     shards,
                     concurrency,
+                    worker_bin,
                     matches!(format, Format::Json),
                 );
             }
