@@ -1,4 +1,5 @@
 "use client";
+import { Stagger } from "@/components/motion/motion";
 /**
  * DataTable on TanStack Table v9: sortable headers, keyboard-reachable rows,
  * optional row click. Columns are defined per page with `columnHelper<T>()`.
@@ -83,7 +84,8 @@ export function DataTable<T extends RowData>({
             </tr>
           ))}
         </thead>
-        <tbody>
+        {/* Rows play in on first view, and again when a sort reorders them. */}
+        <Stagger as="tbody" kind="rise" step={35}>
           {table.getRowModel().rows.map((row) => (
             <tr
               key={row.id}
@@ -107,7 +109,7 @@ export function DataTable<T extends RowData>({
               })}
             </tr>
           ))}
-        </tbody>
+        </Stagger>
       </table>
       {data.length === 0 && <div className="px-4 py-8 text-sm text-muted">{empty ?? "Nothing to show."}</div>}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 import { Tabs as RTabs, Tooltip as RTooltip } from "radix-ui";
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useEntrance } from "@/components/motion/motion";
+import { forwardRef, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 /* ───────────── Button ───────────── */
@@ -73,8 +74,10 @@ export function Panel({
   flush?: boolean;
   id?: string;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  useEntrance(ref);
   return (
-    <section id={id} className={cn("rounded-panel border border-line bg-surface", className)} aria-labelledby={id && title ? `${id}-title` : undefined}>
+    <section ref={ref} data-enter="" id={id} className={cn("rounded-panel border border-line bg-surface", className)} aria-labelledby={id && title ? `${id}-title` : undefined}>
       {(title || actions) && (
         <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">

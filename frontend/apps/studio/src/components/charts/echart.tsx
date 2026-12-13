@@ -55,7 +55,11 @@ export function baseOption(t: ChartTokens): EChartsCoreOption {
     splitLine: { lineStyle: { color: t.line, type: [2, 3] } },
   };
   return {
-    animation: false,
+    // Series draw in once; reduced motion gets the finished chart.
+    animation: typeof window !== "undefined" && !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    animationDuration: 900,
+    animationEasing: "cubicOut",
+    animationDurationUpdate: 400,
     textStyle: { fontFamily: t.font },
     grid: { left: 8, right: 12, top: 16, bottom: 4, containLabel: true },
     tooltip: {

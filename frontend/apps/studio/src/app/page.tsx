@@ -1,5 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useRef } from "react";
+import { CountUp, Stagger } from "@/components/motion/motion";
+import { PostureDial, useLandingPulse } from "@/components/overview/posture-dial";
 import { ArrowUpRight } from "lucide-react";
 import { EvidenceChip } from "@/components/evidence/evidence-inspector";
 import { PageHeader } from "@/components/shell/page-header";
@@ -30,6 +33,22 @@ const SLICE = [
   { label: "Inspect the cryptography inventory findings", href: "/security" },
 ];
 
+const pctOne = (n: number) => pct(n, 1);
+
+/** The verdict word, with its glyph landing once the dial has drawn. */
+function VerdictHeading({ verdict }: { verdict: Verdict }) {
+  const glyph = useRef<HTMLSpanElement>(null);
+  useLandingPulse(glyph);
+  return (
+    <div className={cn("flex items-center gap-2.5", verdictText(verdict))}>
+      <span ref={glyph} className="inline-flex">
+        <VerdictGlyph verdict={verdict} className="size-6" />
+      </span>
+      <span className="text-3xl font-semibold tracking-tight capitalize">{verdict}</span>
+    </div>
+  );
+}
+
 function summarize(entries: PostureEntry[]) {
   const c: Record<Verdict, number> = { pass: 0, fail: 0, inconclusive: 0, info: 0 };
   for (const e of entries) c[e.effective]++;
@@ -57,7 +76,7 @@ export default function Overview() {
           const c = summarize(p.entries);
           const attention = p.entries.filter((e) => e.effective === "fail" || e.effective === "inconclusive");
           return (
-            <section aria-labelledby="posture-title" className="rounded-panel border border-line bg-surface">
+            <section aria-labelledby="posture-title" className="relative overflow-hidden rounded-panel border border-line bg-surface">
               <div className="grid gap-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                 <div className="border-b border-line p-5 lg:border-r lg:border-b-0">
                   <div className="flex items-center justify-between">
@@ -66,21 +85,23 @@ export default function Overview() {
                     </h2>
                     <SourceStamp source={meta.source} note={meta.note} />
                   </div>
-                  <div className={cn("mt-3 flex items-center gap-3", verdictText(p.verdict))}>
-                    <VerdictGlyph verdict={p.verdict} className="size-7" />
-                    <span className="text-3xl font-semibold tracking-tight capitalize">{p.verdict}</span>
+                  <div className="mt-4 flex items-center gap-5">
+                    <PostureDial entries={p.entries} />
+                    <div className="min-w-0">
+                      <VerdictHeading verdict={p.verdict} />
+                      <p className="mt-2 max-w-[34ch] text-sm text-ink-2">
+                        {c.fail > 0 ? `${c.fail} subject${c.fail > 1 ? "s" : ""} failing` : "Nothing failing"}
+                        {c.inconclusive > 0 && `, ${c.inconclusive} inconclusive`}, {c.pass} passing, across {p.entries.length} subjects with evidence.
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-2 max-w-[44ch] text-sm text-ink-2">
-                    {c.fail > 0 ? `${c.fail} subject${c.fail > 1 ? "s" : ""} failing` : "Nothing failing"}
-                    {c.inconclusive > 0 && `, ${c.inconclusive} inconclusive`}, {c.pass} passing, across {p.entries.length} subjects with evidence.
-                  </p>
-                  <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
+                  <Stagger kind="grow" step={120} delay={200} className="mt-5 flex h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
                     {(["fail", "inconclusive", "pass", "info"] as Verdict[]).map((v) =>
                       c[v] ? <div key={v} className={cn("h-full", { pass: "bg-pass", fail: "bg-fail", inconclusive: "bg-inconclusive", info: "bg-line-strong" }[v])} style={{ width: `${(c[v] / p.entries.length) * 100}%` }} /> : null,
                     )}
-                  </div>
+                  </Stagger>
                   <dl className="mt-5 space-y-2.5">
-                    {ENGINE_ROWS.map((row) => {
+                    {ENGINE_ROWS.map((row, ri) => {
                       const es = p.entries.filter((e) => e.source === row.engine);
                       return (
                         <div key={row.engine} className="flex items-center gap-3">
@@ -89,13 +110,13 @@ export default function Overview() {
                               {ENGINE_LABEL[row.engine]}
                             </Link>
                           </dt>
-                          <dd className="flex min-w-0 flex-wrap gap-1">
+                          <Stagger as="dd" kind="pop" delay={500 + ri * 90} step={45} className="flex min-w-0 flex-wrap gap-1">
                             {es.length === 0 ? (
                               <span className="text-xs text-faint">No evidence yet</span>
                             ) : (
                               es.map((e) => <EvidenceChip key={e.seq} seq={e.seq} verdict={e.effective} />)
                             )}
-                          </dd>
+                          </Stagger>
                         </div>
                       );
                     })}
@@ -106,7 +127,7 @@ export default function Overview() {
                   {attention.length === 0 ? (
                     <p className="mt-3 text-sm text-muted">Every subject with evidence is passing and current.</p>
                   ) : (
-                    <ul className="mt-2 divide-y divide-line">
+                    <Stagger as="ul" kind="slide" delay={300} step={70} className="mt-2 divide-y divide-line">
                       {attention.map((e) => (
                         <li key={e.seq} className="flex items-start gap-3 py-2.5">
                           <VerdictGlyph verdict={e.effective} className={cn("mt-1", verdictText(e.effective))} />
@@ -120,7 +141,7 @@ export default function Overview() {
                           <EvidenceChip seq={e.seq} />
                         </li>
                       ))}
-                    </ul>
+                    </Stagger>
                   )}
                 </div>
               </div>
@@ -142,7 +163,7 @@ export default function Overview() {
                     <th className="px-4 py-2 text-right font-medium">Evidence</th>
                   </tr>
                 </thead>
-                <tbody>
+                <Stagger as="tbody" kind="rise" step={60}>
                   {Object.values(d.current).map((dep) => (
                     <tr key={dep.alias} className="border-b border-line last:border-0">
                       <td className="px-4 py-2.5 font-mono text-xs">{dep.alias}</td>
@@ -157,7 +178,7 @@ export default function Overview() {
                       </td>
                     </tr>
                   ))}
-                </tbody>
+                </Stagger>
               </table>
             )}
           </QueryView>
@@ -170,27 +191,27 @@ export default function Overview() {
               return (
                 <div>
                   <div className="flex items-baseline justify-between">
-                    <span className="text-2xl font-semibold tracking-tight tabular-nums">{pct(u.owned_share, 1)}</span>
+                    {u.owned_share == null ? <span className="text-2xl font-semibold">—</span> : <CountUp value={u.owned_share} format={pctOne} className="text-2xl font-semibold tracking-tight" />}
                     <span className="text-xs text-muted">on owned hardware</span>
                   </div>
-                  <div className="mt-3 flex h-6 overflow-hidden rounded-control border border-line" aria-hidden>
+                  <Stagger kind="grow" step={140} className="mt-3 flex h-6 overflow-hidden rounded-control border border-line" aria-hidden>
                     {(["owned", "confidential", "external"] as const).map((l) =>
                       u.by_location[l] ? (
                         <div key={l} className={cn("h-full text-ink-2", l === "owned" && "bg-ink-2", l === "confidential" && "hatch", l === "external" && "bg-surface")} style={{ width: `${(u.by_location[l] / total) * 100}%` }} />
                       ) : null,
                     )}
-                  </div>
+                  </Stagger>
                   <ul className="mt-3 space-y-1.5 text-sm">
                     {(["owned", "confidential", "external"] as const).map((l) => (
                       <li key={l} className="flex items-center gap-2">
                         <LocationGlyph location={l} />
                         <span className="capitalize text-ink-2">{l}</span>
-                        <span className="ml-auto tabular-nums text-muted">{num(u.by_location[l] ?? 0)}</span>
+                        <CountUp value={u.by_location[l] ?? 0} format={num} className="ml-auto text-muted" />
                       </li>
                     ))}
                     <li className="flex items-center gap-2 border-t border-line pt-1.5">
                       <span className="text-ink-2">Refused by policy</span>
-                      <span className="ml-auto tabular-nums text-muted">{num(u.by_decision.refused ?? 0)}</span>
+                      <CountUp value={u.by_decision.refused ?? 0} format={num} className="ml-auto text-muted" />
                     </li>
                   </ul>
                   <p className="mt-3 text-xs text-muted">
@@ -207,7 +228,7 @@ export default function Overview() {
         <Panel title="Latest evidence" actions={<Link href="/ledger" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink">Open ledger <ArrowUpRight size={12} /></Link>} flush className="xl:col-span-2">
           <QueryView query={ledger}>
             {(rows, meta) => (
-              <ul className="divide-y divide-line">
+              <Stagger as="ul" kind="slide" step={50} className="divide-y divide-line">
                 {rows.map((r) => (
                   <li key={r.seq} className="flex items-center gap-3 px-4 py-2.5">
                     <EvidenceChip seq={r.seq} verdict={r.status} />
@@ -215,13 +236,13 @@ export default function Overview() {
                     <span className="shrink-0 text-xs text-faint">{relFor(r.recorded_at, meta.source === "demo")}</span>
                   </li>
                 ))}
-              </ul>
+              </Stagger>
             )}
           </QueryView>
         </Panel>
 
         <Panel title="Pilot path" description="The vertical slice, end to end. Each step opens the page that does it.">
-          <ol className="space-y-1">
+          <Stagger as="ol" kind="slide" step={60} delay={150} className="space-y-1">
             {SLICE.map((s, i) => (
               <li key={s.href + i}>
                 <Link href={s.href} className="group flex items-start gap-3 rounded-control px-2 py-1.5 hover:bg-sunken">
@@ -230,7 +251,7 @@ export default function Overview() {
                 </Link>
               </li>
             ))}
-          </ol>
+          </Stagger>
         </Panel>
       </div>
       {posture.data?.source === "demo" && (

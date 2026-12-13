@@ -6,7 +6,8 @@ import { Dialog } from "radix-ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { animate } from "animejs";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 const noopSubscribe = () => () => {};
 import { cn } from "@/lib/cn";
@@ -45,9 +46,42 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void 
   );
 }
 
+/** A marker that slides to the active page with anime.js when you navigate. */
+function useActiveMarker() {
+  const list = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  const path = usePathname();
+  const placed = useRef(false);
+  useEffect(() => {
+    const box = list.current;
+    const m = marker.current;
+    if (!box || !m) return;
+    const link = box.querySelector<HTMLElement>("a[aria-current=page]");
+    if (!link) {
+      m.style.opacity = "0";
+      placed.current = false;
+      return;
+    }
+    const y = link.offsetTop + (link.offsetHeight - 16) / 2;
+    const still = !placed.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    placed.current = true;
+    if (still) {
+      m.style.transform = `translateY(${y}px)`;
+      m.style.opacity = "1";
+      return;
+    }
+    const a = animate(m, { translateY: y, scaleY: [1, 1.9, 1], opacity: 1, duration: 520, ease: "outExpo" });
+    return () => {
+      a.pause();
+    };
+  }, [path]);
+  return { list, marker };
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { source } = useDataSource();
   const demo = source === "demo";
+  const { list, marker } = useActiveMarker();
   return (
     <nav aria-label="Studio" className="flex h-full flex-col">
       <div className="flex h-12 items-center gap-2 px-4">
@@ -64,7 +98,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         </div>
       </div>
-      <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto px-3 py-2">
+      <div ref={list} className="scrollbar-thin relative flex-1 space-y-4 overflow-y-auto px-3 py-2">
+        <span ref={marker} aria-hidden className="pointer-events-none absolute top-0 left-1 z-10 h-4 w-[3px] rounded-full bg-ink opacity-0" />
         {NAV.map((g) => (
           <div key={g.group}>
             <div className="mb-1 px-2 text-2xs font-medium text-faint">{g.group}</div>
