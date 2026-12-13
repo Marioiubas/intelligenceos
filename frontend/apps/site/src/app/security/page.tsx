@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageIntro, Section } from "@/components/page-intro";
+import { PageMotion } from "@/components/page-motion";
 
 export const metadata: Metadata = { title: "Security" };
 
@@ -28,7 +29,7 @@ export default function Security() {
       </PageIntro>
 
       <Section tinted title="Enforced today">
-        <dl className="divide-y divide-line border-y border-line">
+        <dl data-anim="stagger" className="divide-y divide-line border-y border-line">
           {ENFORCED.map(([threat, how]) => (
             <div key={threat} className="grid gap-2 py-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-10">
               <dt className="font-semibold text-ink">{threat}</dt>
@@ -39,7 +40,7 @@ export default function Security() {
       </Section>
 
       <Section title="Not guaranteed">
-        <ul className="max-w-[46rem] space-y-4">
+        <ul data-anim="stagger" className="max-w-[46rem] space-y-4">
           {NOT.map((n) => (
             <li key={n} className="border-l-2 border-line-strong pl-5 text-[17px] leading-relaxed text-ink-2">
               {n}
@@ -57,7 +58,7 @@ export default function Security() {
           </p>
         }
       >
-        <div className="grid gap-6 md:grid-cols-2">
+        <div data-anim="stagger" className="grid gap-6 md:grid-cols-2">
           <div className="rounded-panel border border-line bg-paper p-6">
             <h3 className="font-semibold text-ink">Available as a scanner</h3>
             <p className="mt-2 text-[15px] leading-relaxed text-muted">Cryptographic inventory of code, configuration and certificates; key-exchange checks of endpoints you allow; migration deadlines from policy packs that have not been independently reviewed.</p>
@@ -75,6 +76,7 @@ export default function Security() {
           The open-source engines each publish a security policy in their repository. For Intelligence OS itself, use the form on the company page and say it is a security report, until a dedicated address is published.
         </p>
       </Section>
+      <PageMotion />
     </>
   );
 }

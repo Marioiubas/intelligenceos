@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageIntro, Section } from "@/components/page-intro";
+import { PageMotion } from "@/components/page-motion";
 
 export const metadata: Metadata = { title: "Pricing" };
 
@@ -22,7 +23,7 @@ export default function Pricing() {
 
       <section className="mx-auto max-w-[1200px] px-5 sm:px-8">
         <div className="mb-4 inline-flex items-center gap-2 rounded-control border border-dashed border-line-strong px-3 py-1.5 text-sm text-muted">Hypotheses, not validated</div>
-        <div className="grid gap-px overflow-hidden rounded-panel border border-line bg-line md:grid-cols-2 lg:grid-cols-4">
+        <div data-anim="stagger" className="grid gap-px overflow-hidden rounded-panel border border-line bg-line md:grid-cols-2 lg:grid-cols-4">
           {PLANS.map((p) => (
             <div key={p.name} className="flex flex-col bg-surface p-7">
               <h2 className="text-lg font-semibold text-ink">{p.name}</h2>
@@ -44,15 +45,23 @@ export default function Pricing() {
       </section>
 
       <Section title="The arithmetic we will test." intro={<p>A worked example, not a quote. The saving only exists if quality on those tasks holds, and measuring that is the product.</p>}>
-        <div className="grid gap-6 md:grid-cols-3">
+        <div data-anim="stagger" className="grid gap-6 md:grid-cols-3">
           <div className="rounded-panel border border-line p-6">
             <div className="text-sm text-muted">Today</div>
-            <div className="mt-2 text-3xl font-semibold tracking-tight text-ink">$20,000</div>
+            <div className="mt-2 text-3xl font-semibold tracking-tight text-ink">
+              <span data-anim="count" data-to="20000" data-prefix="$" data-grouped>
+                $20,000
+              </span>
+            </div>
             <p className="mt-2 text-[15px] text-muted">1,000,000 requests a month at $0.020 each, all rented.</p>
           </div>
           <div className="rounded-panel border border-line p-6">
             <div className="text-sm text-muted">If 80% move to an owned model</div>
-            <div className="mt-2 text-3xl font-semibold tracking-tight text-ink">$7,400</div>
+            <div className="mt-2 text-3xl font-semibold tracking-tight text-ink">
+              <span data-anim="count" data-to="7400" data-prefix="$" data-grouped data-delay="250">
+                $7,400
+              </span>
+            </div>
             <p className="mt-2 text-[15px] text-muted">800,000 at $0.003, 200,000 still at $0.020, plus $1,000 of fixed infrastructure.</p>
           </div>
           <div className="rounded-panel border border-ink p-6">
@@ -67,6 +76,7 @@ export default function Pricing() {
           </Link>
         </div>
       </Section>
+      <PageMotion />
     </>
   );
 }
