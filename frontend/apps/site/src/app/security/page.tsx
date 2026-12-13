@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import { PageIntro, Section } from "@/components/page-intro";
+
+export const metadata: Metadata = { title: "Security" };
+
+const ENFORCED = [
+  ["Restricted data sent to an outside API", "The data class allows only certain locations. Forcing an external model returns 403, and the refusal is recorded."],
+  ["A model with no evidence serving a task", "Task requests need a passing, fresh evaluation of the same pinned weights, or they are refused."],
+  ["Evaluating on a swapped dataset", "The dataset's digest is pinned; evaluation refuses a mismatch, and later edits make the result stale."],
+  ["A client stealing the provider key", "The client's credentials are never forwarded. Provider keys stay in the gateway's environment."],
+  ["The policy quietly edited", "The gateway will not start until the current policy is approved, and approvals can be required to carry a trusted signature."],
+  ["Audit records edited afterwards", "The ledger is hash-chained and append-only; intelos verify recomputes the chain."],
+];
+
+const NOT = [
+  "The gateway is not a network boundary. Code that calls an external API directly bypasses it; pair it with egress firewall rules.",
+  "The data class is declared by the caller, not detected. Content classification is not implemented, so the default class is confidential.",
+  "“Owned” is a configuration label. A misconfigured provider address defeats the policy.",
+  "A passing evaluation means the model clears the bar on that dataset at that confidence. A dataset that does not represent real traffic gives a misleading pass.",
+  "There is no rate limiting or per-client quota yet.",
+];
+
+export default function Security() {
+  return (
+    <>
+      <PageIntro title="What we enforce, and what we don't.">
+        <p>Security claims are only useful if their limits are written down. This page lists both, from the threat model that ships with the code. Each guarantee listed here has a test in the repository.</p>
+      </PageIntro>
+
+      <Section tinted title="Enforced today">
+        <dl className="divide-y divide-line border-y border-line">
+          {ENFORCED.map(([threat, how]) => (
+            <div key={threat} className="grid gap-2 py-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-10">
+              <dt className="font-semibold text-ink">{threat}</dt>
+              <dd className="text-[15px] leading-relaxed text-muted">{how}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      <Section title="Not guaranteed">
+        <ul className="max-w-[46rem] space-y-4">
+          {NOT.map((n) => (
+            <li key={n} className="border-l-2 border-line-strong pl-5 text-[17px] leading-relaxed text-ink-2">
+              {n}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section
+        tinted
+        title="AegisQ is under review."
+        intro={
+          <p>
+            AegisQ inventories where your systems use cryptography and what to migrate first as quantum computing matures. The scanner exists. It produces a starting inventory to verify, not an audit, and a clean scan does not prove that nothing is there.
+          </p>
+        }
+      >
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="rounded-panel border border-line bg-paper p-6">
+            <h3 className="font-semibold text-ink">Available as a scanner</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted">Cryptographic inventory of code, configuration and certificates; key-exchange checks of endpoints you allow; migration deadlines from policy packs that have not been independently reviewed.</p>
+          </div>
+          <div className="rounded-panel border border-fail/40 bg-paper p-6">
+            <h3 className="font-semibold text-fail">Designed, not built</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted">A privacy gateway, a signed audit ledger and a key vault. None of them is operational, and none should be relied on as a protection. They wait for independent human review of the design, the implementation and the cryptography.</p>
+          </div>
+        </div>
+        <p className="mt-8 max-w-[46rem] text-[15px] text-muted">No independent human review of AegisQ is recorded yet. Its source opens once one is.</p>
+      </Section>
+
+      <Section title="Reporting a vulnerability.">
+        <p className="max-w-[46rem] text-[17px] leading-relaxed text-ink-2">
+          The open-source engines each publish a security policy in their repository. For Intelligence OS itself, use the pilot contact on the company page until a dedicated address is published.
+        </p>
+      </Section>
+    </>
+  );
+}
