@@ -1143,6 +1143,24 @@ pub fn promote(
 /// File each shard writes in its task workspace; collected by ComputeMesh.
 const SHARD_FILE: &str = "intelos-shard.json";
 
+/// This machine's name for the shard report: `/etc/hostname` (Linux), else
+/// `$HOSTNAME`, else the `hostname` command (macOS has no `/etc/hostname`).
+fn host_name() -> String {
+    let clean = |s: String| Some(s.trim().to_string()).filter(|s| !s.is_empty());
+    std::fs::read_to_string("/etc/hostname")
+        .ok()
+        .and_then(clean)
+        .or_else(|| std::env::var("HOSTNAME").ok().and_then(clean))
+        .or_else(|| {
+            std::process::Command::new("hostname")
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8(o.stdout).ok())
+                .and_then(clean)
+        })
+        .unwrap_or_else(|| "unknown".into())
+}
+
 /// `$INTELOS_PROVIDER_URL_<PROVIDER>` (upper case, `-` → `_`) on a worker
 /// overrides the provider's base_url there: each machine names its own local
 /// model server.
@@ -1199,9 +1217,7 @@ pub fn eval_shard(
     let clients = Clients::new(std::slice::from_ref(&p))?;
     let t0 = std::time::Instant::now();
     let results = runtime()?.block_on(eval::run_items(t, m, &p, &clients, &items, concurrency));
-    let host = std::fs::read_to_string("/etc/hostname")
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
+    let host = host_name();
     let doc = json!({
         "shard": shard, "of": of,
         "task_index": std::env::var("CMESH_TASK_INDEX").ok(),
