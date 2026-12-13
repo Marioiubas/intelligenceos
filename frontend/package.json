@@ -1,0 +1,13 @@
+{
+  "name": "intelligenceos-frontend",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "scripts": {
+    "dev:studio": "pnpm --filter studio dev",
+    "dev:site": "pnpm --filter site dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test:e2e": "pnpm --filter studio test:e2e && pnpm --filter site test:e2e"
+  }
+}

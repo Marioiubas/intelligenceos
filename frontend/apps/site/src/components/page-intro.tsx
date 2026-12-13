@@ -1,0 +1,28 @@
+import type { ReactNode } from "react";
+
+export function PageIntro({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mx-auto max-w-[1200px] px-5 pt-16 pb-14 sm:px-8 lg:pt-24">
+      <h1 className="display max-w-[16ch] text-ink">{title}</h1>
+      <div className="lede mt-7 max-w-[38rem]">{children}</div>
+    </section>
+  );
+}
+
+export function Section({ title, intro, children, tinted }: { title: ReactNode; intro?: ReactNode; children: ReactNode; tinted?: boolean }) {
+  return (
+    <section className={tinted ? "border-y border-line bg-surface" : undefined}>
+      <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <h2 className="headline">{title}</h2>
+          {intro && <div className="lede">{intro}</div>}
+        </div>
+        <div className="mt-12">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+export function CodeBlock({ children }: { children: string }) {
+  return <pre className="overflow-x-auto rounded-panel border border-line bg-sunken p-5 font-mono text-[13px] leading-relaxed text-ink-2">{children}</pre>;
+}

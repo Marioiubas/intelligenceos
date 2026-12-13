@@ -1,0 +1,105 @@
+/*
+ * Intelligence OS design tokens.
+ *
+ * Principle: colour means evidence. The interface itself is graphite and
+ * paper; hue appears only where it carries a verdict (pass, fail,
+ * inconclusive, info), a severity, or keyboard focus. Where data may run
+ * (owned / confidential / external) is shown with fill patterns, not colour,
+ * so it stays legible in greyscale and alongside verdict colours.
+ *
+ * Shared by apps/studio and apps/site. Tailwind v4 reads the @theme block in
+ * each app's globals.css, which maps these variables to utilities.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --paper: #f5f6f8;
+  --surface: #ffffff;
+  --sunken: #eceef2;
+  --raised: #ffffff;
+  --line: #d9dce2;
+  --line-strong: #b9bec8;
+
+  /* Text */
+  --ink: #16181d;
+  --ink-2: #3a3f4a;
+  --muted: #646a77;
+  --faint: #8d93a0;
+
+  /* Verdicts: the only saturated colours in the product */
+  --pass: #1b7a4b;
+  --pass-wash: #e3f2ea;
+  --fail: #b3261e;
+  --fail-wash: #f8e5e3;
+  --inconclusive: #8f6400;
+  --inconclusive-wash: #f7eed8;
+  --info: #4b5363;
+  --info-wash: #e8eaee;
+
+  /* Interaction */
+  --focus: #2f53d4;
+  --selection: #dbe3fb;
+
+  /* Elevation: one shadow, used only for floating layers (menus, drawers) */
+  --float-shadow: 0 1px 2px rgb(16 18 24 / 0.06), 0 12px 32px -8px rgb(16 18 24 / 0.18);
+
+  /* Radii carry hierarchy: controls are tight, containers slightly softer */
+  --radius-control: 5px;
+  --radius-panel: 8px;
+
+  /* Type scale (1.2 minor third from 14px) */
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16.8px;
+  --text-lg: 20.16px;
+  --text-xl: 24.2px;
+  --text-2xl: 29px;
+  --text-3xl: 34.8px;
+  --text-4xl: 41.8px;
+  --text-5xl: 60px;
+  --text-6xl: 86px;
+}
+
+:root[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+
+  --paper: #111317;
+  --surface: #171a1f;
+  --sunken: #0c0e11;
+  --raised: #1d2027;
+  --line: #2a2e37;
+  --line-strong: #3d4350;
+
+  --ink: #e8eaee;
+  --ink-2: #c4c8d0;
+  --muted: #9198a5;
+  --faint: #6a717e;
+
+  --pass: #52c28c;
+  --pass-wash: #15291f;
+  --fail: #f0776c;
+  --fail-wash: #321a18;
+  --inconclusive: #e2b344;
+  --inconclusive-wash: #2e2512;
+  --info: #a1a9b7;
+  --info-wash: #22262d;
+
+  --focus: #7f9cff;
+  --selection: #253262;
+
+  --float-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+}
+
+/* Location patterns, used by <Location> and charts */
+:root {
+  --pattern-confidential: repeating-linear-gradient(
+    135deg,
+    var(--ink) 0 1.5px,
+    transparent 1.5px 4px
+  );
+}

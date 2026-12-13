@@ -1,0 +1,111 @@
+/**
+ * The capability register: for every feature in the Studio, what backs it
+ * today. This is the single source for maturity badges, unavailable states
+ * and the "Mock vs live" report (/capabilities). Update it when an engine
+ * ships the interface a row is waiting for.
+ *
+ *   live          A real engine output can drive this in live mode today.
+ *   bridge        The engine has the data but no network interface; the
+ *                 Studio reads it through a local bridge (CLI or file).
+ *   experimental  Implemented in the engine but labelled experimental there.
+ *   design-only   Designed in the Studio; no engine implementation exists.
+ *   review-gated  Designed, and additionally blocked on an independent human
+ *                 review gate. Never shown as operational.
+ */
+export type Maturity = "live" | "bridge" | "experimental" | "design-only" | "review-gated";
+
+export type Engine = "intelos" | "computemesh" | "neuralsurgeon" | "codeproof" | "aegisq";
+
+export interface Capability {
+  id: string;
+  label: string;
+  engine: Engine;
+  maturity: Maturity;
+  /** What it is built on, or what it is waiting for. One sentence. */
+  basis: string;
+  /** Review gate or engine roadmap item that blocks it, if any. */
+  blockedBy?: string;
+  route: string;
+}
+
+export const ENGINE_LABEL: Record<Engine, string> = {
+  intelos: "Intelligence OS",
+  computemesh: "ComputeMesh",
+  neuralsurgeon: "NeuralSurgeon",
+  codeproof: "CodeProof",
+  aegisq: "AegisQ",
+};
+
+export const ENGINE_VERSION: Record<Engine, string> = {
+  intelos: "0.1.0",
+  computemesh: "1.2.1",
+  neuralsurgeon: "0.1.0.dev0",
+  codeproof: "0.13.0",
+  aegisq: "1.0.0-rc.1",
+};
+
+export const CAPABILITIES: Capability[] = [
+  // Intelligence OS control plane
+  { id: "posture", label: "Evidence posture", engine: "intelos", maturity: "live", route: "/", basis: "intelos status --format json" },
+  { id: "ledger", label: "Evidence ledger and chain verification", engine: "intelos", maturity: "live", route: "/ledger", basis: "intelos log / show / verify --format json" },
+  { id: "models", label: "Model registry with weight pins", engine: "intelos", maturity: "live", route: "/models", basis: "intelos models --format json" },
+  { id: "register-model", label: "Register a model", engine: "intelos", maturity: "bridge", route: "/models", basis: "Writes a [[models]] entry to intelos.toml, then needs policy approval", blockedBy: "No write API; the Studio generates the TOML for an operator to apply and approve" },
+  { id: "route", label: "Routing explanation", engine: "intelos", maturity: "live", route: "/playground", basis: "intelos route --format json" },
+  { id: "playground", label: "Model playground through the gateway", engine: "intelos", maturity: "live", route: "/playground", basis: "intelos serve: POST /v1/chat/completions (needs INTELOS_GATEWAY_URL)" },
+  { id: "deployments", label: "Evidence-gated deployments", engine: "intelos", maturity: "live", route: "/models", basis: "intelos deployments --format json (read); deploy/rollback stay on the CLI" },
+  { id: "policy", label: "Signed routing policy", engine: "intelos", maturity: "live", route: "/policy", basis: "intelos policy status --format json" },
+  { id: "usage", label: "Usage and owned share", engine: "intelos", maturity: "live", route: "/economics", basis: "intelos usage --format json" },
+  { id: "economics", label: "Cost model and routing optimisation", engine: "intelos", maturity: "design-only", route: "/economics", basis: "Needs per-task frontier comparison runs (ROADMAP next #1)" },
+  { id: "agents", label: "Agent Studio", engine: "intelos", maturity: "design-only", route: "/agents", basis: "agent_contract evidence is specified (INTEGRATION_SPEC §7.2) but not built" },
+  { id: "knowledge", label: "Knowledge Engine", engine: "intelos", maturity: "design-only", route: "/knowledge", basis: "No retrieval component exists in any repository yet" },
+  { id: "workflows", label: "Workflow Engine", engine: "intelos", maturity: "design-only", route: "/workflows", basis: "Planned after agents; no runtime exists" },
+  { id: "developer", label: "API keys and SDK", engine: "intelos", maturity: "design-only", route: "/developer", basis: "Gateway token is one env var today; scoped keys are not implemented" },
+  { id: "org", label: "Organization, members and SSO", engine: "intelos", maturity: "design-only", route: "/settings", basis: "Team features wait for the pilot (ROADMAP next #5)" },
+
+  // ComputeMesh
+  { id: "mesh-workers", label: "Worker inventory", engine: "computemesh", maturity: "bridge", route: "/infrastructure", basis: "status_report over the TLS admin protocol; no HTTP or status --json yet, so the Studio shows demonstration data only", blockedBy: "ComputeMesh: status --json (open) or the planned read-only dashboard API" },
+  { id: "mesh-jobs", label: "Jobs and tasks", engine: "computemesh", maturity: "bridge", route: "/infrastructure", basis: "job --json exists on branch claude/intelos-integration but is not read by the Studio yet; mesh outcomes do reach the live ledger via intelos mesh" },
+  { id: "mesh-telemetry", label: "GPU utilisation, VRAM and temperature", engine: "computemesh", maturity: "design-only", route: "/infrastructure", basis: "Not collected by workers", blockedBy: "ComputeMesh roadmap: worker telemetry" },
+  { id: "mesh-connect", label: "Connect a computer", engine: "computemesh", maturity: "live", route: "/infrastructure/connect", basis: "cmesh worker -c … -f … -t … (generated command; runs on the new machine)" },
+
+  // NeuralSurgeon
+  { id: "ns-runs", label: "Training runs and findings", engine: "neuralsurgeon", maturity: "live", route: "/training", basis: "neuralsurgeon open: GET /api/runs, /api/run (needs NEURALSURGEON_URL), or runs ingested into the ledger" },
+  { id: "ns-adapters", label: "Adapters and lineage", engine: "neuralsurgeon", maturity: "bridge", route: "/training", basis: "neuralsurgeon tune list adapters --json; not served over HTTP or read by the Studio yet" },
+  { id: "ns-submit", label: "Start or cancel a fine-tune", engine: "neuralsurgeon", maturity: "design-only", route: "/training", basis: "Training job API (T8) is deferred until IntelligenceOS defines it", blockedBy: "NeuralSurgeon T8" },
+  { id: "ns-surgery", label: "Live surgery on a running job", engine: "neuralsurgeon", maturity: "experimental", route: "/training", basis: "POST /api/surgery exists and is marked experimental" },
+
+  // CodeProof
+  { id: "cp-reports", label: "Verification reports", engine: "codeproof", maturity: "live", route: "/evaluations", basis: "report.json via the ledger (intelos ingest codeproof) or CODEPROOF_REPORT" },
+  { id: "cp-signatures", label: "Signed report checks", engine: "codeproof", maturity: "live", route: "/evaluations", basis: "check-proof result recorded with each ingest" },
+  { id: "cp-agent", label: "Agent contract checks", engine: "codeproof", maturity: "experimental", route: "/agents", basis: "codeproof eval agent exists; not yet wired into intelos" },
+
+  // AegisQ
+  { id: "aq-inventory", label: "Cryptographic inventory (CBOM)", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq scan -f json, read from AEGISQ_REPORT; no API. Starting inventory to verify, not an audit" },
+  { id: "aq-probe", label: "TLS and SSH key-exchange probe", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq probe --allow-list; certificates recorded, not trust-validated. Not read by the Studio yet" },
+  { id: "aq-policy", label: "Migration policy check", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq policy check -f json; policy packs are UNREVIEWED. Not read by the Studio yet" },
+  { id: "aq-gateway", label: "Privacy gateway (egress, DLP, pseudonymisation)", engine: "aegisq", maturity: "review-gated", route: "/security/gateway", basis: "Design only (privacy-architecture.md, pseudonymization-dlp.md); no code", blockedBy: "P0a human review of the threat model and designs; P0b independent implementation review; G-CRYPTO for pseudonymisation" },
+  { id: "aq-ledger", label: "Signed audit ledger", engine: "aegisq", maturity: "review-gated", route: "/security/audit", basis: "Design only (vault-and-ledger.md, part 2); no code", blockedBy: "P0a design review, then G-CRYPTO independent cryptographic review of tags, chaining and signed checkpoints" },
+  { id: "aq-vault", label: "Vault and key management", engine: "aegisq", maturity: "review-gated", route: "/vault", basis: "Design only (vault-and-ledger.md, part 1); no code", blockedBy: "P0a design review, P0b implementation review and G-CRYPTO for envelope encryption and key release" },
+];
+
+export const capability = (id: string): Capability => {
+  const c = CAPABILITIES.find((c) => c.id === id);
+  if (!c) throw new Error(`unknown capability ${id}`);
+  return c;
+};
+
+export const MATURITY_LABEL: Record<Maturity, string> = {
+  live: "Live",
+  bridge: "Via bridge",
+  experimental: "Experimental",
+  "design-only": "Design only",
+  "review-gated": "Review-gated",
+};
+
+export const MATURITY_HELP: Record<Maturity, string> = {
+  live: "Backed by a real engine output in live mode.",
+  bridge: "The engine produces this, but only through its CLI or files, not an API. Where the Studio reads it, it does so through its server-side bridge; where it does not yet, live mode says unavailable.",
+  experimental: "Implemented in the engine and labelled experimental there.",
+  "design-only": "Designed here. No engine implements it yet; everything shown is demonstration data.",
+  "review-gated": "Designed, and blocked on an independent human review. Not operational, and never presented as a protection.",
+};
