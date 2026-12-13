@@ -4,6 +4,7 @@
  * navigable without any engine; "live" goes through /api/live.
  */
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { DEMO_ONLY } from "./demo-only";
 import type { StudioApi } from "./services/contract";
 import { liveApi } from "./services/live";
 import { mockApi } from "./services/mock";
@@ -13,7 +14,7 @@ const KEY = "intelos-studio:data-source";
 const listeners = new Set<() => void>();
 
 function read(): DataSource {
-  if (typeof window === "undefined") return "demo";
+  if (DEMO_ONLY || typeof window === "undefined") return "demo";
   return window.localStorage.getItem(KEY) === "live" ? "live" : "demo";
 }
 
@@ -29,6 +30,7 @@ export function DataSourceProvider({ children }: { children: ReactNode }) {
     () => "demo" as DataSource,
   );
   const setSource = useCallback((s: DataSource) => {
+    if (DEMO_ONLY) return;
     window.localStorage.setItem(KEY, s);
     listeners.forEach((l) => l());
   }, []);

@@ -25,7 +25,7 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h2 className="text-sm font-medium text-ink">Open-source engines</h2>
+          <h2 className="text-sm font-medium text-ink">Engines</h2>
           <ul className="mt-3 space-y-2 text-[15px]">
             {ENGINES.map((e) => (
               <li key={e.id}>

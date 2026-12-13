@@ -9,9 +9,9 @@ export function PageIntro({ title, children }: { title: ReactNode; children: Rea
   );
 }
 
-export function Section({ title, intro, children, tinted }: { title: ReactNode; intro?: ReactNode; children: ReactNode; tinted?: boolean }) {
+export function Section({ id, title, intro, children, tinted }: { id?: string; title: ReactNode; intro?: ReactNode; children: ReactNode; tinted?: boolean }) {
   return (
-    <section className={tinted ? "border-y border-line bg-surface" : undefined}>
+    <section id={id} className={[tinted && "border-y border-line bg-surface", id && "scroll-mt-16"].filter(Boolean).join(" ") || undefined}>
       <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
           <h2 className="headline">{title}</h2>

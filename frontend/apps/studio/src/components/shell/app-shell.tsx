@@ -11,6 +11,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 const noopSubscribe = () => () => {};
 import { cn } from "@/lib/cn";
 import { useDataSource } from "@/lib/data-source";
+import { DEMO_ONLY } from "@/lib/demo-only";
 import { useEvidence } from "../evidence/evidence-inspector";
 import { Kbd, Tip } from "../ui/primitives";
 import { ALL_NAV, NAV, SECONDARY, type NavItem } from "./nav";
@@ -86,6 +87,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
 function SourceToggle() {
   const { source, setSource } = useDataSource();
+  if (DEMO_ONLY) {
+    return (
+      <Tip content="This public demo runs on synthetic demonstration data only. Live workspaces are available to pilot customers.">
+        <span className="inline-flex h-7 items-center rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-muted">Public demo</span>
+      </Tip>
+    );
+  }
   return (
     <div role="radiogroup" aria-label="Data source" className="inline-flex h-7 items-center rounded-control border border-line bg-surface p-0.5 text-xs">
       {(["demo", "live"] as const).map((s) => (
@@ -165,8 +173,8 @@ function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (o: boolean
                 <PaletteItem value="register a model" onSelect={() => go(() => router.push("/models?register=1"))}>Register a model</PaletteItem>
                 <PaletteItem value="connect a computer worker" onSelect={() => go(() => router.push("/infrastructure/connect"))}>Connect a computer to the mesh</PaletteItem>
                 <PaletteItem value="verify ledger chain" onSelect={() => go(() => router.push("/ledger?verify=1"))}>Verify the evidence chain</PaletteItem>
-                <PaletteItem value="use demo data" onSelect={() => go(() => setSource("demo"))}>Use demo data</PaletteItem>
-                <PaletteItem value="use live data" onSelect={() => go(() => setSource("live"))}>Use live data</PaletteItem>
+                {!DEMO_ONLY && <PaletteItem value="use demo data" onSelect={() => go(() => setSource("demo"))}>Use demo data</PaletteItem>}
+                {!DEMO_ONLY && <PaletteItem value="use live data" onSelect={() => go(() => setSource("live"))}>Use live data</PaletteItem>}
                 <PaletteItem value="theme light" onSelect={() => go(() => setTheme("light"))}>Light theme</PaletteItem>
                 <PaletteItem value="theme dark" onSelect={() => go(() => setTheme("dark"))}>Dark theme</PaletteItem>
                 <PaletteItem value="theme system" onSelect={() => go(() => setTheme("system"))}>System theme</PaletteItem>

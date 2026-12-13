@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { IBM_Plex_Mono, Schibsted_Grotesk } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
-const grotesk = Schibsted_Grotesk({ variable: "--font-grotesk", subsets: ["latin"], display: "swap" });
-const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500"], display: "swap" });
+const grotesk = Geist({ variable: "--font-grotesk", subsets: ["latin"], display: "swap" });
+const plexMono = Geist_Mono({ variable: "--font-plex-mono", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Intelligence OS: own your AI", template: "%s · Intelligence OS" },
-  description: "Run open models on hardware you control, prove they are good enough for each task, and enforce where your data goes.",
+  description: "Run open models on hardware you control, measure whether they are good enough for each task, and enforce where your data goes.",
 };
 
 // Follow the visitor's system theme before first paint, so dark mode does not flash.

@@ -2,12 +2,13 @@ import { ENGINES } from "@intelos/brand";
 import Link from "next/link";
 import { DecisionReplay } from "@/components/decision-replay";
 import { Interval } from "@/components/interval";
+import { SITE } from "@/lib/site";
 
 const PROBLEMS = [
   { title: "Cost", text: "Every request is rented at frontier prices, even when a small open model would do the job." },
   { title: "Data", text: "Restricted data either goes to an outside API, or the workflow does without AI." },
   { title: "Dependence", text: "Prompts, evaluations and fine-tunes are tied to one vendor's model." },
-  { title: "Proof", text: "Nobody can say, with evidence, whether the cheaper or private model is good enough." },
+  { title: "Evidence", text: "Nobody can say, with measurements, whether the cheaper or private model is good enough." },
 ];
 
 const PILOT = [
@@ -23,7 +24,7 @@ export default function Home() {
       <section className="mx-auto grid max-w-[1200px] gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-center lg:pt-24">
         <div>
           <h1 className="display text-ink">
-            Your AI, on your hardware, with proof.
+            Your AI, on your hardware, with evidence.
           </h1>
           <p className="lede mt-7 max-w-[34rem]">
             Intelligence OS runs open models on the computers you already own, measures them on your own tasks, and enforces where each class of data may go. When no model has earned a request, it is refused, not quietly sent somewhere else.
@@ -36,13 +37,20 @@ export default function Home() {
               How it works
             </Link>
           </div>
+          <p className="mt-5 text-[15px] text-muted">
+            Or{" "}
+            <a href={SITE.demoUrl} className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              try the Studio
+            </a>{" "}
+            on demonstration data, no sign-up.
+          </p>
         </div>
         <DecisionReplay />
       </section>
 
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8">
-          <h2 className="headline max-w-[22ch]">Most company AI is rented, and none of it is proven.</h2>
+          <h2 className="headline max-w-[22ch]">Most company AI is rented, and little of it is measured.</h2>
           <dl className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
             {PROBLEMS.map((p) => (
               <div key={p.title}>
@@ -60,7 +68,7 @@ export default function Home() {
           <p className="lede mt-5 max-w-[32rem]">
             A model is allowed to serve a task only when the lower end of its confidence interval clears your bar, on enough of your own examples. Too few samples, stale evidence or an unverifiable report is inconclusive, never a pass.
           </p>
-          <p className="mt-5 max-w-[32rem] text-[15px] text-muted">The three results below are illustrations of the rule. The one in the replay above is real.</p>
+          <p className="mt-5 max-w-[32rem] text-[15px] text-muted">The three results below are illustrations of the rule. The one in the replay above is a recorded run; <Link href="/platform#recorded-runs" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">see how it was measured</Link>.</p>
         </div>
         <div className="space-y-7 rounded-panel border border-line bg-surface p-6 sm:p-8">
           <Interval verdict="pass" score={0.91} low={0.87} high={0.94} n={400} label="Pass" text="The whole interval sits above the bar. Deployable." />
@@ -72,8 +80,8 @@ export default function Home() {
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[1200px] px-5 py-24 sm:px-8">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-            <h2 className="headline">Four open engines, one control plane.</h2>
-            <p className="lede">Each engine is useful on its own and open source. Intelligence OS ties them together with a model registry, an evaluating gateway and one tamper-evident ledger.</p>
+            <h2 className="headline">Four engines, one control plane.</h2>
+            <p className="lede">ComputeMesh, NeuralSurgeon and CodeProof are open source and useful on their own. AegisQ stays private until it has been independently reviewed. Intelligence OS ties them together with a model registry, an evaluating gateway and one tamper-evident ledger.</p>
           </div>
           <div className="mt-12 grid gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-2">
             {ENGINES.map((e) => (
