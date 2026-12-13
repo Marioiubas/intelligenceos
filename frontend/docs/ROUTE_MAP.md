@@ -39,7 +39,7 @@ Keyboard: `⌘K`, `Ctrl K` or `/` opens the command palette. `g` then a letter j
 
 | Route | Page | Content source |
 |---|---|---|
-| `/` | Hero with the recorded-run replay; the four problems; what a pass means; the engines; the pilot steps | `examples/order-extraction/README.md` (run of 8 December 2026), `VISION.md` |
+| `/` | Hero with the gateway illustration; the recorded-run replay and its figures; the four problems; what a pass means; the engines; the pilot steps | `examples/order-extraction/README.md` (run of 8 December 2026), `VISION.md` |
 | `/platform` | What the control plane adds; the three locations; gateway headers; CI and MCP | `README.md`, `docs/ARCHITECTURE.md` |
 | `/security` | Enforced today versus not guaranteed; AegisQ under review | `docs/THREAT_MODEL.md`, AegisQ `docs/REVIEW_GATES.md` |
 | `/pricing` | Hypotheses, not validated; the worked example | `VISION.md` |

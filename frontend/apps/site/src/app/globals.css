@@ -151,3 +151,26 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Hero gateway illustration (components/gateway-field.tsx) */
+[data-pulse][data-kind="restricted"] circle {
+  fill: var(--ink);
+}
+[data-pulse][data-kind="other"] circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+.motion-ok [data-gateway]:not([data-drawn]):not([data-still]) :is([data-line], [data-gate], [data-dest]),
+.motion-ok [data-gateway]:not([data-drawn]):not([data-still]) + [data-legend] {
+  opacity: 0;
+}
+.display-xl {
+  font-size: clamp(2.75rem, 6.4vw, 5.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  font-weight: 500;
+}
+.motion-ok [data-hub-diagram]:not([data-drawn]):not([data-still]) :is([data-spoke], [data-hub], [data-node]) {
+  opacity: 0;
+}
