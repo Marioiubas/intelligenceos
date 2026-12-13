@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 
 export function PageIntro({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <section className="mx-auto max-w-[1200px] px-5 pt-16 pb-14 sm:px-8 lg:pt-24">
-      <h1 className="display max-w-[16ch] text-ink">{title}</h1>
-      <div className="lede mt-7 max-w-[38rem]">{children}</div>
+    <section data-anim-hero className="mx-auto max-w-[1200px] px-5 pt-16 pb-14 sm:px-8 lg:pt-24">
+      <h1 data-anim="words" className="display max-w-[16ch] text-ink">{title}</h1>
+      <div data-anim="rise" data-delay="450" className="lede mt-7 max-w-[38rem]">{children}</div>
     </section>
   );
 }
@@ -14,8 +14,8 @@ export function Section({ id, title, intro, children, tinted }: { id?: string; t
     <section id={id} className={[tinted && "border-y border-line bg-surface", id && "scroll-mt-16"].filter(Boolean).join(" ") || undefined}>
       <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-          <h2 className="headline">{title}</h2>
-          {intro && <div className="lede">{intro}</div>}
+          <h2 data-anim="words" className="headline">{title}</h2>
+          {intro && <div data-anim="rise" className="lede">{intro}</div>}
         </div>
         <div className="mt-12">{children}</div>
       </div>

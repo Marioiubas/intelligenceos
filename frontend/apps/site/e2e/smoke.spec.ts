@@ -65,3 +65,18 @@ test("the home page says AegisQ is private", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("AegisQ stays private until it has been independently reviewed.", { exact: false })).toBeVisible();
 });
+
+test("with reduced motion nothing waits on an animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.documentElement.classList.contains("motion-ok"))).toBe(false);
+  const hidden = await page.locator("[data-anim]").evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity === "0").length);
+  expect(hidden).toBe(0);
+  await expect(page.locator("canvas")).toHaveCount(0); // no Vanta backdrop
+});
+
+test("with motion, the hero finishes playing in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("h1")).toHaveCSS("opacity", "1");
+  await expect(page.locator("[data-anim-hero] [data-anim=rise]").first()).toHaveCSS("opacity", "1", { timeout: 5000 });
+});

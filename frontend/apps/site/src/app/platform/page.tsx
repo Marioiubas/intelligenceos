@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CodeBlock, PageIntro, Section } from "@/components/page-intro";
+import { PageMotion } from "@/components/page-motion";
 
 export const metadata: Metadata = { title: "Platform" };
 
@@ -62,7 +63,7 @@ export default function Platform() {
       </PageIntro>
 
       <Section tinted title="What it adds to the engines">
-        <dl className="grid gap-x-12 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
+        <dl data-anim="stagger" className="grid gap-x-12 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
           {PARTS.map((p) => (
             <div key={p.title}>
               <dt className="text-lg font-semibold text-ink">{p.title}</dt>
@@ -73,7 +74,7 @@ export default function Platform() {
       </Section>
 
       <Section title="Three places a request can run." intro={<p>Your policy maps each class of data to the places it may go. The patterns here are the ones the product uses everywhere, including the logo.</p>}>
-        <ul className="grid gap-6 md:grid-cols-3">
+        <ul data-anim="stagger" className="grid gap-6 md:grid-cols-3">
           {LOCATIONS.map((l) => (
             <li key={l.loc} className="rounded-panel border border-line p-6">
               <span className={`loc-${l.loc} block size-10 rounded-[6px] text-ink`} aria-hidden />
@@ -137,9 +138,15 @@ x-intelos-location: owned`}</CodeBlock>
                     {r.rows.map((row) => (
                       <tr key={row.model}>
                         <td className="px-4 py-3 text-ink">{row.model}</td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-ink">{row.score}</td>
+                        <td className="px-4 py-3 font-mono tabular-nums text-ink">
+                          <span data-anim="count" data-to={row.score} data-decimals="3">
+                            {row.score}
+                          </span>
+                        </td>
                         <td className="px-4 py-3 font-mono tabular-nums text-ink-2">{row.ci}</td>
-                        <td className={`px-4 py-3 font-medium ${row.verdict === "Pass" ? "text-pass" : "text-fail"}`}>{row.verdict}</td>
+                        <td className={`px-4 py-3 font-medium ${row.verdict === "Pass" ? "text-pass" : "text-fail"}`}>
+                          <span data-anim="scramble" data-delay="900">{row.verdict}</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -150,7 +157,7 @@ x-intelos-location: owned`}</CodeBlock>
           ))}
         </div>
         <div className="mt-14 grid gap-12 lg:grid-cols-2">
-          <dl className="space-y-5">
+          <dl data-anim="stagger" className="space-y-5">
             {METHOD.map(([k, v]) => (
               <div key={k} className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-6">
                 <dt className="font-medium text-ink">{k}</dt>
@@ -170,6 +177,7 @@ x-intelos-location: owned`}</CodeBlock>
           </div>
         </div>
       </Section>
+      <PageMotion />
     </>
   );
 }

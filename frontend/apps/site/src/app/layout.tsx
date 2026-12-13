@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 };
 
 // Follow the visitor's system theme before first paint, so dark mode does not flash.
-const themeScript = `try{if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark'}catch(e){}`;
+// Opt into entrance motion before first paint; undo it if the motion code never starts.
+const themeScript = `try{var d=document.documentElement;if(matchMedia('(prefers-color-scheme: dark)').matches)d.dataset.theme='dark';if(!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('motion-ok');setTimeout(function(){if(!window.__motionReady)d.classList.remove('motion-ok')},3000)}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

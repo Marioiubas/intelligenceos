@@ -127,6 +127,21 @@
   }
 }
 
+/* Hidden until anime.js plays them in (see components/page-motion.tsx). */
+.motion-ok [data-anim="words"],
+.motion-ok [data-anim="rise"],
+.motion-ok [data-anim="stagger"] > * {
+  opacity: 0;
+}
+.motion-ok [data-anim="draw"] {
+  transform: scaleX(0);
+}
+[data-anim="draw"],
+[data-part="axis"],
+[data-part="band"] {
+  transform-origin: left center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

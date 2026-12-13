@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { PageIntro, Section } from "@/components/page-intro";
 import { PilotForm } from "@/components/pilot-form";
+import { Timeline } from "@/components/vendor/timeline";
 import { SITE } from "@/lib/site";
+import { PageMotion } from "@/components/page-motion";
 
 export const metadata: Metadata = { title: "Company" };
 
@@ -42,7 +44,7 @@ export default function Company() {
       </PageIntro>
 
       <Section tinted title="How we work.">
-        <dl className="grid gap-x-12 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
+        <dl data-anim="stagger" className="grid gap-x-12 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
           {RULES.map(([r, t]) => (
             <div key={r}>
               <dt className="text-lg font-semibold text-ink">{r}</dt>
@@ -53,27 +55,34 @@ export default function Company() {
       </Section>
 
       <Section title="Where it stands." intro={<p>Early: the core works end to end on recorded runs, nothing is sold yet, and the first pilots are done by hand.</p>}>
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-          <ol className="border-l border-line-strong">
-            {PROGRESS.map((p) => (
-              <li key={p.what} className="relative pb-7 pl-6 last:pb-0">
-                <span aria-hidden="true" className="absolute top-2 -left-[4.5px] size-2 rounded-full bg-ink" />
-                <time className="font-mono text-sm text-muted">{p.when}</time>
-                <p className="mt-1 text-[16px] leading-relaxed text-ink">{p.what}</p>
-              </li>
-            ))}
-          </ol>
-          <div>
-            <h3 className="font-semibold text-ink">Next</h3>
-            <ul className="mt-3 space-y-3">
-              {NEXT.map((n) => (
-                <li key={n} className="border-t border-line pt-3 text-[15px] leading-relaxed text-ink-2">
-                  {n}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <Timeline
+          data={[
+            ...Object.entries(Object.groupBy(PROGRESS, (p) => p.when)).map(([when, items]) => ({
+              title: when,
+              content: (
+                <ul data-anim="stagger" className="space-y-3">
+                  {(items ?? []).map((p) => (
+                    <li key={p.what} className="rounded-panel border border-line bg-surface px-5 py-4 text-[16px] leading-relaxed text-ink">
+                      {p.what}
+                    </li>
+                  ))}
+                </ul>
+              ),
+            })),
+            {
+              title: "Next",
+              content: (
+                <ul data-anim="stagger" className="space-y-3">
+                  {NEXT.map((n) => (
+                    <li key={n} className="rounded-panel border border-dashed border-line-strong px-5 py-4 text-[16px] leading-relaxed text-ink-2">
+                      {n}
+                    </li>
+                  ))}
+                </ul>
+              ),
+            },
+          ]}
+        />
       </Section>
 
       {f && (
@@ -100,7 +109,7 @@ export default function Company() {
       <section id="pilot" className={`scroll-mt-20 ${f ? "" : "border-t border-line bg-surface"}`}>
         <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
-            <h2 className="headline">Start a pilot.</h2>
+            <h2 data-anim="words" className="headline">Start a pilot.</h2>
             <p className="lede mt-5">One workflow, evaluated on your data, deployed on your hardware if it passes, and a report of what changed. We are looking for a small number of first customers.</p>
             <h3 className="mt-10 font-semibold text-ink">A good fit if your team</h3>
             <ul className="mt-3 space-y-2 text-[17px] text-ink-2">
@@ -116,6 +125,7 @@ export default function Company() {
           </div>
         </div>
       </section>
+      <PageMotion />
     </>
   );
 }
