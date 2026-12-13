@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageIntro, Section } from "@/components/page-intro";
+import { PilotForm } from "@/components/pilot-form";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Company" };
@@ -10,17 +11,33 @@ const RULES = [
   ["Keep content out of the audit trail.", "The ledger records decisions, sizes and costs, never prompts or completions."],
   ["Keep the engines independent.", "Intelligence OS reads what the engines produce and drives their command lines. It does not fork them."],
   ["Local first.", "One binary and one file on your machine. Team features build on top."],
-  ["Back every claim.", "Each claim in the documentation is covered by a test or a recorded run."],
+  ["Say where claims stop.", "Claims in the documentation are backed by a test or a recorded run, and each one states its limits."],
+];
+
+/** Dated from the repository history; "Next" items are plans, not dates. */
+const PROGRESS = [
+  { when: "8 Dec 2026", what: "Evidence ledger, model registry, evaluations, the gateway and deployments: the first end-to-end slice." },
+  { when: "8 Dec 2026", what: "Approved, optionally signed policy. The gateway serves only what a person approved." },
+  { when: "8 Dec 2026", what: "Fine-tuning with NeuralSurgeon checks, promoted only on a significant measured improvement." },
+  { when: "13 Dec 2026", what: "Evaluations sharded across ComputeMesh workers on Linux and macOS." },
+  { when: "13 Dec 2026", what: "The Studio client app, in private preview, and this website." },
+];
+
+const NEXT = [
+  "An open-weight model against a frontier API on the same business task, compared on cost per correct answer.",
+  "Starting training and deployments from the Studio, with live ComputeMesh worker and job status.",
+  "Independent review of AegisQ. Its source and protections stay closed until then.",
 ];
 
 const FIT = ["Already spends meaningfully on AI inference", "Runs a few recurring, well-defined AI workflows", "Has data it would rather keep in-house", "Owns some hardware: a few workstations or a spare server is enough"];
 
 export default function Company() {
+  const f = SITE.founder;
   return (
     <>
       <PageIntro title="Companies should own their AI.">
         <p>
-          They should be able to run and improve it on hardware they control, without renting all of their intelligence from a frontier API, and with proof that it works. We build the open engines and the control plane that make that practical.
+          They should be able to run and improve it on hardware they control, without renting all of their intelligence from a frontier API, and with measurements that show whether it works. We build the engines and the control plane that make that practical.
         </p>
       </PageIntro>
 
@@ -35,32 +52,67 @@ export default function Company() {
         </dl>
       </Section>
 
-      <section id="pilot" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-20 sm:px-8">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <Section title="Where it stands." intro={<p>Early: the core works end to end on recorded runs, nothing is sold yet, and the first pilots are done by hand.</p>}>
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+          <ol className="border-l border-line-strong">
+            {PROGRESS.map((p) => (
+              <li key={p.what} className="relative pb-7 pl-6 last:pb-0">
+                <span aria-hidden="true" className="absolute top-2 -left-[4.5px] size-2 rounded-full bg-ink" />
+                <time className="font-mono text-sm text-muted">{p.when}</time>
+                <p className="mt-1 text-[16px] leading-relaxed text-ink">{p.what}</p>
+              </li>
+            ))}
+          </ol>
+          <div>
+            <h3 className="font-semibold text-ink">Next</h3>
+            <ul className="mt-3 space-y-3">
+              {NEXT.map((n) => (
+                <li key={n} className="border-t border-line pt-3 text-[15px] leading-relaxed text-ink-2">
+                  {n}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </Section>
+
+      {f && (
+        <Section tinted title="Who builds it.">
+          <div className="max-w-[40rem]">
+            <h3 className="text-xl font-semibold text-ink">{f.name}</h3>
+            <p className="text-muted">{f.role}</p>
+            <p className="mt-4 text-[17px] leading-relaxed text-ink-2">{f.bio}</p>
+            {f.links && (
+              <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+                {f.links.map((l) => (
+                  <li key={l.href}>
+                    <a href={l.href} className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Section>
+      )}
+
+      <section id="pilot" className={`scroll-mt-20 ${f ? "" : "border-t border-line bg-surface"}`}>
+        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
             <h2 className="headline">Start a pilot.</h2>
             <p className="lede mt-5">One workflow, evaluated on your data, deployed on your hardware if it passes, and a report of what changed. We are looking for a small number of first customers.</p>
             <h3 className="mt-10 font-semibold text-ink">A good fit if your team</h3>
             <ul className="mt-3 space-y-2 text-[17px] text-ink-2">
-              {FIT.map((f) => (
-                <li key={f} className="border-t border-line pt-2">
-                  {f}
+              {FIT.map((x) => (
+                <li key={x} className="border-t border-line pt-2">
+                  {x}
                 </li>
               ))}
             </ul>
           </div>
-          <div className="self-start rounded-panel border border-line-strong bg-surface p-7">
-            <h3 className="text-lg font-semibold text-ink">Get in touch</h3>
-            {SITE.contactEmail ? (
-              <>
-                <p className="mt-2 text-[15px] text-muted">Tell us the workflow, roughly how many requests a month, and what hardware you have.</p>
-                <a href={`mailto:${SITE.contactEmail}?subject=Pilot`} className="mt-6 inline-block rounded-control bg-ink px-5 py-3 font-medium text-paper hover:bg-ink-2">
-                  Email {SITE.contactEmail}
-                </a>
-              </>
-            ) : (
-              <p className="mt-2 text-[15px] text-muted">The pilot contact address is published at launch. Until then, follow the open-source engines on GitHub.</p>
-            )}
+          <div className="self-start rounded-panel border border-line-strong bg-paper p-6 sm:p-8">
+            <PilotForm />
           </div>
         </div>
       </section>

@@ -52,6 +52,10 @@ The seed script can also ingest a CodeProof report, a NeuralSurgeon run or an Ae
 
 None of these variables is exposed to the browser.
 
+### Public demo build
+
+Set `NEXT_PUBLIC_STUDIO_DEMO_ONLY=1` at build time to build a Studio that runs on demonstration data only. The live toggle is removed and `/api/live/*` answers 404, even if engine variables are set. The `intelligenceos-demo` Vercel project builds it this way and is public; the `intelligenceos-studio` project stays behind Vercel Authentication.
+
 ## Checks
 
 ```bash
@@ -63,5 +67,6 @@ pnpm --dir apps/studio test:e2e && pnpm --dir apps/site test:e2e   # Playwright 
 
 ## Before the site is published
 
-- Set `SITE.contactEmail` in `apps/site/src/lib/site.ts`. The pilot section shows "published at launch" until you do.
+- Set `RESEND_API_KEY`, `PILOT_INBOX` and `PILOT_FROM` on the site's Vercel project so the pilot form can email applications. Until then the form says online applications aren't open and sends nothing.
+- Fill in `SITE.founder` in `apps/site/src/lib/site.ts` to show the founder block on /company.
 - The site links only to public engine repositories: ComputeMesh, NeuralSurgeon and CodeProof. AegisQ and Intelligence OS stay private, and the site says so.

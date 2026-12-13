@@ -4,8 +4,13 @@
  */
 export const SITE = {
   name: "Intelligence OS",
-  /** Public contact for pilot enquiries. Not chosen yet: set before publishing. */
-  contactEmail: null as string | null,
+  /**
+   * The founder block on /company. Hidden while null: fill it in with real
+   * details only (name, one or two lines, optional public links).
+   */
+  founder: null as null | { name: string; role: string; bio: string; links?: { label: string; href: string }[] },
+  /** The public, demonstration-data-only build of the Studio. */
+  demoUrl: "https://intelligenceos-demo.vercel.app",
   /** The recorded run the home page replays (examples/order-extraction). */
   recordedRunDate: "8 December 2026",
 };

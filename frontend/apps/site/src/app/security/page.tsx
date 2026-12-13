@@ -24,7 +24,7 @@ export default function Security() {
   return (
     <>
       <PageIntro title="What we enforce, and what we don't.">
-        <p>Security claims are only useful if their limits are written down. This page lists both, from the threat model that ships with the code. Each guarantee listed here has a test in the repository.</p>
+        <p>Security claims are only useful if their limits are written down. This page lists both, from the threat model that ships with the code. Each item under Enforced today is covered by a test in the repository; tests show the behaviour, not the absence of every bypass.</p>
       </PageIntro>
 
       <Section tinted title="Enforced today">
@@ -72,7 +72,7 @@ export default function Security() {
 
       <Section title="Reporting a vulnerability.">
         <p className="max-w-[46rem] text-[17px] leading-relaxed text-ink-2">
-          The open-source engines each publish a security policy in their repository. For Intelligence OS itself, use the pilot contact on the company page until a dedicated address is published.
+          The open-source engines each publish a security policy in their repository. For Intelligence OS itself, use the form on the company page and say it is a security report, until a dedicated address is published.
         </p>
       </Section>
     </>

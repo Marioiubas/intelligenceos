@@ -18,6 +18,40 @@ const LOCATIONS = [
   { loc: "external", name: "External API", text: "Any other API. Only public data, and only for tasks the model has passed." },
 ];
 
+const RUNS = [
+  {
+    task: "Order extraction",
+    metric: "JSON fields correct",
+    bar: 0.8,
+    rows: [{ model: "Qwen2.5-0.5B-Instruct, Q4_K_M, untuned", score: "0.980", ci: "0.950 to 0.992", verdict: "Pass" }],
+    note: "4 errors in 200, mostly distractor numbers such as “that was 68 units”. Median latency 1.1 to 1.4 s for a single request on CPU.",
+  },
+  {
+    task: "Ticket routing (8 queues)",
+    metric: "exact match",
+    bar: 0.85,
+    rows: [
+      { model: "Qwen2.5-0.5B-Instruct, untuned", score: "0.145", ci: "0.103 to 0.200", verdict: "Fail" },
+      { model: "+ LoRA, 100 steps on 800 tickets (14 min on CPU)", score: "0.930", ci: "0.886 to 0.958", verdict: "Pass" },
+      { model: "+ LoRA, 20 steps (second iteration)", score: "0.580", ci: "0.511 to 0.646", verdict: "Fail" },
+    ],
+    note: "The passing fine-tune got right 157 tickets the base model got wrong and lost none (exact McNemar p ≈ 5e-48).",
+  },
+];
+
+const METHOD = [
+  ["Data", "200 held-out items per task, generated synthetically; no customer data. Training and test sets are separate files with pinned digests."],
+  ["Hardware", "One cloud VM with 4 vCPUs and no GPU, llama.cpp for inference. Run on 8 December 2026."],
+  ["Statistics", "Per-item success rate with a Wilson 95% interval. A pass needs the lower bound at or above the bar with at least the minimum sample count."],
+  ["Record", "Each number is a ledger record with the dataset digest, the weights hash, the provider location, n, the interval and every failure."],
+];
+
+const LIMITS = [
+  "No frontier-model comparison yet. Cost per correct answer against a frontier API is the next run.",
+  "The routing prompt lists queue codes but not the rules, which favours the fine-tune. A rules-in-prompt baseline belongs next to these numbers.",
+  "Synthetic data is cleaner than real messages. Treat these as a demonstration of the method, not a forecast for your workflow.",
+];
+
 export default function Platform() {
   return (
     <>
@@ -73,6 +107,66 @@ x-intelos-location: owned`}</CodeBlock>
             <CodeBlock>{`{ "mcpServers": { "intelligenceos": {
     "command": "intelos", "args": ["mcp", "-C", "/path/to/workspace"]
 } } }`}</CodeBlock>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        id="recorded-runs"
+        title="Recorded runs, and how they were measured."
+        intro={<p>Two small open models on business tasks, run end to end with the same commands a pilot uses. These are the measurements, with their limits.</p>}
+      >
+        <div className="space-y-10">
+          {RUNS.map((r) => (
+            <div key={r.task}>
+              <h3 className="text-lg font-semibold text-ink">{r.task}</h3>
+              <p className="mt-1 text-[15px] text-muted">
+                Metric: {r.metric}, n = 200. Bar: lower bound ≥ {r.bar}.
+              </p>
+              <div className="mt-4 overflow-x-auto rounded-panel border border-line">
+                <table className="w-full min-w-[560px] text-left text-[15px]">
+                  <thead className="bg-sunken text-sm text-muted">
+                    <tr>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Model</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Score</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">95% interval</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Verdict</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line bg-surface">
+                    {r.rows.map((row) => (
+                      <tr key={row.model}>
+                        <td className="px-4 py-3 text-ink">{row.model}</td>
+                        <td className="px-4 py-3 font-mono tabular-nums text-ink">{row.score}</td>
+                        <td className="px-4 py-3 font-mono tabular-nums text-ink-2">{row.ci}</td>
+                        <td className={`px-4 py-3 font-medium ${row.verdict === "Pass" ? "text-pass" : "text-fail"}`}>{row.verdict}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 max-w-[46rem] text-[15px] text-muted">{r.note}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-14 grid gap-12 lg:grid-cols-2">
+          <dl className="space-y-5">
+            {METHOD.map(([k, v]) => (
+              <div key={k} className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-6">
+                <dt className="font-medium text-ink">{k}</dt>
+                <dd className="text-[15px] leading-relaxed text-muted">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            <h3 className="font-semibold text-ink">What these runs do not show</h3>
+            <ul className="mt-3 space-y-3">
+              {LIMITS.map((l) => (
+                <li key={l} className="border-l-2 border-line-strong pl-4 text-[15px] leading-relaxed text-ink-2">
+                  {l}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </Section>

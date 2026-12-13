@@ -39,3 +39,29 @@ test("mobile menu opens and lists the pages", async ({ page }) => {
   await page.getByRole("button", { name: /menu/i }).click();
   await expect(page.getByRole("link", { name: "Pricing" }).last()).toBeVisible();
 });
+
+test("the pilot form validates and never pretends to send without an inbox", async ({ page }) => {
+  await page.goto("/company#pilot");
+  await page.getByRole("button", { name: "Send application" }).click();
+  // Without RESEND_API_KEY/PILOT_INBOX/PILOT_FROM the route answers 503 before validating.
+  await expect(page.getByText("Online applications aren't open yet.")).toBeVisible();
+  await expect(page.getByText("Your details were not sent.")).toBeVisible();
+});
+
+test("the pilot route rejects an invalid application when configured", async ({ request }) => {
+  const res = await request.post("/api/pilot", { data: { name: "", email: "nope" } });
+  // 503 when no inbox is configured; 422 with field errors when it is.
+  expect([422, 503]).toContain(res.status());
+});
+
+test("the platform page publishes the recorded runs and their limits", async ({ page }) => {
+  await page.goto("/platform#recorded-runs");
+  await expect(page.getByRole("heading", { name: "Recorded runs, and how they were measured." })).toBeVisible();
+  await expect(page.getByText("0.950 to 0.992")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What these runs do not show" })).toBeVisible();
+});
+
+test("the home page says AegisQ is private", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("AegisQ stays private until it has been independently reviewed.", { exact: false })).toBeVisible();
+});

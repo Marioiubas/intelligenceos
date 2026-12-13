@@ -1,6 +1,42 @@
 @import "tailwindcss";
 @import "@intelos/brand/tokens.css";
 
+/*
+ * Site palette: a Vercel-like reading of the shared tokens. Neutral bone and
+ * graphite carry the page; the single green is the evidence colour (pass),
+ * so actions stay monochrome and green keeps meaning "passed".
+ * The Studio keeps the shared tokens unchanged.
+ */
+:root {
+  --paper: #fafafa;
+  --surface: #ffffff;
+  --sunken: #f2f2f2;
+  --line: #ebebeb;
+  --line-strong: #c9c9c9;
+  --ink: #171717;
+  --ink-2: #4d4d4d;
+  --muted: #666666;
+  --faint: #8f8f8f;
+  --pass: #297a3a;
+  --pass-wash: #e6f2e8;
+  --radius-control: 6px;
+  --radius-panel: 12px;
+}
+:root[data-theme="dark"] {
+  --paper: #0a0a0a;
+  --surface: #111111;
+  --sunken: #000000;
+  --raised: #171717;
+  --line: #242424;
+  --line-strong: #3d3d3d;
+  --ink: #ededed;
+  --ink-2: #c7c7c7;
+  --muted: #a1a1a1;
+  --faint: #737373;
+  --pass: #5bbf71;
+  --pass-wash: #10261a;
+}
+
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
@@ -38,8 +74,7 @@
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01";
-    -webkit-font-smoothing: antialiased;
+        -webkit-font-smoothing: antialiased;
   }
   ::selection {
     background: var(--selection);
@@ -74,16 +109,16 @@
   }
   /* Display type: the headline is the design */
   .display {
-    font-size: clamp(2.6rem, 6.2vw, 5.4rem);
-    line-height: 0.98;
-    letter-spacing: -0.035em;
-    font-weight: 600;
+    font-size: clamp(2.6rem, 6.4vw, 4.75rem);
+    line-height: 1;
+    letter-spacing: -0.055em;
+    font-weight: 500;
   }
   .headline {
-    font-size: clamp(1.75rem, 3.2vw, 2.6rem);
-    line-height: 1.08;
-    letter-spacing: -0.025em;
-    font-weight: 600;
+    font-size: clamp(1.75rem, 3.4vw, 3rem);
+    line-height: 1.04;
+    letter-spacing: -0.045em;
+    font-weight: 500;
   }
   .lede {
     font-size: clamp(1.1rem, 1.5vw, 1.3rem);

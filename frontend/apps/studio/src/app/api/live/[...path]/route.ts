@@ -3,6 +3,7 @@
  * itself enforces policy and records evidence). Never writes the ledger.
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { DEMO_ONLY } from "@/lib/demo-only";
 import { Unavailable, gateway, intelos, neuralsurgeon, policyFile, reportFile } from "@/lib/server/bridge";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ function fail(e: unknown) {
 }
 
 export async function GET(req: NextRequest, { params }: Ctx) {
+  if (DEMO_ONLY) return NextResponse.json({ ok: false, unavailable: false, error: "not available in the public demo" }, { status: 404 });
   const [area, ...rest] = (await params).path;
   const q = req.nextUrl.searchParams;
   try {
@@ -33,6 +35,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 }
 
 export async function POST(req: NextRequest, { params }: Ctx) {
+  if (DEMO_ONLY) return NextResponse.json({ ok: false, unavailable: false, error: "not available in the public demo" }, { status: 404 });
   const [area, sub] = (await params).path;
   if (area !== "gateway" || (sub !== "chat" && sub !== "route")) {
     return NextResponse.json({ ok: false, unavailable: false, error: "unknown live endpoint" }, { status: 404 });
