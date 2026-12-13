@@ -1,5 +1,6 @@
 "use client";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useEntrance } from "@/components/motion/motion";
 import { CAPABILITIES, ENGINE_LABEL, ENGINE_VERSION, type Engine, type Maturity } from "@/lib/services/capabilities";
 import { MaturityBadge } from "../ui/status";
 
@@ -24,10 +25,12 @@ export function PageHeader({
   actions?: ReactNode;
   children?: ReactNode;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  useEntrance(ref, "rise");
   const caps = CAPABILITIES.filter((c) => capabilities.includes(c.id));
   const maturities = ORDER.filter((m) => caps.some((c) => c.maturity === m));
   return (
-    <header className="mb-6">
+    <header ref={ref} data-enter="" className="mb-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           {engine && (

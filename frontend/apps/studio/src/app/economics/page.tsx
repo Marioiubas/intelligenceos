@@ -1,6 +1,7 @@
 "use client";
 import { EChart, baseOption } from "@/components/charts/echart";
 import { PageHeader } from "@/components/shell/page-header";
+import { CountUp, Stagger } from "@/components/motion/motion";
 import { Figure, Panel } from "@/components/ui/primitives";
 import { QueryView } from "@/components/ui/query-view";
 import { Caveat, LocationGlyph, MaturityBadge, SourceStamp, Unavailable } from "@/components/ui/status";
@@ -31,12 +32,12 @@ export default function Economics() {
           return (
             <>
               <Panel actions={<SourceStamp source={meta.source} note={meta.note} />} title="All time">
-                <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-                  <Figure value={num(u.requests)} label="Requests" sub={`${num(routed)} routed, ${num(refused)} refused`} />
-                  <Figure value={u.owned_share == null ? "—" : pct(u.owned_share)} label="Served on your hardware" sub={`${num(u.by_location.owned ?? 0)} of ${num(routed)} routed`} />
-                  <Figure value={usd(u.usd)} label="Provider spend" sub={u.usd_unknown_requests ? `${num(u.usd_unknown_requests)} requests had no price` : "All priced requests counted"} />
-                  <Figure value={pct(refused / Math.max(u.requests, 1))} label="Refused by policy" sub="Refused rather than sent where policy forbids" />
-                </div>
+                <Stagger kind="rise" step={80} className="grid grid-cols-2 gap-6 md:grid-cols-4">
+                  <Figure value={<CountUp value={u.requests} format={num} />} label="Requests" sub={`${num(routed)} routed, ${num(refused)} refused`} />
+                  <Figure value={u.owned_share == null ? "—" : <CountUp value={u.owned_share} format={pct} delay={80} />} label="Served on your hardware" sub={`${num(u.by_location.owned ?? 0)} of ${num(routed)} routed`} />
+                  <Figure value={<CountUp value={u.usd} format={usd} delay={160} />} label="Provider spend" sub={u.usd_unknown_requests ? `${num(u.usd_unknown_requests)} requests had no price` : "All priced requests counted"} />
+                  <Figure value={<CountUp value={refused / Math.max(u.requests, 1)} format={pct} delay={240} />} label="Refused by policy" sub="Refused rather than sent where policy forbids" />
+                </Stagger>
               </Panel>
               <div className="mt-5 grid gap-5 lg:grid-cols-2">
                 <Panel title="By location">

@@ -60,3 +60,13 @@ test("design-only pages are unavailable in live mode", async ({ page }) => {
   await page.goto("/agents");
   await expect(page.getByText(/Agent Studio is design-only/).first()).toBeVisible();
 });
+
+test("with reduced motion every figure is shown at its final value", async ({ page }) => {
+  await setMode(page, "demo");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByText("passing", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.classList.contains("motion-ok"))).toBe(false);
+  const hidden = await page.locator("[data-enter], [data-stagger] > *").evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity === "0").length);
+  expect(hidden).toBe(0);
+});

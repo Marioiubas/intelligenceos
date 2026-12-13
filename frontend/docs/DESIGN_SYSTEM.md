@@ -75,7 +75,16 @@ Rules: sentence case everywhere. No all-caps labels or eyebrows. No middle-dot m
 
 ## Motion
 
-Motion answers an action: opening the drawer, expanding a row, switching a tab. The site has a single orchestrated moment, the hero replay. It plays once when it scrolls into view and can be replayed by the user. `prefers-reduced-motion` turns every animation into its end state.
+Motion is built on anime.js (`apps/studio/src/lib/motion.ts`, `components/motion/motion.tsx`) and shows the evidence arriving. It never invents data: every animated figure ends on the real value and every ring or bar is drawn from the records it represents.
+
+- **Entrances.** Page headers, panels, list items and table rows play in the first time they are seen. Elements that come into view together play in one staggered wave. A list that refreshes plays its new rows in, and so does a table you re-sort.
+- **Figures.** `CountUp` renders the real value and counts up to it once on first view. Screen readers and reduced motion always get the final number.
+- **The Overview moment.** The posture dial draws one segment per subject, failing first, after a dot-field ripple from its centre. It then sweeps once round the ring and pulses whatever is failing. This is the Studio's one orchestrated moment.
+- **Navigation.** A marker slides to the active page in the sidebar.
+- **Charts.** ECharts series draw in once.
+- **Safety.** Entering elements are hidden only while `<html>` has `motion-ok`, which the layout script sets before first paint and removes after 3 s if the motion code never starts. `prefers-reduced-motion` gets the finished state everywhere, with no animation.
+
+The public site follows the same rules with its own motion layer and the hero replay.
 
 ## Accessibility
 

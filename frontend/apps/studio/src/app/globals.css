@@ -82,6 +82,19 @@
   }
 }
 
+/* Motion (see lib/motion.ts): hidden only until anime.js plays them in. */
+.motion-ok [data-enter]:not([data-entered]),
+.motion-ok [data-stagger]:not([data-entered]) > * {
+  opacity: 0;
+}
+.motion-ok [data-stagger="grow"]:not([data-entered]) > * {
+  opacity: 1;
+  transform: scaleX(0);
+}
+[data-stagger="grow"] > * {
+  transform-origin: left center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

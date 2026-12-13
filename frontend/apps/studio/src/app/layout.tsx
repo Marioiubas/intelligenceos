@@ -17,6 +17,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${grotesk.variable} ${plexMono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Hide entering elements only when motion is allowed, and show everything if the motion code never starts. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;var d=document.documentElement;d.classList.add("motion-ok");setTimeout(function(){if(!window.__studioMotion)d.classList.remove("motion-ok")},3000)}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body>
         <Providers>
           <AppShell>{children}</AppShell>
