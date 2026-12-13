@@ -1,7 +1,8 @@
 import { ENGINES } from "@intelos/brand";
 import Link from "next/link";
 import { DecisionReplay } from "@/components/decision-replay";
-import { HeroBackdrop } from "@/components/hero-backdrop";
+import { GatewayField } from "@/components/gateway-field";
+import { EngineHub } from "@/components/engine-hub";
 import { Spotlight } from "@/components/spotlight";
 import { Interval } from "@/components/interval";
 import { SITE } from "@/lib/site";
@@ -21,39 +22,76 @@ const PILOT = [
   { title: "Report what changed", text: "Share of traffic on your hardware, provider spend and the evidence behind every decision." },
 ];
 
+// From the recorded order-extraction run (see /platform#recorded-runs).
+const PROOF = [
+  { value: 0.98, decimals: 3, label: "json_fields score on held-out orders" },
+  { value: 0.95, decimals: 3, label: "Lower end of its 95% interval" },
+  { value: 0.8, decimals: 2, label: "The bar it had to clear" },
+  { value: 200, decimals: 0, label: "Samples behind the result" },
+];
+
 export default function Home() {
   return (
     <>
-      <section data-anim-hero className="relative isolate">
-      <HeroBackdrop />
-      <div className="mx-auto grid max-w-[1200px] gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-center lg:pt-24">
-        <div>
-          <h1 data-anim="words" className="display text-ink">
+      <section data-anim-hero className="relative isolate overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 [background-image:radial-gradient(var(--line-strong)_1px,transparent_1px)] [background-size:24px_24px] opacity-60 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_35%,black,transparent)]"
+        />
+        <div className="mx-auto max-w-[1200px] px-5 pt-14 sm:px-8 lg:pt-20">
+          <h1 data-anim="words" className="display-xl max-w-[20ch] text-ink">
             Your AI, on your hardware, with evidence.
           </h1>
-          <p data-anim="rise" data-delay="450" className="lede mt-7 max-w-[34rem]">
-            Intelligence OS runs open models on the computers you already own, measures them on your own tasks, and enforces where each class of data may go. When no model has earned a request, it is refused, not quietly sent somewhere else.
-          </p>
-          <div data-anim="stagger" data-delay="650" className="mt-9 flex flex-wrap gap-3">
-            <Link href="/company#pilot" className="rounded-control bg-ink px-5 py-3 font-medium text-paper hover:bg-ink-2">
-              Start a pilot
-            </Link>
-            <Link href="/platform" className="rounded-control border border-line-strong px-5 py-3 font-medium text-ink hover:border-ink">
-              How it works
-            </Link>
+          <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+            <p data-anim="rise" data-delay="500" className="lede max-w-[36rem]">
+              Intelligence OS runs open models on the computers you already own, measures them on your own tasks, and enforces where each class of data may go. When no model has earned a request, it is refused, not quietly sent somewhere else.
+            </p>
+            <div data-anim="stagger" data-delay="700" className="flex flex-wrap gap-3 lg:justify-end">
+              <Link href="/company#pilot" className="rounded-control bg-ink px-5 py-3 font-medium text-paper hover:bg-ink-2">
+                Start a pilot
+              </Link>
+              <Link href="/platform" className="rounded-control border border-line-strong bg-paper px-5 py-3 font-medium text-ink hover:border-ink">
+                How it works
+              </Link>
+            </div>
           </div>
-          <p data-anim="rise" data-delay="850" className="mt-5 text-[15px] text-muted">
-            Or{" "}
-            <a href={SITE.demoUrl} className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-              try the Studio
-            </a>{" "}
-            on demonstration data, no sign-up.
-          </p>
         </div>
-        <div data-anim="rise" data-delay="300">
-          <DecisionReplay />
+        <div className="mx-auto max-w-[1200px] px-5 pt-16 pb-20 sm:px-8 lg:pt-20">
+          <GatewayField />
         </div>
-      </div>
+      </section>
+
+      <section className="border-t border-line">
+        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center">
+          <div>
+            <h2 data-anim="words" className="headline">Watch one real request get routed.</h2>
+            <p data-anim="rise" className="lede mt-5 max-w-[30rem]">
+              A restricted order arrives. Policy closes the outside lanes, evidence decides the model, and your own machine answers. This is a replay of a recorded run, not an animation of one.
+            </p>
+            <dl data-anim="stagger" className="mt-10 grid max-w-[30rem] grid-cols-2 gap-x-8 gap-y-7">
+              {PROOF.map((p) => (
+                <div key={p.label} className="flex flex-col-reverse justify-end border-t border-line pt-4">
+                  <dt className="mt-2 text-[14px] leading-snug text-muted">{p.label}</dt>
+                  <dd className="font-mono text-[clamp(1.6rem,3vw,2.25rem)] leading-none tracking-tight text-ink">
+                    <span data-anim="count" data-to={p.value} data-decimals={p.decimals}>
+                      {p.value.toFixed(p.decimals)}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p data-anim="rise" className="mt-8 max-w-[30rem] text-[15px] text-muted">
+              Or{" "}
+              <a href={SITE.demoUrl} className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+                try the Studio
+              </a>{" "}
+              on demonstration data, no sign-up.
+            </p>
+          </div>
+          <div data-anim="rise" data-replay>
+            <DecisionReplay />
+          </div>
+        </div>
       </section>
 
       <section className="border-y border-line bg-surface">
@@ -61,7 +99,8 @@ export default function Home() {
           <h2 data-anim="words" className="headline max-w-[22ch]">Most company AI is rented, and little of it is measured.</h2>
           <dl data-anim="stagger" className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
             {PROBLEMS.map((p) => (
-              <div key={p.title}>
+              <div key={p.title} className="relative pt-5">
+                <span data-anim="draw" aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
                 <dt className="text-lg font-semibold text-ink">{p.title}</dt>
                 <dd className="mt-2 text-[15px] leading-relaxed text-muted">{p.text}</dd>
               </div>
@@ -91,7 +130,10 @@ export default function Home() {
             <h2 data-anim="words" className="headline">Four engines, one control plane.</h2>
             <p className="lede">ComputeMesh, NeuralSurgeon and CodeProof are open source and useful on their own. AegisQ stays private until it has been independently reviewed. Intelligence OS ties them together with a model registry, an evaluating gateway and one tamper-evident ledger.</p>
           </div>
-          <div data-anim="stagger" className="mt-12 grid gap-4 sm:grid-cols-2">
+          <div className="mt-16 mb-14">
+            <EngineHub />
+          </div>
+          <div data-anim="stagger" className="grid gap-4 sm:grid-cols-2">
             {ENGINES.map((e) => (
               <Spotlight key={e.id}>
                 <div className="flex items-baseline justify-between gap-4">
@@ -118,7 +160,8 @@ export default function Home() {
         </h2>
         <ol data-anim="stagger" className="mt-12 grid gap-8 md:grid-cols-2 lg:grid-cols-4">
           {PILOT.map((s, i) => (
-            <li key={s.title} className="border-t-2 border-ink pt-5">
+            <li key={s.title} className="relative border-t-2 border-line pt-5">
+              <span data-anim="draw" data-delay={String(200 + i * 260)} aria-hidden="true" className="absolute inset-x-0 -top-0.5 h-0.5 bg-ink" />
               <span className="font-mono text-sm text-muted">{i + 1}</span>
               <h3 className="mt-2 text-lg font-semibold text-ink">{s.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-muted">{s.text}</p>

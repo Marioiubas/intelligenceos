@@ -49,7 +49,7 @@ Economics, policy, developer and settings support the slice. Agents, workflows a
 
 ## The public site
 
-The site has one job: make a technical buyer believe the evidence-first claim fast enough to ask for a pilot. Its one bold element is the hero. It replays the recorded run of 8 December 2026 as three lanes drawn with the logo's location patterns: the owned model is selected on its 0.980 [0.950, 0.992] interval, and the external model is refused with the gateway's exact reason. Every other part of the site is quiet text.
+The site has one job: make a technical buyer believe the evidence-first claim fast enough to ask for a pilot. Its one bold element is the hero: an animated illustration of the gateway's rule. Restricted requests only reach your own hardware, and a request no model has earned is refused. It is captioned as an illustration, not traffic. Directly below, a replay of the recorded run of 8 December 2026 shows the real decision as three lanes, drawn with the logo's location patterns: the owned model is selected on its 0.980 [0.950, 0.992] interval, and the external model is refused with the gateway's exact reason. The rest of the site is quiet text, with motion only where it explains something: the engines feeding one control plane, and the pilot steps drawing in order.
 
 Rules for the site:
 

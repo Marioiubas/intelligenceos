@@ -25,7 +25,7 @@ The frontend lives inside the private Intelligence OS repository, as the brief a
 | Validation | Zod 4 | Every live response is parsed. A shape mismatch is an error, never a silent default. |
 | Charts | ECharts 6, modular imports, SVG renderer | Themed from CSS tokens at runtime. |
 | Graphs | React Flow (`@xyflow/react`) | Read-only canvases. |
-| Motion | `motion` (site only) | Only the hero replay. The Studio uses CSS transitions. |
+| Motion | anime.js 5 | Site: page entrances, the hero gateway illustration, the decision replay and the engines diagram. Studio: entrances, count-ups and the posture dial. Reduced motion gets the finished state. |
 | Tests | Playwright | Smoke tests per app. |
 
 ### Deviations from the brief, and why

@@ -14,8 +14,9 @@ for (const route of ROUTES) {
   });
 }
 
-test("the hero replays the recorded decision", async ({ page }) => {
+test("the home page replays the recorded decision", async ({ page }) => {
   await page.goto("/");
+  await page.locator("[data-replay]").scrollIntoViewIfNeeded();
   await expect(page.getByText("data class restricted is not allowed at external locations")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('{"sku": "RT-0981", "quantity": 250}')).toBeVisible();
 });
@@ -72,7 +73,17 @@ test("with reduced motion nothing waits on an animation", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.classList.contains("motion-ok"))).toBe(false);
   const hidden = await page.locator("[data-anim]").evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity === "0").length);
   expect(hidden).toBe(0);
-  await expect(page.locator("canvas")).toHaveCount(0); // no Vanta backdrop
+  await expect(page.locator("canvas")).toHaveCount(0); // no WebGL backdrop
+  // The gateway illustration is shown still, fully drawn.
+  await expect(page.locator("[data-gateway][data-still]")).toHaveCount(1);
+  await expect(page.locator("[data-gateway] [data-dest]").first()).toHaveCSS("opacity", "1");
+});
+
+test("the gateway illustration draws in and says it is an illustration", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-gateway][data-drawn]")).toHaveCount(1);
+  await expect(page.locator("[data-gateway] [data-dest]").last()).toHaveCSS("opacity", "1", { timeout: 6000 });
+  await expect(page.getByText("An illustration of the routing rule, not live traffic.")).toBeVisible();
 });
 
 test("with motion, the hero finishes playing in", async ({ page }) => {

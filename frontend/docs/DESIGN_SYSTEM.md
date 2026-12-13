@@ -84,7 +84,7 @@ Motion is built on anime.js (`apps/studio/src/lib/motion.ts`, `components/motion
 - **Charts.** ECharts series draw in once.
 - **Safety.** Entering elements are hidden only while `<html>` has `motion-ok`, which the layout script sets before first paint and removes after 3 s if the motion code never starts. `prefers-reduced-motion` gets the finished state everywhere, with no animation.
 
-The public site follows the same rules with its own motion layer and the hero replay.
+The public site follows the same rules with its own motion layer (`components/page-motion.tsx`, opted into with `data-anim` attributes). Its one orchestrated moment is the hero's gateway illustration (`components/gateway-field.tsx`). The lines draw in, then requests flow from your applications to the gateway. Restricted ones (filled dots) only ever continue to your own hardware, others may go to any lane, and a request no model has earned is refused at the gateway. It is captioned as an illustration of the rule, not live traffic, and it carries no counts. The flow runs only while it is on screen and the tab is visible. Below it, the recorded-run replay and its figures count up from the real run. The engines diagram (`components/engine-hub.tsx`) draws the three open-source engines into the control plane, with work flowing along their lines. AegisQ's line is dashed and carries nothing while it stays private and unreviewed. With reduced motion both diagrams are shown still and fully drawn.
 
 ## Accessibility
 
