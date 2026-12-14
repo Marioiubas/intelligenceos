@@ -28,7 +28,7 @@ These come straight from the repositories' design rules and from the brief. They
 | Maturity is visible | Every page header carries a maturity badge from one register (`capabilities.ts`): Live, Via bridge, Experimental, Design only, Review-gated. The `/capabilities` page lists all of them. |
 | Review-gated security is not a protection | AegisQ gateway, signed ledger and vault pages render behind a `ReviewGated` frame that says "Not operational, and not a protection" and lists the open gates (P0a, P0b, G-CRYPTO) with their real status. |
 | A scan is not an audit | The AegisQ inventory says "a starting inventory to verify, not an audit", that a clean scan does not prove absence, that policy packs are UNREVIEWED, and that certificates are recorded, not trust-validated. |
-| The Studio writes nothing it cannot prove | Registering a model, changing policy and deploying generate the exact TOML or CLI command for an operator to run and approve. The Studio has no write path to the ledger. |
+| The Studio writes nothing it cannot prove | Registering a model and changing policy generate the exact TOML or CLI command for an operator to run and approve. Deploy and rollback are the only writes: in live mode, through the control API (`intelos api`) with its token, after a confirmation step. The server applies the same evidence gates as the CLI, records each accepted write in the ledger, and its refusals are shown verbatim. Without the control API, deploy and rollback are generated commands too. |
 
 Words the interface never uses: quantum-safe, compliant, FIPS validated, certified, audited, production-ready, verified ZDR, stayed in region, proof of compliance.
 

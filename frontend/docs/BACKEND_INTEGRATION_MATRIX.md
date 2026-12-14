@@ -1,20 +1,33 @@
 # Backend integration matrix and mock-versus-live report
 
-This file is generated from the capability register, `apps/studio/src/lib/services/capabilities.ts`, which also drives the Studio's maturity badges and its `/capabilities` page. When an engine gains an API, update the register, then regenerate this table.
+The tables in this file are generated from the capability register, `apps/studio/src/lib/services/capabilities.ts`, which also drives the Studio's maturity badges and its `/capabilities` page. When an engine gains an API, update the register, then run `pnpm gen:matrix` in `frontend/` (`pnpm gen:matrix --check` fails if the tables are stale). The prose sections are written by hand.
 
 ## Summary
 
-32 capabilities across five engines:
+<!-- BEGIN:generated summary -->
+34 capabilities across five engines:
 
 | Maturity | Count | Meaning |
 |---|---|---|
-| Live | 12 | Real engine output in live mode, verified against a real workspace (see below). |
+| Live | 14 | Real engine output in live mode, through the control API (`intelos api`) or the CLI bridge. See below for what has been verified against a real workspace and what has not. |
 | Via bridge | 7 | The engine produces it only through its CLI or files. Where the Studio reads it, it does so through its server bridge; otherwise live mode shows *unavailable*. |
 | Experimental | 2 | Implemented in the engine and labelled experimental there. |
 | Design only | 8 | Designed in the Studio; nothing implements it. Demo mode shows labelled illustrative data; live mode shows *unavailable*. |
 | Review-gated | 3 | AegisQ gateway, signed ledger and vault. Designed and blocked on independent human review (P0a, P0b, G-CRYPTO). Not operational and never presented as a protection. |
+<!-- END:generated summary -->
 
-No capability shows simulated success in live mode. Every capability that is not live renders the reason it is not, and the command or file that would produce the data.
+No capability shows simulated success in live mode. Every capability that is not live renders the reason it is not, and the command or file that would produce the data. A deployment write that the control API refuses is shown as a refusal, with the server's reason verbatim.
+
+## Two live backends
+
+Live mode reads the Intelligence OS control plane through one of two server-side backends. Pages do not know which; Settings shows it.
+
+| Backend | Selected when | Reads | Writes |
+|---|---|---|---|
+| Control API (`intelos api`, `docs/CONTROL_API.md`) | `INTELOS_API_URL` is set on the Studio server | `GET /api/v1/{status,records,records/{seq},verify,models,deployments,usage,policy,route}` with `Authorization: Bearer $INTELOS_API_TOKEN` and `x-intelos-actor: studio` | Deploy and roll back an alias, when `/api/v1/health` reports `writes_enabled` and the Studio has the token |
+| CLI bridge | `INTELOS_API_URL` is not set | `intelos <cmd> --format json` for the same allow-list | None. The Studio generates the command for an operator |
+
+Both feed the same Zod schemas, so a shape drift in either fails loudly. Only the control API's usage report has `by_day`, which drives the per-day economics chart.
 
 ## Verified against a real workspace
 
@@ -34,31 +47,39 @@ On 13 December 2026 the Studio ran in live mode against a local workspace built 
 
 Without the environment variables, every live endpoint returns *unavailable* with the variable to set. Overview and Policy were checked in the browser in live mode. The playground, NeuralSurgeon and report-file paths were exercised only through their unavailable states, because no gateway or `neuralsurgeon open` was running.
 
+## Control API: not yet verified against a real server
+
+The control-API path (reads, deploy, rollback, per-day usage) was written against `docs/CONTROL_API.md` and tested end to end only against a stub, `apps/studio/e2e/fixtures/control-api-stub.mjs`, which implements the contract's endpoints over a fixed synthetic workspace, including refusals (409) and disabled writes (403). It has **not** been run against a real `intelos api`. Until it has, treat the rows above that name `intelos api` as implemented to the contract, not verified. The verification run should repeat the CLI table above through the API, then deploy a passing model, deploy a failing one (expect a verbatim refusal and no ledger record), and roll back.
+
 ## Known gaps
 
-- **Per-day usage.** `intelos usage` reports totals (optionally `--since`), so the economics chart is demo-only. A per-day output from the CLI would make it live.
+- **Per-day usage with the CLI bridge.** `intelos usage` reports totals (optionally `--since`), so with the CLI bridge the economics chart is unavailable. Through the control API, `by_day` splits each day into owned and elsewhere only, so live mode does not show the confidential/external split that demo mode illustrates.
+- **Policy file with the control API.** The API has no endpoint for `intelos.toml`, so the policy page's file view still reads `$INTELOS_WORKSPACE/intelos.toml` and shows *unavailable* when only `INTELOS_API_URL` is set.
 - **ComputeMesh workers.** There is no status API yet, only the TLS admin protocol. `cmesh status --json` or the planned read-only dashboard API would make the worker table live. Mesh *job outcomes* already reach the ledger.
 - **ComputeMesh job detail.** `cmesh job --json` exists on a branch but is not bridged.
 - **NeuralSurgeon adapters.** These are listed by `tune list adapters --json` only, which is not served over HTTP.
 - **AegisQ probe and policy results.** The bridge reads one scan file (`AEGISQ_REPORT`); probe and policy outputs have no configured file yet.
 - **CodeProof normaliser defaults.** A few missing counts (for example `surviving_mutants`) are filled with zero. Unknown should be `null` and shown as unknown.
-- **Writes.** By design, the Studio has none. Register-model, policy changes, deploy and rollback generate commands for an operator.
+- **Writes.** The only writes are deploy and rollback, through the control API, with its token, from a same-origin Studio page after a confirmation step. Register-model, policy approval, promote and waivers are not exposed by the control API and stay generated commands for an operator.
 
 ## By engine
 
+<!-- BEGIN:generated by-engine -->
 ### Intelligence OS
 
 | Capability | Maturity | Route | Source in live mode | Blocked by |
 |---|---|---|---|---|
-| Evidence posture | Live | `/` | intelos status --format json |  |
-| Evidence ledger and chain verification | Live | `/ledger` | intelos log / show / verify --format json |  |
-| Model registry with weight pins | Live | `/models` | intelos models --format json |  |
-| Register a model | Via bridge | `/models` | Writes a [[models]] entry to intelos.toml, then needs policy approval | No write API; the Studio generates the TOML for an operator to apply and approve |
-| Routing explanation | Live | `/playground` | intelos route --format json |  |
+| Evidence posture | Live | `/` | intelos api GET /api/v1/status, or the CLI bridge: intelos status --format json |  |
+| Evidence ledger and chain verification | Live | `/ledger` | intelos api GET /api/v1/records, /records/{seq}, /verify, or the CLI bridge: intelos log / show / verify --format json |  |
+| Model registry with weight pins | Live | `/models` | intelos api GET /api/v1/models (no weight hashing), or the CLI bridge: intelos models --format json |  |
+| Register a model | Via bridge | `/models` | Writes a [[models]] entry to intelos.toml, then needs policy approval | The control API deliberately does not expose registration or approval; the Studio generates the TOML for an operator to apply and approve |
+| Routing explanation | Live | `/playground` | intelos api GET /api/v1/route, or the CLI bridge: intelos route --format json |  |
 | Model playground through the gateway | Live | `/playground` | intelos serve: POST /v1/chat/completions (needs INTELOS_GATEWAY_URL) |  |
-| Evidence-gated deployments | Live | `/models` | intelos deployments --format json (read); deploy/rollback stay on the CLI |  |
-| Signed routing policy | Live | `/policy` | intelos policy status --format json |  |
-| Usage and owned share | Live | `/economics` | intelos usage --format json |  |
+| Evidence-gated deployments | Live | `/models` | intelos api GET /api/v1/deployments, or the CLI bridge: intelos deployments --format json |  |
+| Deploy and roll back an alias | Live | `/models` | intelos api POST /api/v1/deployments and /api/v1/deployments/{alias}/rollback (needs INTELOS_API_URL and INTELOS_API_TOKEN; same evidence gates as the CLI). With the CLI bridge or writes disabled, the Studio generates the command instead. Not yet verified against a real intelos api |  |
+| Signed routing policy | Live | `/policy` | intelos api GET /api/v1/policy, or the CLI bridge: intelos policy status --format json |  |
+| Usage and owned share | Live | `/economics` | intelos api GET /api/v1/usage, or the CLI bridge: intelos usage --format json |  |
+| Requests per day | Live | `/economics` | by_day in intelos api GET /api/v1/usage (owned versus elsewhere, refused). The CLI bridge has no per-day series, so the chart is unavailable there. Not yet verified against a real intelos api |  |
 | Cost model and routing optimisation | Design only | `/economics` | Needs per-task frontier comparison runs (ROADMAP next #1) |  |
 | Agent Studio | Design only | `/agents` | agent_contract evidence is specified (INTEGRATION_SPEC §7.2) but not built |  |
 | Knowledge Engine | Design only | `/knowledge` | No retrieval component exists in any repository yet |  |
@@ -102,3 +123,4 @@ Without the environment variables, every live endpoint returns *unavailable* wit
 | Privacy gateway (egress, DLP, pseudonymisation) | Review-gated | `/security/gateway` | Design only (privacy-architecture.md, pseudonymization-dlp.md); no code | P0a human review of the threat model and designs; P0b independent implementation review; G-CRYPTO for pseudonymisation |
 | Signed audit ledger | Review-gated | `/security/audit` | Design only (vault-and-ledger.md, part 2); no code | P0a design review, then G-CRYPTO independent cryptographic review of tags, chaining and signed checkpoints |
 | Vault and key management | Review-gated | `/vault` | Design only (vault-and-ledger.md, part 1); no code | P0a design review, P0b implementation review and G-CRYPTO for envelope encryption and key release |
+<!-- END:generated by-engine -->
