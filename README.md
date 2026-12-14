@@ -247,7 +247,8 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos route [--task T] [--class C] [--model M]` | Explain which model a request would go to, and why the others were rejected |
 | `intelos serve [--listen ADDR] [--policy-key PUB]` | OpenAI-compatible gateway; refuses an unapproved policy |
 | `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases |
-| `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost |
+| `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost, per day |
+| `intelos api [--listen ADDR]` | Control-plane HTTP API for Noetform Studio: reads, plus deploy and rollback with the CLI's checks. Writes need `$INTELOS_API_TOKEN` ([docs/CONTROL_API.md](docs/CONTROL_API.md)) |
 | `intelos mcp [--allow-write] [--allow-any-path]` | MCP server on stdio |
 
 `intelos status --format markdown` produces a table ready for a PR comment or a job summary.

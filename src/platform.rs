@@ -1,28 +1,23 @@
 //! CLI commands for the platform: models, eval, route, serve, deploy, usage.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
+pub use intelligenceos::control::Waiver;
+use intelligenceos::control::{
+    self, approved_policy, check_deployable, deployment_record, full_eval, lineage, policy_detail,
+    posture_opts, Outcome,
+};
 use intelligenceos::eval;
-use intelligenceos::evidence::{sha256_hex, NewRecord, Status};
-use intelligenceos::gateway::{self, Gateway, AUDIT_KIND};
-use intelligenceos::ledger::{Ledger, Query};
+use intelligenceos::evidence::{sha256_hex, Status};
+use intelligenceos::gateway::{self, Gateway};
 use intelligenceos::policy;
-use intelligenceos::posture;
 use intelligenceos::provider::Clients;
-use intelligenceos::router::{self, Evidence, DEPLOYMENT_KIND};
+use intelligenceos::router::{self, Evidence};
 use intelligenceos::workspace::{parse_duration, Workspace};
-
-fn posture_opts(ws: &Workspace) -> Result<posture::Options> {
-    Ok(posture::Options {
-        max_age: ws.config.max_age()?,
-        ..Default::default()
-    })
-}
 
 fn evidence(ws: &Workspace) -> Result<Evidence> {
     Evidence::load(&ws.open_ledger()?, &posture_opts(ws)?)
@@ -41,102 +36,6 @@ fn mark(s: Status) -> &'static str {
         Status::Inconclusive => "?",
         Status::Info => "·",
     }
-}
-
-pub fn models(ws: &Workspace, hash: bool, as_json: bool) -> Result<i32> {
-    let cfg = &ws.config;
-    let ev = evidence(ws)?;
-    let mut out = Vec::new();
-    let mut mismatch = false;
-    for m in &cfg.models {
-        let p = cfg.provider(&m.provider).expect("validated");
-        let weights = m.weights.as_ref().map(|w| ws.resolve(w));
-        let digest = if hash {
-            match &weights {
-                Some(w) => Some(sha256_hex(
-                    &std::fs::read(w).with_context(|| format!("reading {}", w.display()))?,
-                )),
-                None => None,
-            }
-        } else {
-            None
-        };
-        let weights_ok = match (&digest, &m.sha256) {
-            (Some(d), Some(pin)) => Some(d.eq_ignore_ascii_case(pin)),
-            _ => None,
-        };
-        mismatch |= weights_ok == Some(false);
-        let evals: Vec<Value> = cfg
-            .tasks
-            .iter()
-            .map(|t| {
-                let e = ev.evals.get(&(t.name.clone(), m.name.clone()));
-                json!({"task": t.name, "status": e.map(|e| e.status), "seq": e.map(|e| e.seq),
-                       "score": e.and_then(|e| e.score), "stale": e.and_then(|e| e.stale.clone())})
-            })
-            .collect();
-        out.push(json!({
-            "name": m.name, "provider": p.name, "location": p.location, "upstream": m.upstream(),
-            "license": m.license, "weights": weights.map(|w| w.display().to_string()),
-            "sha256": m.sha256, "weights_sha256": digest, "weights_match": weights_ok,
-            "evaluations": evals,
-        }));
-    }
-    if as_json {
-        println!("{}", serde_json::to_string_pretty(&out)?);
-    } else if out.is_empty() {
-        println!("no models declared; add [[providers]] and [[models]] to intelos.toml");
-    } else {
-        for m in &out {
-            println!(
-                "{}  {} via {} ({}){}",
-                m["name"].as_str().unwrap_or(""),
-                m["upstream"].as_str().unwrap_or(""),
-                m["provider"].as_str().unwrap_or(""),
-                m["location"].as_str().unwrap_or(""),
-                m["license"]
-                    .as_str()
-                    .map(|l| format!(" · license {l}"))
-                    .unwrap_or_default()
-            );
-            match (&m["weights_sha256"], &m["weights_match"]) {
-                (Value::String(d), Value::Bool(true)) => {
-                    println!("    weights {}… match the pin", &d[..12])
-                }
-                (Value::String(d), Value::Bool(false)) => {
-                    println!("    weights {}… DO NOT match the pinned sha256", &d[..12])
-                }
-                (Value::String(d), _) => {
-                    println!("    weights sha256 = \"{d}\"  (not pinned; add it to [[models]])")
-                }
-                _ => {}
-            }
-            for e in m["evaluations"].as_array().into_iter().flatten() {
-                let status: Option<Status> = serde_json::from_value(e["status"].clone()).ok();
-                match status {
-                    Some(s) => println!(
-                        "    {} {:<24} #{} score {}{}",
-                        mark(s),
-                        e["task"].as_str().unwrap_or(""),
-                        e["seq"],
-                        e["score"]
-                            .as_f64()
-                            .map(|x| format!("{x:.3}"))
-                            .unwrap_or("-".into()),
-                        e["stale"]
-                            .as_str()
-                            .map(|w| format!("  (stale: {w})"))
-                            .unwrap_or_default()
-                    ),
-                    None => println!(
-                        "    ? {:<24} not evaluated",
-                        e["task"].as_str().unwrap_or("")
-                    ),
-                }
-            }
-        }
-    }
-    Ok(if mismatch { 1 } else { 0 })
 }
 
 pub fn eval(
@@ -301,81 +200,91 @@ pub fn serve(ws: Workspace, listen: Option<String>, policy_keys: &[PathBuf]) -> 
     Ok(0)
 }
 
-fn deployment_record(alias: &str, model: &str, task: Option<&str>, extra: Value) -> NewRecord {
-    let now = humantime::format_rfc3339_nanos(SystemTime::now()).to_string();
-    let mut detail = json!({"model": model, "task": task, "at": now});
-    if let (Value::Object(d), Value::Object(x)) = (&mut detail, extra) {
-        d.extend(x);
+pub fn models(ws: &Workspace, hash: bool, as_json: bool) -> Result<i32> {
+    let (out, mismatch) = control::models_report(ws, hash)?;
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&out)?);
+    } else if out.is_empty() {
+        println!("no models declared; add [[providers]] and [[models]] to intelos.toml");
+    } else {
+        for m in &out {
+            println!(
+                "{}  {} via {} ({}){}",
+                m["name"].as_str().unwrap_or(""),
+                m["upstream"].as_str().unwrap_or(""),
+                m["provider"].as_str().unwrap_or(""),
+                m["location"].as_str().unwrap_or(""),
+                m["license"]
+                    .as_str()
+                    .map(|l| format!(" · license {l}"))
+                    .unwrap_or_default()
+            );
+            match (&m["weights_sha256"], &m["weights_match"]) {
+                (Value::String(d), Value::Bool(true)) => {
+                    println!("    weights {}… match the pin", &d[..12])
+                }
+                (Value::String(d), Value::Bool(false)) => {
+                    println!("    weights {}… DO NOT match the pinned sha256", &d[..12])
+                }
+                (Value::String(d), _) => {
+                    println!("    weights sha256 = \"{d}\"  (not pinned; add it to [[models]])")
+                }
+                _ => {}
+            }
+            for e in m["evaluations"].as_array().into_iter().flatten() {
+                let status: Option<Status> = serde_json::from_value(e["status"].clone()).ok();
+                match status {
+                    Some(s) => println!(
+                        "    {} {:<24} #{} score {}{}",
+                        mark(s),
+                        e["task"].as_str().unwrap_or(""),
+                        e["seq"],
+                        e["score"]
+                            .as_f64()
+                            .map(|x| format!("{x:.3}"))
+                            .unwrap_or("-".into()),
+                        e["stale"]
+                            .as_str()
+                            .map(|w| format!("  (stale: {w})"))
+                            .unwrap_or_default()
+                    ),
+                    None => println!(
+                        "    ? {:<24} not evaluated",
+                        e["task"].as_str().unwrap_or("")
+                    ),
+                }
+            }
+        }
     }
-    NewRecord {
-        source: eval::SOURCE.into(),
-        subject: alias.into(),
-        kind: DEPLOYMENT_KIND.into(),
-        status: Status::Info,
-        title: format!(
-            "deploy {alias} → {model}{}",
-            task.map(|t| format!(" for {t}")).unwrap_or_default()
-        ),
-        payload_sha256: sha256_hex(format!("{alias}\0{model}\0{now}").as_bytes()),
-        detail,
-    }
+    Ok(if mismatch { 1 } else { 0 })
 }
 
-/// The evidence that allows serving `model` on `task`, or why not.
-fn check_deployable(
-    ws: &Workspace,
-    ev: &Evidence,
-    model: &str,
-    task: Option<&str>,
-) -> Result<Option<i64>> {
-    let cfg = &ws.config;
-    if cfg.model(model).is_none() {
-        bail!("unknown model {model:?}");
-    }
-    let Some(task) = task else {
-        if cfg.policy.require_evaluation {
-            bail!("deployments need --task: the policy requires evaluated models");
+/// Print a deployment outcome the way the CLI always has; exit 1 on refusal.
+fn report(o: Outcome) -> Result<i32> {
+    match o {
+        Outcome::Recorded {
+            seq,
+            title,
+            evaluation_seq,
+        } => {
+            println!(
+                "recorded #{seq}: {title}{}",
+                evaluation_seq
+                    .map(|s| format!(" (evidence #{s})"))
+                    .unwrap_or_default()
+            );
+            Ok(0)
         }
-        return Ok(None);
-    };
-    if cfg.task(task).is_none() {
-        bail!("unknown task {task:?}");
+        Outcome::Unchanged(m) => {
+            println!("{m}");
+            Ok(0)
+        }
+        Outcome::Refused(control::Refusal::Rule, m) => {
+            eprintln!("refused: {m}");
+            Ok(1)
+        }
+        Outcome::Refused(_, m) => bail!("{m}"),
     }
-    // Ask the router, with the most permissive class, whether the evidence
-    // alone allows this model: data-class checks happen per request.
-    let open_class = cfg
-        .policy
-        .classes
-        .iter()
-        .max_by_key(|(_, locs)| locs.len())
-        .map(|(c, _)| c.clone());
-    let d = router::route(
-        cfg,
-        ev,
-        &router::Request {
-            model: Some(model.to_string()),
-            task: Some(task.to_string()),
-            data_class: open_class,
-        },
-    )
-    .map_err(|e| anyhow::anyhow!(e.0))?;
-    let c = &d.candidates[0];
-    let evidence_reasons: Vec<&String> = c
-        .reasons
-        .iter()
-        .filter(|r| !r.starts_with("data class"))
-        .collect();
-    if !evidence_reasons.is_empty() {
-        bail!(
-            "not deploying {model} for {task}: {}",
-            evidence_reasons
-                .iter()
-                .map(|s| s.as_str())
-                .collect::<Vec<_>>()
-                .join("; ")
-        );
-    }
-    Ok(c.evaluation.as_ref().map(|e| e.seq))
 }
 
 pub fn deploy(
@@ -385,136 +294,36 @@ pub fn deploy(
     task: Option<String>,
     waiver: &Waiver,
 ) -> Result<i32> {
-    intelligenceos::evidence::validate_name("deployment alias", alias)?;
-    if ws.config.model(alias).is_some() {
-        bail!("alias {alias:?} is also a model name; pick another");
-    }
-    let mut ledger = ws.open_ledger()?;
-    let pol = match approved_policy(ws, &ledger) {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("refused: {e:#}");
-            return Ok(1);
-        }
-    };
-    let ev = Evidence::load(&ledger, &posture_opts(ws)?)?;
-    let eval_seq = match check_deployable(ws, &ev, model, task.as_deref()) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("refused: {e:#}");
-            return Ok(1);
-        }
-    };
-    let training = if ws.config.model(model).is_some_and(|m| m.base.is_some()) {
-        let Some(t) = task.as_deref() else {
-            eprintln!("refused: {model} is a fine-tune; deploy it for the task it was trained on (--task)");
-            return Ok(1);
-        };
-        match lineage(ws, &ledger, model, t, waiver) {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!("refused: {e:#}");
-                return Ok(1);
-            }
-        }
-    } else {
-        None
-    };
-    let previous = ev.deployments.get(alias);
-    if previous.is_some_and(|p| p.model == model && p.task == task) {
-        println!("{alias} already serves {model}");
-        return Ok(0);
-    }
-    let a = ledger.append(deployment_record(
+    report(control::deploy(
+        ws,
         alias,
         model,
         task.as_deref(),
-        json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "training": training,
-               "previous": previous.map(|p| json!({"model": p.model, "seq": p.seq}))}),
-    ))?;
-    println!(
-        "recorded #{}: {}{}",
-        a.record.seq,
-        a.record.record.title,
-        eval_seq
-            .map(|s| format!(" (evidence #{s})"))
-            .unwrap_or_default()
-    );
-    Ok(0)
+        waiver,
+        &json!({}),
+    )?)
 }
 
 pub fn rollback(ws: &Workspace, alias: &str) -> Result<i32> {
-    let mut ledger = ws.open_ledger()?;
-    let history = ledger.query(&Query {
-        source: Some(eval::SOURCE.into()),
-        subject: Some(alias.into()),
-        kind: Some(DEPLOYMENT_KIND.into()),
-        limit: Some(10_000),
-        ..Default::default()
-    })?;
-    let Some(current) = history.first() else {
-        bail!("no deployment named {alias:?}");
-    };
-    let cur_model = current.record.detail["model"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
-    let Some(prev) = history
-        .iter()
-        .find(|r| r.record.detail["model"].as_str() != Some(cur_model.as_str()))
-    else {
-        bail!("{alias} has only ever served {cur_model}; nothing to roll back to");
-    };
-    let model = prev.record.detail["model"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
-    let task = prev.record.detail["task"].as_str().map(str::to_string);
-    let pol = match approved_policy(ws, &ledger) {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("refused: {e:#}");
-            return Ok(1);
+    match control::rollback(ws, alias, &json!({}))? {
+        // The CLI never printed the evidence seq for a rollback.
+        Outcome::Recorded { seq, title, .. } => {
+            println!("recorded #{seq}: {title}");
+            Ok(0)
         }
-    };
-    let ev = Evidence::load(&ledger, &posture_opts(ws)?)?;
-    // The router would refuse to serve it anyway: say so now.
-    let eval_seq = match check_deployable(ws, &ev, &model, task.as_deref()) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("refused: {e:#}");
-            return Ok(1);
-        }
-    };
-    let a = ledger.append(deployment_record(
-        alias,
-        &model,
-        task.as_deref(),
-        json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "rollback_of": current.seq, "previous": {"model": cur_model, "seq": current.seq}}),
-    ))?;
-    println!(
-        "recorded #{}: {} (rollback from {cur_model}, #{})",
-        a.record.seq, a.record.record.title, current.seq
-    );
-    Ok(0)
+        o => report(o),
+    }
 }
 
 pub fn deployments(ws: &Workspace, as_json: bool) -> Result<i32> {
     let ledger = ws.open_ledger()?;
-    let current = router::load_deployments(&ledger)?;
-    let history = ledger.query(&Query {
-        source: Some(eval::SOURCE.into()),
-        kind: Some(DEPLOYMENT_KIND.into()),
-        limit: Some(200),
-        ..Default::default()
-    })?;
+    let report = control::deployments_report(&ledger)?;
     if as_json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&json!({"current": current, "history": history}))?
-        );
+        println!("{}", serde_json::to_string_pretty(&report)?);
         return Ok(0);
     }
+    let current = router::load_deployments(&ledger)?;
+    let history = report["history"].as_array().cloned().unwrap_or_default();
     if current.is_empty() {
         println!("no deployments");
     }
@@ -534,7 +343,12 @@ pub fn deployments(ws: &Workspace, as_json: bool) -> Result<i32> {
     if history.len() > current.len() {
         println!("\nhistory:");
         for r in &history {
-            println!("  #{:<5} {}  {}", r.seq, r.recorded_at, r.record.title);
+            println!(
+                "  #{:<5} {}  {}",
+                r["seq"],
+                r["recorded_at"].as_str().unwrap_or(""),
+                r["record"]["title"].as_str().unwrap_or("")
+            );
         }
     }
     Ok(0)
@@ -546,59 +360,25 @@ pub fn usage(ws: &Workspace, since: Option<String>, as_json: bool) -> Result<i32
         .map(parse_duration)
         .transpose()?
         .map(|d| SystemTime::now() - d);
-    let rows = ws.open_ledger()?.query(&Query {
-        source: Some(eval::SOURCE.into()),
-        kind: Some(AUDIT_KIND.into()),
-        limit: Some(1_000_000),
-        ..Default::default()
-    })?;
-    let mut total = 0u64;
-    let mut by_decision: BTreeMap<String, u64> = BTreeMap::new();
-    let mut by_location: BTreeMap<String, u64> = BTreeMap::new();
-    let mut by_class: BTreeMap<String, u64> = BTreeMap::new();
-    let mut by_model: BTreeMap<String, u64> = BTreeMap::new();
-    let mut usd = 0.0;
-    let mut usd_unknown = 0u64;
-    for r in &rows {
-        if let Some(c) = cutoff {
-            if humantime::parse_rfc3339(&r.recorded_at).is_ok_and(|t| t < c) {
-                continue;
-            }
-        }
-        let d = &r.record.detail;
-        total += 1;
-        let s = |k: &str| d[k].as_str().unwrap_or("-").to_string();
-        *by_decision.entry(s("decision")).or_default() += 1;
-        *by_class.entry(s("data_class")).or_default() += 1;
-        if d["decision"] == "routed" {
-            *by_location.entry(s("location")).or_default() += 1;
-            *by_model.entry(s("model")).or_default() += 1;
-            match d["usd"].as_f64() {
-                Some(x) => usd += x,
-                None => usd_unknown += 1,
-            }
-        }
-    }
-    let routed: u64 = by_location.values().sum();
-    let owned = by_location.get("owned").copied().unwrap_or(0);
-    let report = json!({
-        "requests": total, "by_decision": by_decision, "by_location": by_location,
-        "by_class": by_class, "by_model": by_model,
-        "owned_share": if routed > 0 { Some(owned as f64 / routed as f64) } else { None },
-        "usd": usd, "usd_unknown_requests": usd_unknown,
-    });
+    let report = control::usage_report(&ws.open_ledger()?, cutoff)?;
     if as_json {
         println!("{}", serde_json::to_string_pretty(&report)?);
         return Ok(0);
     }
+    let total = report["requests"].as_u64().unwrap_or(0);
     println!(
         "{total} request(s){}",
         since
             .map(|s| format!(" in the last {s}"))
             .unwrap_or_default()
     );
-    let line = |name: &str, m: &BTreeMap<String, u64>| {
-        let parts: Vec<String> = m.iter().map(|(k, v)| format!("{k} {v}")).collect();
+    let line = |name: &str, m: &Value| {
+        let parts: Vec<String> = m
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, v)| format!("{k} {v}"))
+            .collect();
         println!(
             "  {name:<10} {}",
             if parts.is_empty() {
@@ -608,16 +388,18 @@ pub fn usage(ws: &Workspace, since: Option<String>, as_json: bool) -> Result<i32
             }
         );
     };
-    line("decision", &by_decision);
-    line("location", &by_location);
-    line("class", &by_class);
-    line("model", &by_model);
-    if routed > 0 {
+    line("decision", &report["by_decision"]);
+    line("location", &report["by_location"]);
+    line("class", &report["by_class"]);
+    line("model", &report["by_model"]);
+    if let Some(share) = report["owned_share"].as_f64() {
         println!(
             "  owned      {:.1}% of routed requests ran on owned hardware",
-            100.0 * owned as f64 / routed as f64
+            100.0 * share
         );
     }
+    let usd = report["usd"].as_f64().unwrap_or(0.0);
+    let usd_unknown = report["usd_unknown_requests"].as_u64().unwrap_or(0);
     println!(
         "  cost       ${usd:.4}{}",
         if usd_unknown > 0 {
@@ -627,28 +409,6 @@ pub fn usage(ws: &Workspace, since: Option<String>, as_json: bool) -> Result<i32
         }
     );
     Ok(0)
-}
-
-fn policy_detail(c: &policy::Check) -> Value {
-    json!({"sha256": c.policy_sha256, "approved": c.approved, "approval_seq": c.approval_seq,
-           "signed_by": c.signed_by})
-}
-
-/// Deployments change what production serves, so they need the policy in
-/// force to be the approved one (signed, when $INTELOS_POLICY_KEYS is set).
-fn approved_policy(
-    ws: &Workspace,
-    ledger: &intelligenceos::ledger::Ledger,
-) -> Result<policy::Check> {
-    let c = policy::check(ledger, &ws.config, &policy::trusted_keys(&[])?)?;
-    if !c.approved {
-        bail!(
-            "policy {}… is not approved: {}",
-            &c.policy_sha256[..12],
-            c.reason.as_deref().unwrap_or("")
-        );
-    }
-    Ok(c)
 }
 
 pub fn policy_status(ws: &Workspace, keys: &[PathBuf], as_json: bool) -> Result<i32> {
@@ -883,145 +643,6 @@ pub fn train(
         );
     }
     Ok(r.record.status.exit_code())
-}
-
-/// The full evaluation detail behind an [`Evidence`] entry, if it covers the
-/// whole dataset.
-fn full_eval(ledger: &intelligenceos::ledger::Ledger, seq: i64) -> Result<Value> {
-    let d = ledger
-        .get(seq)?
-        .with_context(|| format!("record #{seq} missing"))?
-        .record
-        .detail;
-    if d.pointer("/result/n") != d.pointer("/dataset/n") {
-        bail!("evaluation #{seq} covered only part of the dataset (--limit); re-run it in full");
-    }
-    Ok(d)
-}
-
-/// NeuralSurgeon warnings a person accepts for one deployment decision.
-#[derive(Debug, Clone, Default)]
-pub struct Waiver {
-    pub detectors: Vec<String>,
-    pub reason: String,
-    pub by: String,
-}
-
-/// A fine-tuned model (one that declares `base`) may serve a task only if its
-/// newest training run for that task produced exactly its pinned weights and
-/// passed. A run that failed only on NeuralSurgeon *warnings* can be accepted
-/// with a waiver naming each detector; errors, a failed command or missing
-/// weights cannot. Returns what to record with the deployment.
-fn lineage(
-    ws: &Workspace,
-    ledger: &Ledger,
-    model: &str,
-    task: &str,
-    waiver: &Waiver,
-) -> Result<Option<Value>> {
-    use intelligenceos::train;
-    let spec = ws.config.model(model).context("unknown model")?;
-    let Some(base) = &spec.base else {
-        if !waiver.detectors.is_empty() {
-            bail!("--waive applies only to fine-tuned models (with `base`)");
-        }
-        return Ok(None);
-    };
-    let run = ledger
-        .query(&Query {
-            source: Some(eval::SOURCE.into()),
-            subject: Some(format!("{task}/{model}")),
-            kind: Some(train::KIND.into()),
-            limit: Some(1),
-            ..Default::default()
-        })?
-        .into_iter()
-        .next()
-        .with_context(|| {
-            format!("{model} declares base {base:?} but has no training run for {task}")
-        })?;
-    let d = &run.record.detail;
-    if d["weights_sha256"].as_str() != spec.sha256.as_deref() {
-        bail!(
-            "training run #{} produced different weights than {model}'s pinned sha256",
-            run.seq
-        );
-    }
-    let mut waived = Vec::new();
-    if run.record.status != Status::Pass {
-        let why = format!(
-            "training run #{} is {}: {}",
-            run.seq,
-            run.record.status.as_str(),
-            run.record.title
-        );
-        if waiver.detectors.is_empty() {
-            bail!("{why}");
-        }
-        // Only NeuralSurgeon warnings on an otherwise good run can be waived.
-        let ok_run = d["exit_code"].as_i64() == Some(0)
-            && d["problems"].as_array().is_some_and(|p| p.is_empty());
-        if !ok_run {
-            bail!(
-                "{why}; only NeuralSurgeon warnings can be waived, and this run has other problems"
-            );
-        }
-        let ns_seq = d.pointer("/neuralsurgeon/seq").and_then(Value::as_i64);
-        let ns = match ns_seq {
-            Some(seq) => ledger.get(seq)?,
-            None => None,
-        }
-        .with_context(|| format!("{why}; no NeuralSurgeon record to waive findings of"))?;
-        let nd = &ns.record.detail;
-        if nd["run_status"].as_str() != Some("ok")
-            || nd["findings_omitted"].as_i64().unwrap_or(0) > 0
-        {
-            bail!(
-                "{why}; the NeuralSurgeon run #{} did not complete cleanly",
-                ns.seq
-            );
-        }
-        for f in nd["findings"].as_array().into_iter().flatten() {
-            let det = f["detector"].as_str().unwrap_or("?");
-            match f["severity"].as_str() {
-                Some("warning") if waiver.detectors.iter().any(|w| w == det) => {
-                    waived.push(json!({"detector": det, "title": f["title"], "id": f["id"]}));
-                }
-                Some("warning") => bail!("{why}; warning {det:?} is not waived"),
-                Some("error") | Some("critical") => {
-                    bail!("{why}; {det:?} is an error, which cannot be waived")
-                }
-                _ => {}
-            }
-        }
-        if waived.is_empty() {
-            bail!("{why}; none of its findings match --waive");
-        }
-        eprintln!(
-            "waived on training run #{}: {} ({} — {})",
-            run.seq,
-            waived
-                .iter()
-                .map(|w| w["title"].as_str().unwrap_or("?"))
-                .collect::<Vec<_>>()
-                .join("; "),
-            waiver.by,
-            waiver.reason
-        );
-    } else if !waiver.detectors.is_empty() {
-        bail!(
-            "training run #{} passed; there is nothing to waive",
-            run.seq
-        );
-    }
-    Ok(Some(json!({
-        "seq": run.seq,
-        "status": run.record.status,
-        "weights_sha256": d["weights_sha256"],
-        "waived": if waived.is_empty() { Value::Null } else {
-            json!({"findings": waived, "reason": waiver.reason, "by": waiver.by})
-        },
-    })))
 }
 
 pub fn promote(
