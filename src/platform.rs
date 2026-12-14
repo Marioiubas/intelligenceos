@@ -987,10 +987,10 @@ pub fn eval_mesh(
             String::from_utf8_lossy(&out.stdout)
         )
     })?;
-    let job_id = job["id"]
-        .as_u64()
-        .context("cmesh did not report a job id")?;
-    let state = job["state"].as_str().unwrap_or("unknown").to_string();
+    // ComputeMesh 1.3's versioned document; other schemas are refused.
+    let submitted = intelligenceos::adapters::computemesh::read_submitted(&job)?;
+    let job_id = submitted.job_id;
+    let state = submitted.state.unwrap_or_else(|| "unknown".into());
     let f = std::process::Command::new(&cmesh)
         .args(["fetch", &job_id.to_string(), "--force", "--out"])
         .arg(&fetch_dir)

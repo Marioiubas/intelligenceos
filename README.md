@@ -222,7 +222,7 @@ By default intelos ships its own binary, so every worker must have the same OS a
 intelos eval --task order-extraction --model qwen-0.5b --mesh --shards 8 --worker-bin installed
 ```
 
-Each shard reports the build it ran (version, git commit, uncommitted changes) and its platform; a shard whose build differs from the submitter's is refused. This needs `cmesh` with `--json` (ComputeMesh branch `claude/intelos-integration`, to be released after 1.2.0).
+Each shard reports the build it ran (version, git commit, uncommitted changes) and its platform; a shard whose build differs from the submitter's is refused. This needs ComputeMesh 1.3 or later: intelos reads its versioned `--json` output (`computemesh.cli/v1`) and refuses any other schema, including the unversioned JSON of the pre-1.3 `claude/intelos-integration` branch.
 
 ## Commands
 

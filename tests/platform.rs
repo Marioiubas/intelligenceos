@@ -1023,8 +1023,10 @@ if args[0] == "submit":
         r = subprocess.run(cmd.replace("{i}", str(t)), shell=True, cwd=w, env=env)
         failed += r.returncode != 0
     n = hi - lo + 1
-    print(json.dumps({"id": 1, "total": n, "succeeded": n - failed, "failed": failed, "finished": True,
-                      "state": "failed" if failed else "succeeded", "exit_code": 2 if failed else 0}))
+    job = {"id": 1, "total": n, "succeeded": n - failed, "failed": failed, "finished": True,
+           "state": "failed" if failed else "succeeded"}
+    print(json.dumps({"schema": "computemesh.cli/v1", "kind": "submitted",
+                      "job_id": 1, "tasks": n, "job": job}))
     sys.exit(2 if failed else 0)
 if args[0] == "fetch":
     out = args[args.index("--out") + 1]
@@ -1189,6 +1191,77 @@ fn evaluation_shards_across_a_mesh_and_merges_into_one_record() {
     assert_eq!(o.status.code(), Some(2), "{}", text(&o));
     assert!(text(&o).contains("different weights"), "{}", text(&o));
     assert_eq!(ws.json(&["log", "--format", "json", "-n", "1"]), before);
+}
+
+/// The same evaluation against a real ComputeMesh 1.3 mesh, which prints the
+/// versioned `computemesh.cli/v1` JSON. Runs only when `INTELOS_ITEST_CMESH`
+/// names a `cmesh` binary and `CMESH_COORDINATOR`, `CMESH_FINGERPRINT` and
+/// `CMESH_ADMIN_TOKEN` reach a coordinator with a worker on this machine
+/// (the shipped `intelos` calls the provider stub on 127.0.0.1).
+#[cfg(unix)]
+#[test]
+fn evaluation_on_a_real_computemesh() {
+    let Some(cmesh) = std::env::var_os("INTELOS_ITEST_CMESH") else {
+        eprintln!("skipped: set INTELOS_ITEST_CMESH to run against a real cmesh");
+        return;
+    };
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let o = ws
+        .cmd()
+        .args([
+            "eval",
+            "--task",
+            "order-extraction",
+            "--model",
+            "small",
+            "--mesh",
+            "--shards",
+            "3",
+        ])
+        .env("INTELOS_CMESH", &cmesh)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", text(&o));
+    let seq = text(&o)
+        .lines()
+        .find_map(|l| l.strip_prefix("recorded #"))
+        .and_then(|l| l.split(':').next())
+        .unwrap()
+        .to_string();
+    let r = ws.json(&["show", &seq, "--format", "json"]);
+    assert_eq!(r["status"], "pass", "{r}");
+    assert_eq!(r["detail"]["result"]["n"], 200);
+    let shards = r["detail"]["execution"]["shards"].as_array().unwrap();
+    let items: u64 = shards.iter().map(|s| s["items"].as_u64().unwrap()).sum();
+    assert_eq!(items, 200, "every item exactly once");
+
+    // `intelos mesh` with --json: the job id comes from the v1 document.
+    let mesh = |args: &[&str]| {
+        ws.cmd()
+            .args(["mesh", "--"])
+            .args(args)
+            .env("INTELOS_CMESH", &cmesh)
+            .output()
+            .unwrap()
+    };
+    let o = mesh(&["submit", "--json", "--wait", "-r", "0:1", "--", "exit {i}"]);
+    assert_eq!(o.status.code(), Some(2), "task 1 fails: {}", text(&o));
+    let doc: Value = serde_json::from_str(
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .find(|l| l.starts_with('{'))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(doc["schema"], "computemesh.cli/v1");
+    assert_eq!(doc["job"]["state"], "failed");
+    let log = ws.json(&["log", "--source", "computemesh", "--format", "json"]);
+    assert_eq!(log.as_array().unwrap().len(), 1, "{log}");
+    let last = &log[0];
+    assert_eq!(last["status"], "fail", "{last}");
+    assert_eq!(last["detail"]["job_id"], doc["job_id"], "{last}");
+    assert_eq!(last["detail"]["tasks"], 2, "{last}");
 }
 
 // ───────────────────────── control-plane API (intelos api) ─────────────────────────

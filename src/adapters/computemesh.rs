@@ -7,6 +7,10 @@
 //! * `cmesh submit ...` without `--wait`: recorded as `info` (accepted, outcome
 //!   unknown). Record the outcome later with `intelos mesh -- wait <id>`.
 //!
+//! The job id is read from the text line `submitted job 7 (300 tasks)` or,
+//! with `--json`, from the versioned document (`computemesh.cli/v1`, see
+//! [`read_submitted`]).
+//!
 //! Every other subcommand is passed through and not recorded.
 //!
 //! Phase 1 replaces this wrapper with a native client for the ComputeMesh wire
@@ -18,7 +22,7 @@ use std::process::{Command, Stdio};
 use std::time::{Instant, SystemTime};
 
 use anyhow::{bail, Context, Result};
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::evidence::{sha256_hex, source, NewRecord, Status};
 
@@ -67,6 +71,72 @@ pub fn parse_submitted(line: &str) -> Option<(u64, u64)> {
     Some((id.parse().ok()?, tasks.parse().ok()?))
 }
 
+/// Schema of `cmesh … --json` output that this build reads: ComputeMesh 1.3
+/// and later (docs/json-output.md in the ComputeMesh repository). Every 1.x
+/// release prints `computemesh.cli/v1`; a breaking change gets a new id,
+/// which is refused rather than guessed at.
+pub const JSON_SCHEMA: &str = "computemesh.cli/v1";
+
+/// Check that `doc` is a `cmesh --json` document of [`JSON_SCHEMA`] and of
+/// `kind`. A `kind: "error"` document is returned as the error.
+pub fn check_json(doc: &Value, kind: &str) -> Result<()> {
+    let schema = doc["schema"].as_str().unwrap_or("none");
+    if schema != JSON_SCHEMA {
+        bail!(
+            "cmesh printed JSON of schema {schema:?}; this intelos reads {JSON_SCHEMA:?} \
+             (ComputeMesh 1.3 or later is needed)"
+        );
+    }
+    match doc["kind"].as_str() {
+        Some(k) if k == kind => Ok(()),
+        Some("error") => bail!(
+            "cmesh: {}",
+            doc["error"].as_str().unwrap_or("unknown error")
+        ),
+        other => bail!("cmesh printed a {other:?} document where {kind:?} was expected"),
+    }
+}
+
+/// What `cmesh submit --json [--wait]` reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Submitted {
+    pub job_id: u64,
+    pub tasks: u64,
+    /// The finished job's `state` (`succeeded`, `failed`, `cancelled`, or a
+    /// value added later) with `--wait`; `None` without it.
+    pub state: Option<String>,
+}
+
+/// Read a `kind: "submitted"` document (`{schema, kind, job_id, tasks, job}`).
+pub fn read_submitted(doc: &Value) -> Result<Submitted> {
+    check_json(doc, "submitted")?;
+    Ok(Submitted {
+        job_id: doc["job_id"]
+            .as_u64()
+            .context("cmesh did not report a job id")?,
+        tasks: doc["tasks"].as_u64().unwrap_or(0),
+        state: doc["job"]["state"].as_str().map(str::to_string),
+    })
+}
+
+/// The job id and task count from one line of `cmesh submit` output, text
+/// or `--json`. JSON of another schema is refused with a warning.
+fn submitted_from_line(line: &str) -> Option<(u64, u64)> {
+    if let Some(found) = parse_submitted(line) {
+        return Some(found);
+    }
+    let doc: Value = serde_json::from_str(line.trim()).ok()?;
+    match read_submitted(&doc) {
+        Ok(s) => Some((s.job_id, s.tasks)),
+        Err(e) => {
+            if doc["schema"].as_str() != Some(JSON_SCHEMA) {
+                eprintln!("intelos: {e}; the job id is not recorded");
+            }
+            None
+        }
+    }
+}
+
 pub struct MeshRun {
     pub exit_code: Option<i32>,
     pub record: Option<NewRecord>,
@@ -107,7 +177,7 @@ pub fn run(args: &[String], subject: Option<&str>) -> Result<MeshRun> {
         let line = line?;
         writeln!(out, "{line}")?;
         if job.is_none() {
-            job = parse_submitted(&line);
+            job = submitted_from_line(&line);
         }
         tail.push(line);
         if tail.len() > 20 {
@@ -227,5 +297,51 @@ mod tests {
             Some((7, 300))
         );
         assert_eq!(parse_submitted("job 7 done"), None);
+    }
+
+    #[test]
+    fn reads_the_v1_submitted_document() {
+        let doc = json!({
+            "schema": "computemesh.cli/v1", "kind": "submitted",
+            "job_id": 12, "tasks": 4,
+            "job": {"id": 12, "state": "failed", "failed": 1, "new_field": true}
+        });
+        assert_eq!(
+            read_submitted(&doc).unwrap(),
+            Submitted {
+                job_id: 12,
+                tasks: 4,
+                state: Some("failed".into())
+            }
+        );
+        let no_wait = json!({"schema": "computemesh.cli/v1", "kind": "submitted",
+                             "job_id": 3, "tasks": 1, "job": null});
+        assert_eq!(read_submitted(&no_wait).unwrap().state, None);
+        assert_eq!(
+            submitted_from_line(&no_wait.to_string()),
+            Some((3, 1)),
+            "intelos mesh -- submit --json records the job id"
+        );
+    }
+
+    #[test]
+    fn refuses_other_schemas_and_reports_errors() {
+        // The unversioned shape of the pre-1.3 claude/intelos-integration branch.
+        let old = json!({"id": 3, "state": "succeeded"});
+        assert!(read_submitted(&old)
+            .unwrap_err()
+            .to_string()
+            .contains("schema"));
+        let v2 = json!({"schema": "computemesh.cli/v2", "kind": "submitted", "job_id": 3});
+        assert!(read_submitted(&v2).unwrap_err().to_string().contains("v2"));
+        assert_eq!(submitted_from_line(&v2.to_string()), None);
+        let err = json!({"schema": "computemesh.cli/v1", "kind": "error",
+                         "error": "cannot reach coordinator"});
+        assert!(read_submitted(&err)
+            .unwrap_err()
+            .to_string()
+            .contains("cannot reach coordinator"));
+        let job = json!({"schema": "computemesh.cli/v1", "kind": "job", "job": {"id": 3}});
+        assert!(read_submitted(&job).is_err());
     }
 }
