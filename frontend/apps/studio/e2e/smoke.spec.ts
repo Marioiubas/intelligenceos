@@ -70,3 +70,18 @@ test("with reduced motion every figure is shown at its final value", async ({ pa
   const hidden = await page.locator("[data-enter], [data-stagger] > *").evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity === "0").length);
   expect(hidden).toBe(0);
 });
+
+test("live mode without a control API keeps writes off and says what to configure", async ({ page }) => {
+  await setMode(page, "live");
+  await page.goto("/settings");
+  await expect(page.getByTestId("live-backend")).toContainText("CLI bridge");
+  await expect(page.getByTestId("writes-status")).toContainText("Disabled");
+  await expect(page.getByTestId("writes-status")).toContainText("INTELOS_API_URL");
+});
+
+test("demo mode does not offer to deploy", async ({ page }) => {
+  await setMode(page, "demo");
+  await page.goto("/models");
+  await expect(page.getByText(/this Studio does not deploy anything in demo mode/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Deploy…" })).toHaveCount(0);
+});
