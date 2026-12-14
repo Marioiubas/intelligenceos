@@ -50,7 +50,7 @@ for (const route of ["/security/gateway", "/security/audit", "/vault"]) {
 test("live mode never shows the demo organisation", async ({ page }) => {
   await setMode(page, "live");
   await page.goto("/");
-  await expect(page.getByText("Read through the Studio bridge").first()).toBeVisible();
+  await expect(page.getByText("Read through the Studio server").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("Northwind")).toHaveCount(0);
 });

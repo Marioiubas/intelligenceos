@@ -47,9 +47,20 @@ On 13 December 2026 the Studio ran in live mode against a local workspace built 
 
 Without the environment variables, every live endpoint returns *unavailable* with the variable to set. Overview and Policy were checked in the browser in live mode. The playground, NeuralSurgeon and report-file paths were exercised only through their unavailable states, because no gateway or `neuralsurgeon open` was running.
 
-## Control API: not yet verified against a real server
+## Control API: verified against a real server
 
-The control-API path (reads, deploy, rollback, per-day usage) was written against `docs/CONTROL_API.md` and tested end to end only against a stub, `apps/studio/e2e/fixtures/control-api-stub.mjs`, which implements the contract's endpoints over a fixed synthetic workspace, including refusals (409) and disabled writes (403). It has **not** been run against a real `intelos api`. Until it has, treat the rows above that name `intelos api` as implemented to the contract, not verified. The verification run should repeat the CLI table above through the API, then deploy a passing model, deploy a failing one (expect a verbatim refusal and no ledger record), and roll back.
+On 14 December 2026 the production Studio build ran in live mode against a real `intelos api` (debug build of this repository, `INTELOS_API_TOKEN` set) over a synthetic workspace. That workspace used a local stand-in OpenAI-compatible model server: `qwen-small` (owned, evaluation passes), `qwen-sloppy` (owned, evaluation fails) and `frontier-xl` (external, passes), plus four gateway requests. In a browser:
+
+| Step | Result |
+|---|---|
+| Deploy `orders → qwen-sloppy` | Refused verbatim: "not deploying qwen-sloppy for order-extraction: evaluation #3 is fail"; no ledger record written |
+| Deploy `orders → qwen-small` | Recorded as ledger #10, deployments panel refreshed |
+| Roll back `orders` | Recorded as ledger #11, back to `frontier-xl` |
+| `/economics` | Totals and the per-day chart from `by_day` |
+| `/`, `/ledger`, `/policy`, `/settings` | Rendered without page errors |
+| `intelos verify` afterwards | Chain intact, 11 records |
+
+The model server was a stand-in, not a real model. The Playwright suite in `apps/studio/e2e/control-api.spec.ts` still runs against the stub, `apps/studio/e2e/fixtures/control-api-stub.mjs`, so CI does not need a Rust build; the Rust contract tests are in `tests/platform.rs` (`api_*`).
 
 ## Known gaps
 
@@ -76,10 +87,10 @@ The control-API path (reads, deploy, rollback, per-day usage) was written agains
 | Routing explanation | Live | `/playground` | intelos api GET /api/v1/route, or the CLI bridge: intelos route --format json |  |
 | Model playground through the gateway | Live | `/playground` | intelos serve: POST /v1/chat/completions (needs INTELOS_GATEWAY_URL) |  |
 | Evidence-gated deployments | Live | `/models` | intelos api GET /api/v1/deployments, or the CLI bridge: intelos deployments --format json |  |
-| Deploy and roll back an alias | Live | `/models` | intelos api POST /api/v1/deployments and /api/v1/deployments/{alias}/rollback (needs INTELOS_API_URL and INTELOS_API_TOKEN; same evidence gates as the CLI). With the CLI bridge or writes disabled, the Studio generates the command instead. Not yet verified against a real intelos api |  |
+| Deploy and roll back an alias | Live | `/models` | intelos api POST /api/v1/deployments and /api/v1/deployments/{alias}/rollback (needs INTELOS_API_URL and INTELOS_API_TOKEN; same evidence gates as the CLI). With the CLI bridge or writes disabled, the Studio generates the command instead. Verified against a real intelos api on 14 Dec 2026 (synthetic workspace) |  |
 | Signed routing policy | Live | `/policy` | intelos api GET /api/v1/policy, or the CLI bridge: intelos policy status --format json |  |
 | Usage and owned share | Live | `/economics` | intelos api GET /api/v1/usage, or the CLI bridge: intelos usage --format json |  |
-| Requests per day | Live | `/economics` | by_day in intelos api GET /api/v1/usage (owned versus elsewhere, refused). The CLI bridge has no per-day series, so the chart is unavailable there. Not yet verified against a real intelos api |  |
+| Requests per day | Live | `/economics` | by_day in intelos api GET /api/v1/usage (owned versus elsewhere, refused). The CLI bridge has no per-day series, so the chart is unavailable there. Verified against a real intelos api on 14 Dec 2026 (synthetic workspace) |  |
 | Cost model and routing optimisation | Design only | `/economics` | Needs per-task frontier comparison runs (ROADMAP next #1) |  |
 | Agent Studio | Design only | `/agents` | agent_contract evidence is specified (INTEGRATION_SPEC §7.2) but not built |  |
 | Knowledge Engine | Design only | `/knowledge` | No retrieval component exists in any repository yet |  |

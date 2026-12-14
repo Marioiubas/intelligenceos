@@ -95,7 +95,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <span className="grid size-5 place-items-center rounded-[4px] bg-ink text-2xs font-semibold text-paper">{demo ? "N" : "W"}</span>
           <div className="min-w-0 leading-tight">
             <div className="truncate text-xs font-medium">{demo ? "Northwind Freight" : "Local workspace"}</div>
-            <div className="truncate text-2xs text-muted">{demo ? "Demonstration organisation" : "Read through the Studio bridge"}</div>
+            <div className="truncate text-2xs text-muted">{demo ? "Demonstration organisation" : "Read through the Studio server"}</div>
           </div>
         </div>
       </div>
