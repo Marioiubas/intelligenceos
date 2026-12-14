@@ -24,7 +24,7 @@ export default function Evaluations() {
       <PageHeader
         engine="codeproof"
         title="Evaluations"
-        description="Evidence that software, models and agents do what they claim. CodeProof checks that each requirement is exercised by a test that can actually fail; Intelligence OS measures each model on each task with a confidence interval. Missing or stale evidence is never counted as a pass."
+        description="Evidence that software, models and agents do what they claim. CodeProof checks that each requirement is exercised by a test that can actually fail; Studio measures each model on each task with a confidence interval. Missing or stale evidence is never counted as a pass."
         capabilities={["cp-reports", "cp-signatures", "cp-agent"]}
       />
       <Tabs items={[{ value: "code", label: "Code verification", count: reports.data?.data?.length }, { value: "models", label: "Model evaluations", count: modelEvals.length }]}>

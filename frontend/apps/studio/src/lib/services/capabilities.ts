@@ -29,7 +29,7 @@ export interface Capability {
 }
 
 export const ENGINE_LABEL: Record<Engine, string> = {
-  intelos: "Intelligence OS",
+  intelos: "Studio (IntelligenceOS)",
   computemesh: "ComputeMesh",
   neuralsurgeon: "NeuralSurgeon",
   codeproof: "CodeProof",

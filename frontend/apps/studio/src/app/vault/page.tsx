@@ -15,7 +15,7 @@ export default function Vault() {
       <PageHeader engine="aegisq" title="Vault" description="Custody for the credentials and keys your AI systems use: provider API keys brokered so callers never hold them, customer-managed keys through your existing KMS, and envelope encryption for datasets, weights and backups." capabilities={["aq-vault"]} />
       <ReviewGated
         capability="The AegisQ vault"
-        summary="Until it exists, keep provider keys in your current secret manager. The Intelligence OS gateway reads them from environment variables and never records them in the ledger."
+        summary="Until it exists, keep provider keys in your current secret manager. The Studio gateway (intelos) reads them from environment variables and never records them in the ledger."
         gates={GATES}
       >
         <Panel title="Scope, as designed" description="From vault-and-ledger.md, part 1. Dashed boxes are designed, not built. No keys or secrets are listed here, demo or otherwise.">

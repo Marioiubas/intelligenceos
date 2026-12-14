@@ -1,5 +1,7 @@
 # Intelligence OS
 
+> **Brand note (2026-12-14).** The commercial name is **Noetform**; this repository is the engineering control plane behind **Noetform Studio**. Repository, binary (`intelos`), schema, API and deployment names are unchanged on purpose. Trademark and domain clearance are pending. Portfolio-wide context for agents and collaborators: [context2.md](context2.md).
+
 **Infrastructure for companies to own their AI: run open models on hardware you control, prove they are good enough, and enforce where your data goes.**
 
 Intelligence OS (`intelos`) is the control plane over four open engines: ComputeMesh (compute), NeuralSurgeon (personalization), CodeProof (verification) and AegisQ (security). It adds:

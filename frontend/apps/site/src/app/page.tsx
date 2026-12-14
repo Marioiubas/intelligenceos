@@ -1,4 +1,4 @@
-import { ENGINES } from "@intelos/brand";
+import { BRAND, CAPABILITIES, ENGINES } from "@intelos/brand";
 import Link from "next/link";
 import { DecisionReplay } from "@/components/decision-replay";
 import { GatewayField } from "@/components/gateway-field";
@@ -44,7 +44,7 @@ export default function Home() {
           </h1>
           <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
             <p data-anim="rise" data-delay="500" className="lede max-w-[36rem]">
-              Intelligence OS runs open models on the computers you already own, measures them on your own tasks, and enforces where each class of data may go. When no model has earned a request, it is refused, not quietly sent somewhere else.
+              {BRAND.name} runs open models on the computers you already own, measures them on your own tasks, and enforces where each class of data may go. When no model has earned a request, it is refused, not quietly sent somewhere else.
             </p>
             <div data-anim="stagger" data-delay="700" className="flex flex-wrap gap-3 lg:justify-end">
               <Link href="/company#pilot" className="rounded-control bg-ink px-5 py-3 font-medium text-paper hover:bg-ink-2">
@@ -127,23 +127,23 @@ export default function Home() {
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[1200px] px-5 py-24 sm:px-8">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-            <h2 data-anim="words" className="headline">Four engines, one control plane.</h2>
-            <p className="lede">ComputeMesh, NeuralSurgeon and CodeProof are open source and useful on their own. AegisQ stays private until it has been independently reviewed. Intelligence OS ties them together with a model registry, an evaluating gateway and one tamper-evident ledger.</p>
+            <h2 data-anim="words" className="headline">Independent engines, one workspace.</h2>
+            <p className="lede">Fabric, Forma, Evidence and Boundary are built on open-source engines that are useful on their own. Trust (AegisQ) stays private until it has been independently reviewed. Studio ties them together with a model registry, an evaluating gateway and one tamper-evident ledger.</p>
           </div>
           <div className="mt-16 mb-14">
             <EngineHub />
           </div>
-          <div data-anim="stagger" className="grid gap-4 sm:grid-cols-2">
+          <div data-anim="stagger" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ENGINES.map((e) => (
               <Spotlight key={e.id}>
                 <div className="flex items-baseline justify-between gap-4">
-                  <h3 className="text-xl font-semibold text-ink">{e.name}</h3>
-                  <span className="text-sm text-faint">{e.license}</span>
+                  <h3 className="text-xl font-semibold text-ink">{e.capability}</h3>
+                  <span className="text-sm text-faint">{e.name}</span>
                 </div>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted">{e.job}.</p>
                 {e.repo ? (
                   <a href={e.repo} className="mt-4 inline-block text-[15px] text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-                    Source on GitHub
+                    Source on GitHub · {e.license}
                   </a>
                 ) : (
                   <p className="mt-4 text-[15px] text-faint">Source opens after independent review.</p>
@@ -151,6 +151,15 @@ export default function Home() {
               </Spotlight>
             ))}
           </div>
+          <p className="mt-10 max-w-[44rem] text-[15px] text-muted">
+            {BRAND.research} also works on{" "}
+            {CAPABILITIES.filter((c) => c.maturity === "research").map((c, k, all) => (
+              <span key={c.id}>
+                <span className="text-ink">{c.name}</span> ({c.outcome.charAt(0).toLowerCase() + c.outcome.slice(1)}){k < all.length - 1 ? " and " : ""}
+              </span>
+            ))}
+            . Neither is part of the product until it is validated.
+          </p>
         </div>
       </section>
 

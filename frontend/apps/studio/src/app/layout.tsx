@@ -9,7 +9,7 @@ const grotesk = Schibsted_Grotesk({ variable: "--font-grotesk", subsets: ["latin
 const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Studio · Intelligence OS", template: "%s · Intelligence OS Studio" },
+  title: { default: "Noetform Studio", template: "%s · Noetform Studio" },
   description: "Run, verify and govern AI on infrastructure you control.",
   robots: { index: false, follow: false },
 };

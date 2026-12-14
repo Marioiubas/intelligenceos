@@ -86,7 +86,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Studio" className="flex h-full flex-col">
       <div className="flex h-12 items-center gap-2 px-4">
         <Mark size={18} className="text-ink" />
-        <span className="text-sm font-semibold tracking-tight">Studio</span>
+        <span className="text-sm font-semibold tracking-tight">Noetform</span>
+        <span className="text-sm text-muted">Studio</span>
         <span className="ml-auto rounded-[4px] border border-line px-1 font-mono text-2xs text-muted">0.1</span>
       </div>
       <div className="px-3 pb-2">

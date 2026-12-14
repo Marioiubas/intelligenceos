@@ -1,4 +1,4 @@
-import { ENGINES, Mark } from "@intelos/brand";
+import { BRAND, ENGINES, Mark } from "@intelos/brand";
 import Link from "next/link";
 import { NAV } from "@/lib/site";
 
@@ -8,8 +8,9 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="max-w-sm">
           <Mark size={22} className="text-ink" />
-          <p className="mt-4 text-[15px] text-muted">
-            Infrastructure for companies to own their AI. We would rather refuse a request than send it somewhere your policy forbids, and rather say &ldquo;inconclusive&rdquo; than fake a pass.
+          <p className="mt-4 font-semibold text-ink">{BRAND.tagline}</p>
+          <p className="mt-2 text-[15px] text-muted">
+            {BRAND.description} We would rather refuse a request than send it somewhere your policy forbids, and rather say &ldquo;inconclusive&rdquo; than fake a pass.
           </p>
         </div>
         <div>
@@ -31,10 +32,10 @@ export function SiteFooter() {
               <li key={e.id}>
                 {e.repo ? (
                   <a href={e.repo} className="text-muted hover:text-ink">
-                    {e.name}
+                    {e.capability} <span className="text-faint">· {e.name}</span>
                   </a>
                 ) : (
-                  <span className="text-faint">{e.name} (private until reviewed)</span>
+                  <span className="text-faint">{e.capability} · {e.name} (private until reviewed)</span>
                 )}
               </li>
             ))}

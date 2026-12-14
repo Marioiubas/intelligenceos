@@ -1,6 +1,6 @@
 "use client";
 /**
- * Register a model. Intelligence OS has no write API by design: a model
+ * Register a model. Studio (IntelligenceOS) has no write API by design: a model
  * becomes routable only when it is in intelos.toml and the policy is
  * re-approved with a signature. So this flow validates the input with Zod and
  * produces the exact TOML and commands for an operator to apply. It never

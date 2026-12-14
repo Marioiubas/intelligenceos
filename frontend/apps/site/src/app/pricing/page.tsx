@@ -6,7 +6,7 @@ import { PageMotion } from "@/components/page-motion";
 export const metadata: Metadata = { title: "Pricing" };
 
 const PLANS = [
-  { name: "Community", price: "€0", for: "The open-source engines, run locally by you.", items: ["ComputeMesh", "NeuralSurgeon", "CodeProof"] },
+  { name: "Community", price: "€0", for: "The open-source engines, run locally by you.", items: ["ComputeMesh (Fabric)", "NeuralSurgeon (Forma)", "CodeProof (Evidence)", "Sandbox (Boundary)"] },
   { name: "Pro", price: "€29", per: "a month", for: "Individuals who want their evidence kept and searchable.", items: ["Hosted evidence history", "Saved policies"] },
   { name: "Team", price: "€199", per: "a month", for: "A team running AI on its own hardware.", items: ["Shared workspace and ledger", "Protected deployment gates", "Workers on your own machines", "Audit history"] },
   { name: "Enterprise", price: "Custom", for: "Regulated companies and on-premises deployments.", items: ["On-premises", "Single sign-on", "Security policy management", "Cryptographic inventories", "Support"] },

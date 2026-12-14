@@ -11,7 +11,7 @@ const RULES = [
   ["Never fake a pass.", "No evidence, stale evidence, too few samples or an unverifiable report is inconclusive."],
   ["Fail closed.", "A request no eligible model can serve is refused, not downgraded or sent outside."],
   ["Keep content out of the audit trail.", "The ledger records decisions, sizes and costs, never prompts or completions."],
-  ["Keep the engines independent.", "Intelligence OS reads what the engines produce and drives their command lines. It does not fork them."],
+  ["Keep the engines independent.", "Studio reads what the engines produce and drives their command lines. It does not fork them."],
   ["Local first.", "One binary and one file on your machine. Team features build on top."],
   ["Say where claims stop.", "Claims in the documentation are backed by a test or a recorded run, and each one states its limits."],
 ];

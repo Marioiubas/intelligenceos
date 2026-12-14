@@ -73,7 +73,7 @@ export default function Security() {
 
       <Section title="Reporting a vulnerability.">
         <p className="max-w-[46rem] text-[17px] leading-relaxed text-ink-2">
-          The open-source engines each publish a security policy in their repository. For Intelligence OS itself, use the form on the company page and say it is a security report, until a dedicated address is published.
+          The open-source engines each publish a security policy in their repository. For Noetform itself, use the form on the company page and say it is a security report, until a dedicated address is published.
         </p>
       </Section>
       <PageMotion />

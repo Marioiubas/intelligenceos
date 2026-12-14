@@ -109,7 +109,7 @@ export default function Developer() {
             <Unavailable title="One shared token today" note="The gateway accepts a single bearer token from the environment variable named in [gateway] token_env. Scoped, per-application keys with their own data classes and budgets are designed but not implemented, so no keys are listed or created here." />
           </Panel>
           <Panel title="SDK" actions={<MaturityBadge maturity="design-only" />}>
-            <p className="text-sm text-muted">There is no Intelligence OS SDK. Use any OpenAI-compatible client, as above; the extra headers are the whole interface.</p>
+            <p className="text-sm text-muted">There is no Noetform SDK yet. Use any OpenAI-compatible client, as above; the extra headers are the whole interface.</p>
           </Panel>
         </div>
       </div>

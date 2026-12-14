@@ -79,7 +79,7 @@ function demoComplete(task: string | null, input: string): string {
     if (/quote|pricing|demo/.test(t)) return "SALES-NEW";
     return "GEN-INFO";
   }
-  return "This is a demonstration response. In live mode, the Studio sends this conversation to your Intelligence OS gateway, which forwards it only to a model that the policy allows for this data class.";
+  return "This is a demonstration response. In live mode, the Studio sends this conversation to your Studio gateway, which forwards it only to a model that the policy allows for this data class.";
 }
 
 export function demoChat(req: ChatRequest): ChatResult {

@@ -1,5 +1,5 @@
 "use client";
-import { Wordmark } from "@intelos/brand";
+import { BRAND, Wordmark } from "@intelos/brand";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,7 +12,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-8 px-5 sm:px-8">
-        <Link href="/" className="text-ink" aria-label="Intelligence OS home">
+        <Link href="/" className="text-ink" aria-label={`${BRAND.name} home`}>
           <Wordmark />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-6 md:flex">

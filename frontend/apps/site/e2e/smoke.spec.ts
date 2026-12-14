@@ -64,7 +64,7 @@ test("the platform page publishes the recorded runs and their limits", async ({ 
 
 test("the home page says AegisQ is private", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("AegisQ stays private until it has been independently reviewed.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Trust (AegisQ) stays private until it has been independently reviewed.", { exact: false })).toBeVisible();
 });
 
 test("with reduced motion nothing waits on an animation", async ({ page }) => {
