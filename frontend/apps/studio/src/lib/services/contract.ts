@@ -49,14 +49,64 @@ export interface LedgerQuery {
   limit?: number;
 }
 
-/** One day of gateway traffic. intelos has no per-day breakdown yet, so live mode reports this as unavailable. */
+/**
+ * One UTC day of gateway traffic. Live mode reads this from the control API's
+ * `usage.by_day`, which splits traffic into owned and not owned only, so
+ * `confidential` and `external` are present in the demonstration data and
+ * absent (undefined) in live data. The CLI bridge has no per-day series.
+ */
 export interface UsageDay {
   day: string;
-  owned: number;
-  confidential: number;
-  external: number;
+  /** All requests, routed and refused. */
+  requests: number;
+  routed: number;
   refused: number;
+  /** Routed requests that ran on owned hardware. */
+  owned: number;
+  confidential?: number;
+  external?: number;
+  /** Priced spend; excludes requests with unknown token usage. */
+  usd: number | null;
 }
+
+/** Which backend live mode reads through, as the Studio server reports it. Never carries a credential. */
+export interface BackendInfo {
+  kind: "demo" | "api" | "cli";
+  /** host[:port] of INTELOS_API_URL when kind is "api". */
+  apiHost: string | null;
+  tokenConfigured: boolean;
+  /** Whether the CLI bridge variables (INTELOS_BIN, INTELOS_WORKSPACE) are set. */
+  cliConfigured: boolean;
+  /** From GET /api/v1/health; false whenever the API is not configured or not reachable. */
+  writesEnabled: boolean;
+  /** One sentence: why writes are on or off, and what to configure. */
+  writesReason: string;
+  version: string | null;
+  workspace: string | null;
+  records: number | null;
+  /** Set when the control API is configured but its health check failed. */
+  healthError: string | null;
+}
+
+/** Custom header the Studio's own pages send with every deployment write (CSRF check). */
+export const STUDIO_WRITE_HEADER = "x-studio-write";
+
+export interface DeployRequest {
+  alias: string;
+  model: string;
+  task?: string;
+}
+
+/**
+ * The result of a deployment write. A refusal is a normal outcome, shown
+ * verbatim; "disabled" means nothing was sent or the server does not accept
+ * writes. Transport and server errors are thrown, never folded into success.
+ */
+export type WriteResult =
+  | { outcome: "recorded"; seq: number; title: string; evaluation_seq: number | null }
+  | { outcome: "unchanged"; message: string }
+  | { outcome: "refused"; message: string }
+  | { outcome: "disabled"; message: string };
 
 export interface RouteRequest {
   task?: string;
@@ -101,6 +151,11 @@ export interface StudioApi {
   route(req: RouteRequest): Promise<Sourced<RouteDecision>>;
   policy(): Promise<Sourced<PolicyStatus>>;
   chat(req: ChatRequest): Promise<Sourced<ChatResult>>;
+  /** Which live backend is in use and whether it accepts writes. */
+  backend(): Promise<Sourced<BackendInfo>>;
+  /** Evidence-gated writes. Only the control API performs them; every other adapter answers "disabled". */
+  deploy(req: DeployRequest): Promise<WriteResult>;
+  rollback(alias: string): Promise<WriteResult>;
 
   // ComputeMesh
   meshStatus(): Promise<Sourced<StatusReport>>;

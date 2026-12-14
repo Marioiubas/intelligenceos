@@ -2,11 +2,12 @@
 import { EChart, baseOption } from "@/components/charts/echart";
 import { PageHeader } from "@/components/shell/page-header";
 import { CountUp, Stagger } from "@/components/motion/motion";
-import { Figure, Panel } from "@/components/ui/primitives";
+import { Empty, Figure, Panel } from "@/components/ui/primitives";
 import { QueryView } from "@/components/ui/query-view";
 import { Caveat, LocationGlyph, MaturityBadge, SourceStamp, Unavailable } from "@/components/ui/status";
 import { num, pct, usd } from "@/lib/format";
 import { useStudio } from "@/lib/hooks/use-studio";
+import type { UsageDay } from "@/lib/services/contract";
 import type { Location } from "@/lib/services/schemas";
 
 const LOC_LABEL: Record<Location, string> = { owned: "Your hardware", confidential: "Confidential provider", external: "External API" };
@@ -22,7 +23,7 @@ export default function Economics() {
         engine="intelos"
         title="Economics"
         description="What the gateway served, where it ran and what it cost. Spend counts only providers that price their requests; your own hardware shows as zero marginal cost, not as free."
-        capabilities={["usage", "economics"]}
+        capabilities={["usage", "usage-daily", "economics"]}
       />
 
       <QueryView query={usage}>
@@ -89,25 +90,8 @@ export default function Economics() {
       </QueryView>
 
       <Panel className="mt-5" title="Requests per day, by location" actions={<SourceStamp source={daily.data?.source} note={daily.data?.note} />}>
-        <QueryView query={daily} unavailableTitle="No daily breakdown in live mode">
-          {(rows) => (
-            <EChart
-              height={260}
-              ariaLabel={`Requests per day over ${rows.length} days, stacked by location. Share on your hardware rose from ${pct(rows[0].owned / (rows[0].owned + rows[0].confidential + rows[0].external))} to ${pct(rows.at(-1)!.owned / (rows.at(-1)!.owned + rows.at(-1)!.confidential + rows.at(-1)!.external))}.`}
-              build={(t) => ({
-                ...baseOption(t),
-                legend: { top: 0, right: 0, textStyle: { color: t.muted, fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
-                grid: { left: 8, right: 12, top: 32, bottom: 4, containLabel: true },
-                xAxis: { ...(baseOption(t).xAxis as object), type: "category", data: rows.map((r) => r.day.slice(5)) },
-                yAxis: { ...(baseOption(t).yAxis as object), type: "value" },
-                series: [
-                  { name: "Your hardware", type: "bar", stack: "l", data: rows.map((r) => r.owned), itemStyle: { color: t.ink2 }, barWidth: "62%" },
-                  { name: "Confidential", type: "bar", stack: "l", data: rows.map((r) => r.confidential), itemStyle: { color: t.surface, borderColor: t.ink2, borderWidth: 1, decal: { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 3], rotation: -Math.PI / 4, color: t.ink2 } } },
-                  { name: "External", type: "bar", stack: "l", data: rows.map((r) => r.external), itemStyle: { color: t.surface, borderColor: t.ink2, borderWidth: 1 } },
-                ],
-              })}
-            />
-          )}
+        <QueryView query={daily} unavailableTitle="No daily breakdown from this backend">
+          {(rows, meta) => (rows.length === 0 ? <Empty title="No gateway traffic recorded yet">The control API reports one entry per UTC day that has gateway traffic; this workspace has none.</Empty> : <DailyChart rows={rows} live={meta.source === "live"} />)}
         </QueryView>
       </Panel>
 
@@ -119,6 +103,45 @@ export default function Economics() {
           Owned hardware has real costs (power, depreciation, people) that the gateway cannot see. Treat &ldquo;served on your hardware&rdquo; as a share of traffic, not as money saved.
         </Caveat>
       </div>
+    </>
+  );
+}
+
+const ownedShare = (r: UsageDay) => r.owned / Math.max(r.routed, 1);
+
+/**
+ * Stacked requests per day. Demonstration rows split traffic three ways
+ * (owned, confidential, external); the control API's by_day splits it into
+ * owned and elsewhere only, so live mode shows exactly that and no more.
+ */
+function DailyChart({ rows, live }: { rows: UsageDay[]; live: boolean }) {
+  const split = rows.every((r) => r.confidential != null && r.external != null);
+  const first = rows[0];
+  const last = rows[rows.length - 1];
+  return (
+    <>
+      <EChart
+        height={260}
+        ariaLabel={`Requests per day over ${rows.length} ${rows.length === 1 ? "day" : "days"}, stacked by location${split ? "" : " (your hardware or elsewhere)"}, with refused requests on top. Share on your hardware went from ${pct(ownedShare(first))} to ${pct(ownedShare(last))}.`}
+        build={(t) => ({
+          ...baseOption(t),
+          legend: { top: 0, right: 0, textStyle: { color: t.muted, fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
+          grid: { left: 8, right: 12, top: 32, bottom: 4, containLabel: true },
+          xAxis: { ...(baseOption(t).xAxis as object), type: "category", data: rows.map((r) => r.day.slice(5)) },
+          yAxis: { ...(baseOption(t).yAxis as object), type: "value" },
+          series: [
+            { name: "Your hardware", type: "bar", stack: "l", data: rows.map((r) => r.owned), itemStyle: { color: t.ink2 }, barWidth: "62%" },
+            ...(split
+              ? [
+                  { name: "Confidential", type: "bar" as const, stack: "l", data: rows.map((r) => r.confidential ?? 0), itemStyle: { color: t.surface, borderColor: t.ink2, borderWidth: 1, decal: { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 3], rotation: -Math.PI / 4, color: t.ink2 } } },
+                  { name: "External", type: "bar" as const, stack: "l", data: rows.map((r) => r.external ?? 0), itemStyle: { color: t.surface, borderColor: t.ink2, borderWidth: 1 } },
+                ]
+              : [{ name: "Elsewhere", type: "bar" as const, stack: "l", data: rows.map((r) => Math.max(r.routed - r.owned, 0)), itemStyle: { color: t.surface, borderColor: t.ink2, borderWidth: 1 } }]),
+            ...(live ? [{ name: "Refused", type: "bar" as const, stack: "l", data: rows.map((r) => r.refused), itemStyle: { color: t.surface, borderColor: t.muted, borderWidth: 1, borderType: "dashed" as const } }] : []),
+          ],
+        })}
+      />
+      {live && !split && <p className="mt-2 text-xs text-muted">The control API splits each day into your hardware and elsewhere (confidential or external); it does not break &ldquo;elsewhere&rdquo; down further.</p>}
     </>
   );
 }
