@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 
-use intelligenceos::adapters::{codeproof, computemesh, neuralsurgeon};
+use intelligenceos::adapters::{codeproof, computemesh, neuralsurgeon, sandbox};
 use intelligenceos::evidence::{sha256_hex, validate_name, Envelope, NewRecord, Status};
 use intelligenceos::ledger::{Ledger, Query};
 use intelligenceos::mcp::{McpConfig, Server};
@@ -99,6 +99,14 @@ enum Cmd {
         /// Arguments for `cmesh`.
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         args: Vec<String>,
+    },
+    /// Import the Sandbox broker's evidence (`broker evidence`, `broker
+    /// capabilities --json`): one record for the host, one per session.
+    /// Never a credential value, a body or tool arguments.
+    Sandbox {
+        /// Most recent broker sessions to import.
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
     },
     /// Current verdict for every subject.
     Status {
@@ -493,6 +501,25 @@ fn run(cli: Cli) -> Result<i32> {
             }
             // Pass cmesh's own exit code through so scripts keep working.
             Ok(out.exit_code.unwrap_or(1))
+        }
+        Cmd::Sandbox { limit } => {
+            let ws = workspace(&cli.workspace)?;
+            let mut ledger = ws.open_ledger()?;
+            let (mut added, mut seen) = (0, 0);
+            for rec in sandbox::import(limit)? {
+                let a = ledger.append(rec)?;
+                if a.duplicate {
+                    seen += 1;
+                } else {
+                    added += 1;
+                    eprintln!(
+                        "intelos: recorded #{}: {}",
+                        a.record.seq, a.record.record.title
+                    );
+                }
+            }
+            eprintln!("intelos: sandbox: {added} new, {seen} already recorded");
+            Ok(0)
         }
         Cmd::Status {
             format,

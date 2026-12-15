@@ -3,3 +3,4 @@
 pub mod codeproof;
 pub mod computemesh;
 pub mod neuralsurgeon;
+pub mod sandbox;
