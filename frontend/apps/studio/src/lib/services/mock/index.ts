@@ -3,7 +3,7 @@
  * and every panel that renders it shows a "Demo data" stamp.
  */
 import type { Engine } from "../capabilities";
-import type { LedgerQuery, MeshJobDetail, Sourced, StudioApi } from "../contract";
+import type { BackendInfo, LedgerQuery, MeshJobDetail, Sourced, StudioApi } from "../contract";
 import type { Posture, PostureEntry, Verdict } from "../schemas";
 import {
   AGENTS, AQ_POLICY, AQ_PROBES, AQ_REPORT, CP_REPORTS, DEPLOYMENTS, JOBS, KNOWLEDGE, LEDGER, MODELS,
@@ -61,6 +61,15 @@ export const mockApi: StudioApi = {
     const r = demoChat(req);
     return demo("intelos", r, Math.min(r.latency_ms, 1400));
   },
+  backend: () =>
+    demo<BackendInfo>("intelos", {
+      kind: "demo", apiHost: null, tokenConfigured: false, cliConfigured: false, writesEnabled: false,
+      writesReason: "Demonstration data: nothing is deployed or rolled back. Switch to Live with the control API configured to change deployments.",
+      version: null, workspace: null, records: null, healthError: null,
+    }, 20),
+  // Demo mode never pretends a write succeeded.
+  deploy: async () => ({ outcome: "disabled", message: "Demonstration data: nothing was deployed. Deploying needs live mode and the control API (intelos api)." }),
+  rollback: async () => ({ outcome: "disabled", message: "Demonstration data: nothing was rolled back. Rolling back needs live mode and the control API (intelos api)." }),
 
   meshStatus: () => demo("computemesh", { workers: WORKERS, jobs: JOBS, jobs_omitted: 0 }),
   meshJob: async (id) => {

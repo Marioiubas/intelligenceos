@@ -1,9 +1,11 @@
+import { BRAND } from "@intelos/brand";
+
 /**
  * Site-wide facts. Anything that is not decided yet is null and the page
  * says so, rather than shipping a made-up address or claim.
  */
 export const SITE = {
-  name: "Intelligence OS",
+  name: BRAND.name,
   /**
    * The founder block on /company. Hidden while null: fill it in with real
    * details only (name, one or two lines, optional public links).

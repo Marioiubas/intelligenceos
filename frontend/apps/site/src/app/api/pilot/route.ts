@@ -5,7 +5,7 @@ import { validatePilot } from "@/lib/pilot";
  * Nothing is stored. Configuration lives in the deployment's environment:
  *   RESEND_API_KEY  Resend API key with sending access
  *   PILOT_INBOX     address that receives applications
- *   PILOT_FROM      verified sender, e.g. "Intelligence OS <pilots@yourdomain>"
+ *   PILOT_FROM      verified sender, e.g. "Noetform <pilots@yourdomain>"
  * Without them the route answers 503 and the form says applications are closed,
  * so a missing setup never looks like a sent application.
  */

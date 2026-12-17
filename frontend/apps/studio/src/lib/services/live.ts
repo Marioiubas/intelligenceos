@@ -5,13 +5,15 @@
  */
 import { z } from "zod";
 import type { Engine } from "./capabilities";
-import type { ChatResult, LedgerQuery, Sourced, StudioApi } from "./contract";
+import { STUDIO_WRITE_HEADER, type BackendInfo, type ChatResult, type LedgerQuery, type Sourced, type StudioApi, type UsageDay, type WriteResult } from "./contract";
 import {
   Deployments, LedgerRecord, ModelEntry, NsRunSummary, PolicyStatus, Posture, RouteDecision, Usage, VerifyResult,
   type AqFinding, type AqReport, type CpReport, type NsRunDetail,
 } from "./schemas";
 
-type BridgeResponse = { ok: true; data: unknown } | { ok: false; unavailable: boolean; error: string };
+type BridgeResponse =
+  | { ok: true; data: unknown; via?: "api" | "cli"; path?: string | null }
+  | { ok: false; unavailable: boolean; error: string };
 
 const now = () => new Date().toISOString();
 
@@ -30,7 +32,23 @@ async function read<T>(engine: Engine, path: string, parse: (raw: unknown) => T,
     if (r.unavailable) return unavailable(engine, r.error);
     throw new Error(r.error);
   }
-  return { data: parse(r.data), source: "live", engine, note, fetchedAt: now() };
+  // Provenance: which backend answered. The control API path, or the CLI command.
+  const via = r.via === "api" ? `intelos api: GET ${r.path ?? "/api/v1"}` : note;
+  return { data: parse(r.data), source: "live", engine, note: via, fetchedAt: now() };
+}
+
+async function write(path: string, body: unknown): Promise<WriteResult> {
+  const res = await fetch(`/api/live/${path}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json", [STUDIO_WRITE_HEADER]: "1" },
+    body: JSON.stringify(body),
+  });
+  const r = (await res.json().catch(() => ({ ok: false, unavailable: false, error: `The Studio server answered ${res.status} without JSON.` }))) as
+    | { ok: true; data: WriteResult }
+    | { ok: false; unavailable: boolean; error: string };
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
 }
 
 /* ───── normalizers: engine-native JSON → Studio view models ───── */
@@ -133,7 +151,18 @@ export const liveApi: StudioApi = {
   models: () => read("intelos", "intelos/models", (d) => z.array(ModelEntry).parse(d), "intelos models"),
   deployments: () => read("intelos", "intelos/deployments", (d) => Deployments.parse(d), "intelos deployments"),
   usage: () => read("intelos", "intelos/usage", (d) => Usage.parse(d), "intelos usage"),
-  usageDaily: async () => unavailable("intelos", "`intelos usage` reports totals (optionally `--since`), not a per-day series. The daily chart appears once the CLI can report one."),
+  usageDaily: async () => {
+    const u = await liveApi.usage();
+    if (u.source !== "live" || !u.data) return { ...u, data: null } as Sourced<UsageDay[]>;
+    if (!u.data.by_day) {
+      return unavailable(
+        "intelos",
+        "Live mode is reading through the CLI bridge, and `intelos usage` reports totals only. Set INTELOS_API_URL on the Studio server to a running `intelos api`, whose usage report includes a per-day series.",
+      );
+    }
+    const rows: UsageDay[] = u.data.by_day.map((d) => ({ day: d.day, requests: d.requests, routed: d.routed, refused: d.refused, owned: d.owned, usd: d.usd }));
+    return { data: rows, source: "live", engine: "intelos", note: `${u.note} (by_day)`, fetchedAt: u.fetchedAt };
+  },
   policyFile: () => read("intelos", "policy-file", (d) => z.string().parse(d), "intelos.toml"),
   route: (req) => read("intelos", `intelos/route?${qs({ task: req.task, data_class: req.data_class, model: req.model })}`, (d) => RouteDecision.parse(d), "intelos route"),
   policy: () => read("intelos", "intelos/policy-status", (d) => PolicyStatus.parse(d), "intelos policy status"),
@@ -169,6 +198,10 @@ export const liveApi: StudioApi = {
       source: "live", engine: "intelos", note: "intelos serve", fetchedAt: now(),
     };
   },
+
+  backend: () => read("intelos", "backend", (d) => d as BackendInfo, "Studio server configuration"),
+  deploy: (req) => write("control/deployments", { alias: req.alias, model: req.model, ...(req.task ? { task: req.task } : {}) }),
+  rollback: (alias) => write(`control/deployments/${encodeURIComponent(alias)}/rollback`, {}),
 
   meshStatus: async () =>
     unavailable("computemesh", "ComputeMesh has no status API yet (TLS admin protocol only). Mesh job outcomes still appear in the ledger as kind mesh_job."),

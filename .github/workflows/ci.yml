@@ -8,19 +8,28 @@ on:
 permissions:
   contents: read
 
+# One runner: drop a superseded run on the same branch instead of queueing it.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
+  # This repository uses SHA-256 object IDs; make any `git init` match.
+  GIT_DEFAULT_HASH: sha256
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: test (self-hosted)
+    # Runs on the owner's self-hosted runner. To target a specific runner,
+    # set the repository variable CI_RUNS_ON to a JSON label list,
+    # e.g. ["self-hosted","macOS"]. The repo is private, so only
+    # collaborators' code reaches this machine.
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted"]') }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      # v6.0.3+ detects SHA-256 repositories; v4 inits SHA-1 and cannot fetch.
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt

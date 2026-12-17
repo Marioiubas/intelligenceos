@@ -104,7 +104,7 @@ export default function Training() {
         </Panel>
         <Panel title="Start a fine-tune" actions={<MaturityBadge maturity="design-only" />}>
           <div className="space-y-3 text-sm text-ink-2">
-            <p>Until the job API exists, start runs on the training machine. Intelligence OS records the lineage, data digest, contamination check and NeuralSurgeon verdict:</p>
+            <p>Until the job API exists, start runs on the training machine. Studio records the lineage, data digest, contamination check and NeuralSurgeon verdict:</p>
             <pre className="scrollbar-thin overflow-x-auto rounded-control border border-line bg-sunken px-3 py-2 font-mono text-2xs">{`intelos train --task ticket-routing \\
   --base qwen-0.5b-tickets --as qwen-0.5b-tickets-v3 \\
   --data tickets-train.jsonl -- python finetune.py`}</pre>

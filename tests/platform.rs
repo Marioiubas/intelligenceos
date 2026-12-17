@@ -1190,3 +1190,281 @@ fn evaluation_shards_across_a_mesh_and_merges_into_one_record() {
     assert!(text(&o).contains("different weights"), "{}", text(&o));
     assert_eq!(ws.json(&["log", "--format", "json", "-n", "1"]), before);
 }
+
+// ───────────────────────── control-plane API (intelos api) ─────────────────────────
+
+const API_TOKEN: &str = "test-operator-token-0123456789";
+
+fn api(ws: &Ws, token: Option<&str>) -> (Served, u16) {
+    let port = free_port();
+    let mut c = ws.cmd();
+    c.args(["api", "--listen", &format!("127.0.0.1:{port}")])
+        .env_remove("INTELOS_API_TOKEN")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(t) = token {
+        c.env("INTELOS_API_TOKEN", t);
+    }
+    let child = Served(c.spawn().unwrap());
+    for _ in 0..100 {
+        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            return (child, port);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("api did not start");
+}
+
+fn api_get(port: u16, path: &str, token: Option<&str>) -> (u16, Value) {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let mut req = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .get(format!("http://127.0.0.1:{port}{path}"));
+        if let Some(t) = token {
+            req = req.bearer_auth(t);
+        }
+        let r = req.send().await.unwrap();
+        let status = r.status().as_u16();
+        (status, r.json().await.unwrap_or(Value::Null))
+    })
+}
+
+fn bearer() -> String {
+    format!("Bearer {API_TOKEN}")
+}
+
+#[test]
+fn api_reads_match_the_cli_and_writes_are_off_without_a_token() {
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    assert!(ws
+        .run(&["eval", "--task", "order-extraction", "--model", "small"])
+        .status
+        .success());
+    let (_g, port) = api(&ws, None);
+
+    let (st, h) = api_get(port, "/api/v1/health", None);
+    assert_eq!(st, 200, "{h}");
+    assert_eq!(h["writes_enabled"], false);
+    assert_eq!(h["records"], 2);
+
+    // Same JSON as the CLI.
+    for (path, args) in [
+        ("/api/v1/models", vec!["models", "--format", "json"]),
+        (
+            "/api/v1/deployments",
+            vec!["deployments", "--format", "json"],
+        ),
+        ("/api/v1/verify", vec!["verify", "--format", "json"]),
+        (
+            "/api/v1/policy",
+            vec!["policy", "status", "--format", "json"],
+        ),
+        ("/api/v1/records?limit=10", vec!["log", "--format", "json"]),
+        ("/api/v1/records/2", vec!["show", "2", "--format", "json"]),
+    ] {
+        let (st, v) = api_get(port, path, None);
+        assert_eq!(st, 200, "{path}: {v}");
+        assert_eq!(v, ws.json(&args), "{path}");
+    }
+    let (st, v) = api_get(
+        port,
+        "/api/v1/route?task=order-extraction&class=restricted",
+        None,
+    );
+    assert_eq!(st, 200, "{v}");
+    assert_eq!(v["selected"], "small");
+    let (st, v) = api_get(port, "/api/v1/status", None);
+    assert_eq!(st, 200, "{v}");
+
+    // Errors have one shape.
+    let (st, v) = api_get(port, "/api/v1/records/999", None);
+    assert_eq!((st, v["error"]["type"].as_str()), (404, Some("not_found")));
+    let (st, v) = api_get(port, "/api/v1/records?status=maybe", None);
+    assert_eq!(
+        (st, v["error"]["type"].as_str()),
+        (400, Some("bad_request"))
+    );
+    let (st, v) = api_get(port, "/api/v1/nope", None);
+    assert_eq!((st, v["error"]["type"].as_str()), (404, Some("not_found")));
+
+    // Without a token, the API cannot change deployments.
+    let (st, v, _) = post_json(
+        port,
+        "/api/v1/deployments",
+        &[],
+        json!({"alias": "orders", "model": "small", "task": "order-extraction"}),
+    );
+    assert_eq!(st, 403, "{v}");
+    assert_eq!(v["error"]["type"], "writes_disabled");
+    assert_eq!(
+        ws.json(&["deployments", "--format", "json"])["current"],
+        json!({})
+    );
+}
+
+#[test]
+fn api_deploys_only_with_the_token_and_passing_evidence() {
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let (_g, port) = api(&ws, Some(API_TOKEN));
+    let auth = bearer();
+    let h = [
+        ("authorization", auth.as_str()),
+        ("x-intelos-actor", "studio"),
+    ];
+    let body = |m: &str| json!({"alias": "orders", "model": m, "task": "order-extraction"});
+
+    // Reads and writes need the token.
+    assert_eq!(api_get(port, "/api/v1/health", None).0, 401);
+    assert_eq!(
+        api_get(port, "/api/v1/health", Some(API_TOKEN)).1["writes_enabled"],
+        true
+    );
+    let (st, _, _) = post_json(port, "/api/v1/deployments", &[], body("small"));
+    assert_eq!(st, 401);
+    let (st, _, _) = post_json(
+        port,
+        "/api/v1/deployments",
+        &[("authorization", "Bearer wrong-token-wrong-token")],
+        body("small"),
+    );
+    assert_eq!(st, 401);
+
+    // No evidence: refused with the reason, and nothing is recorded.
+    let before = ws.json(&["verify", "--format", "json"])["records"].clone();
+    let (st, v, _) = post_json(port, "/api/v1/deployments", &h, body("small"));
+    assert_eq!(st, 409, "{v}");
+    assert_eq!(v["error"]["type"], "refused");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("no evaluation"),
+        "{v}"
+    );
+    assert_eq!(ws.json(&["verify", "--format", "json"])["records"], before);
+
+    // Malformed requests.
+    let (st, _, _) = post_json(port, "/api/v1/deployments", &h, json!({"alias": "orders"}));
+    assert_eq!(st, 400);
+    let (st, v, _) = post_json(
+        port,
+        "/api/v1/deployments",
+        &h,
+        json!({"alias": "small", "model": "small", "task": "order-extraction"}),
+    );
+    assert_eq!(
+        (st, v["error"]["type"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    let (st, _, _) = post_json(port, "/api/v1/deployments/nobody/rollback", &h, json!({}));
+    assert_eq!(st, 404);
+
+    for m in ["small", "frontier-xl"] {
+        assert!(ws
+            .run(&["eval", "--task", "order-extraction", "--model", m])
+            .status
+            .success());
+    }
+    let (st, v, _) = post_json(port, "/api/v1/deployments", &h, body("frontier-xl"));
+    assert_eq!(st, 201, "{v}");
+    let (st, v, _) = post_json(port, "/api/v1/deployments", &h, body("small"));
+    assert_eq!(st, 201, "{v}");
+    assert_eq!(v["outcome"], "recorded");
+    assert!(v["evaluation_seq"].is_i64(), "{v}");
+    let rec = ws.json(&["show", &v["seq"].to_string(), "--format", "json"]);
+    assert_eq!(rec["kind"], "deployment");
+    assert_eq!(rec["detail"]["via"], "api");
+    assert_eq!(rec["detail"]["declared_actor"], "studio");
+    assert_eq!(rec["detail"]["previous"]["model"], "frontier-xl");
+
+    let (st, v, _) = post_json(port, "/api/v1/deployments", &h, body("small"));
+    assert_eq!((st, v["outcome"].as_str()), (200, Some("unchanged")), "{v}");
+
+    let (st, v, _) = post_json(port, "/api/v1/deployments/orders/rollback", &h, json!({}));
+    assert_eq!(st, 201, "{v}");
+    let (_, d) = api_get(port, "/api/v1/deployments", Some(API_TOKEN));
+    assert_eq!(d["current"]["orders"]["model"], "frontier-xl");
+
+    // The API re-reads intelos.toml: an edited, unapproved policy blocks writes.
+    let cfg = ws.path().join("intelos.toml");
+    let t = std::fs::read_to_string(&cfg).unwrap();
+    std::fs::write(&cfg, t.replace("min_score = 0.8", "min_score = 0.5")).unwrap();
+    let (st, v, _) = post_json(port, "/api/v1/deployments", &h, body("small"));
+    assert_eq!(st, 409, "{v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("not approved"),
+        "{v}"
+    );
+}
+
+#[test]
+fn api_usage_reports_traffic_per_day() {
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    assert!(ws
+        .run(&["eval", "--task", "order-extraction", "--model", "small"])
+        .status
+        .success());
+    let (g, gport) = serve(&ws, &[]);
+    for class in ["restricted", "restricted"] {
+        let (st, v, _) = post_json(
+            gport,
+            "/v1/chat/completions",
+            &[
+                ("x-intelos-task", "order-extraction"),
+                ("x-intelos-data-class", class),
+            ],
+            json!({"messages": [{"role": "user", "content": "SKU AB-3 qty 3"}]}),
+        );
+        assert_eq!(st, 200, "{v}");
+    }
+    drop(g);
+    let (_a, port) = api(&ws, None);
+    let (st, u) = api_get(port, "/api/v1/usage", None);
+    assert_eq!(st, 200, "{u}");
+    assert_eq!(u["requests"], 2);
+    let days = u["by_day"].as_array().unwrap();
+    assert_eq!(days.len(), 1, "{u}");
+    assert_eq!(days[0]["requests"], 2);
+    assert_eq!(days[0]["routed"], 2);
+    assert_eq!(days[0]["owned"], 2);
+    assert_eq!(days[0]["day"].as_str().unwrap().len(), 10);
+    // The CLI reports the same.
+    assert_eq!(ws.json(&["usage", "--format", "json"]), u);
+    let (st, _) = api_get(port, "/api/v1/usage?since=forever", None);
+    assert_eq!(st, 400);
+}
+
+#[test]
+fn api_refuses_to_listen_publicly_without_a_token() {
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let o = ws
+        .cmd()
+        .env_remove("INTELOS_API_TOKEN")
+        .args(["api", "--listen", "0.0.0.0:0"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("without authentication"), "{}", text(&o));
+    let o = ws
+        .cmd()
+        .env("INTELOS_API_TOKEN", "short")
+        .args(["api"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("too short"), "{}", text(&o));
+}

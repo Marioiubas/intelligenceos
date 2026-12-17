@@ -17,6 +17,7 @@ What exists, what is next, and what each engine needs in order for Intelligence 
 | Usage | Owned share, refusals, cost |
 | Signed policy | Policy digest, `policy approve` (optionally Ed25519-signed), gateway refuses an unapproved policy, digest recorded with every evaluation and deployment |
 | Personalization loop | `train` (contamination check, lineage, NeuralSurgeon verdict) and `promote` (paired exact McNemar test) |
+| Control-plane API | `intelos api`: CLI-identical reads, deploy and rollback over HTTP with the same checks, separate operator token, read-only without it, per-day usage ([CONTROL_API.md](CONTROL_API.md)) |
 | Evaluation on ComputeMesh | `eval --mesh --shards N`, merged into one record, weights attested per worker |
 
 ## Next, in order

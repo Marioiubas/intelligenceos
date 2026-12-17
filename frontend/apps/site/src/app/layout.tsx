@@ -9,8 +9,8 @@ const grotesk = Geist({ variable: "--font-grotesk", subsets: ["latin"], display:
 const plexMono = Geist_Mono({ variable: "--font-plex-mono", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Intelligence OS: own your AI", template: "%s · Intelligence OS" },
-  description: "Run open models on hardware you control, measure whether they are good enough for each task, and enforce where your data goes.",
+  title: { default: "Noetform: own your intelligence", template: "%s · Noetform" },
+  description: "Noetform is infrastructure for businesses to own, adapt and operate their AI. Run open models on hardware you control, measure whether they are good enough for each task, and enforce where your data goes.",
 };
 
 // Follow the visitor's system theme before first paint, so dark mode does not flash.

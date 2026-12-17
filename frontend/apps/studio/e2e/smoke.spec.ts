@@ -50,7 +50,7 @@ for (const route of ["/security/gateway", "/security/audit", "/vault"]) {
 test("live mode never shows the demo organisation", async ({ page }) => {
   await setMode(page, "live");
   await page.goto("/");
-  await expect(page.getByText("Read through the Studio bridge").first()).toBeVisible();
+  await expect(page.getByText("Read through the Studio server").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("Northwind")).toHaveCount(0);
 });
@@ -69,4 +69,19 @@ test("with reduced motion every figure is shown at its final value", async ({ pa
   expect(await page.evaluate(() => document.documentElement.classList.contains("motion-ok"))).toBe(false);
   const hidden = await page.locator("[data-enter], [data-stagger] > *").evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity === "0").length);
   expect(hidden).toBe(0);
+});
+
+test("live mode without a control API keeps writes off and says what to configure", async ({ page }) => {
+  await setMode(page, "live");
+  await page.goto("/settings");
+  await expect(page.getByTestId("live-backend")).toContainText("CLI bridge");
+  await expect(page.getByTestId("writes-status")).toContainText("Disabled");
+  await expect(page.getByTestId("writes-status")).toContainText("INTELOS_API_URL");
+});
+
+test("demo mode does not offer to deploy", async ({ page }) => {
+  await setMode(page, "demo");
+  await page.goto("/models");
+  await expect(page.getByText(/this Studio does not deploy anything in demo mode/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Deploy…" })).toHaveCount(0);
 });

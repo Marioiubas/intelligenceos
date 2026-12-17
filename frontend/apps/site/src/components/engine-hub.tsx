@@ -1,19 +1,20 @@
 "use client";
 /**
- * Four engines, one control plane: each engine's line draws down into the
- * control plane when the diagram scrolls into view, then work flows along
- * the lines of the three open-source engines while it stays on screen.
- * AegisQ's line is dashed and carries nothing: it stays private and out of
- * the flow until it has been independently reviewed.
+ * The engines, one control plane: each engine's line draws down into Studio
+ * when the diagram scrolls into view, then work flows along the lines of the
+ * open-source engines while it stays on screen. Trust (AegisQ) has a dashed
+ * line that carries nothing: it stays private and out of the flow until it
+ * has been independently reviewed.
  */
-import { ENGINES } from "@intelos/brand";
+import { BRAND, ENGINES } from "@intelos/brand";
 import { animate, createDrawable, createMotionPath, createTimeline, onScroll, stagger, utils } from "animejs";
 import { useEffect, useRef } from "react";
 
 const W = 1200;
 const H = 230;
 const HUB = { x: 600, y: 196 };
-const xs = [150, 450, 750, 1050];
+// Evenly spaced across the width, whatever the number of engines.
+const xs = ENGINES.map((_, k) => Math.round(((k + 0.5) * W) / ENGINES.length));
 const TOP = 46;
 const path = (x: number) => `M${x} ${TOP} C ${x} 130, ${HUB.x + (x - HUB.x) * 0.22} 120, ${HUB.x + (x - HUB.x) * 0.22} ${HUB.y - 18}`;
 
@@ -86,7 +87,7 @@ export function EngineHub() {
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
   return (
-    <div ref={ref} data-hub-diagram className="relative mx-auto max-w-[1000px]" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label="ComputeMesh, NeuralSurgeon and CodeProof feed one control plane; AegisQ stays private until reviewed">
+    <div ref={ref} data-hub-diagram className="relative mx-auto max-w-[1000px]" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label={`${ENGINES.filter((e) => e.repo).map((e) => e.capability).join(", ")} feed ${BRAND.studio}; Trust stays private until reviewed`}>
       <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
         {ENGINES.map((e, k) => (
           <path
@@ -107,8 +108,8 @@ export function EngineHub() {
 
       {ENGINES.map((e, k) => (
         <div key={e.id} data-node className="absolute -translate-x-1/2 text-center" style={{ left: pct(xs[k], W), top: 0 }}>
-          <span className={`block text-[11px] font-semibold whitespace-nowrap sm:text-[15px] ${e.repo ? "text-ink" : "text-faint"}`}>{e.name}</span>
-          <span className="hidden text-[12px] whitespace-nowrap text-faint sm:block">{e.repo ? "open source" : "private, under review"}</span>
+          <span className={`block text-[11px] font-semibold whitespace-nowrap sm:text-[15px] ${e.repo ? "text-ink" : "text-faint"}`}>{e.capability}</span>
+          <span className="hidden text-[12px] whitespace-nowrap text-faint sm:block">{e.name} · {e.repo ? "open source" : "private, under review"}</span>
         </div>
       ))}
 
@@ -117,7 +118,7 @@ export function EngineHub() {
         className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-ink bg-paper px-3 py-1.5 text-center text-[11px] font-medium whitespace-nowrap text-ink sm:px-5 sm:py-2.5 sm:text-[15px]"
         style={{ left: pct(HUB.x, W), top: pct(HUB.y, H) }}
       >
-        Intelligence OS control plane
+        {BRAND.studio}
       </div>
     </div>
   );

@@ -226,6 +226,14 @@ enum Cmd {
         #[arg(long = "policy-key")]
         policy_keys: Vec<PathBuf>,
     },
+    /// Run the control-plane HTTP API (docs/CONTROL_API.md): ledger, registry,
+    /// usage and policy reads, plus deploy and rollback with the same checks as
+    /// the CLI. Writes need $INTELOS_API_TOKEN; without it the API is read-only.
+    Api {
+        /// HOST:PORT (default 127.0.0.1:8788). A non-loopback address needs the token.
+        #[arg(long)]
+        listen: Option<String>,
+    },
     /// Approve the policy in intelos.toml (providers, models, tasks, data
     /// classes, gateway), or see whether it changed since the last approval.
     Policy {
@@ -697,6 +705,19 @@ fn run(cli: Cli) -> Result<i32> {
         Cmd::Deployments { format } => {
             let ws = workspace(&cli.workspace)?;
             platform::deployments(&ws, matches!(format, Format::Json))
+        }
+        Cmd::Api { listen } => {
+            let ws = workspace(&cli.workspace)?;
+            let token = std::env::var(intelligenceos::api::TOKEN_ENV)
+                .ok()
+                .filter(|t| !t.is_empty());
+            let api = intelligenceos::api::Api::new(ws.root.clone(), token)?;
+            let listen = listen.unwrap_or_else(|| intelligenceos::api::DEFAULT_LISTEN.into());
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()?
+                .block_on(intelligenceos::api::serve(api, &listen))?;
+            Ok(0)
         }
         Cmd::Usage { since, format } => {
             let ws = workspace(&cli.workspace)?;

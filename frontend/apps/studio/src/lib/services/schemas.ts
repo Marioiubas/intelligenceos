@@ -96,11 +96,29 @@ export const Deployment = z.object({
 });
 export type Deployment = z.infer<typeof Deployment>;
 
+/** Response of POST /api/v1/deployments and /api/v1/deployments/{alias}/rollback (2xx). */
+export const WriteOutcome = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("recorded"), seq: z.number(), title: z.string(), evaluation_seq: z.number().nullish() }),
+  z.object({ outcome: z.literal("unchanged"), message: z.string() }),
+]);
+export type WriteOutcome = z.infer<typeof WriteOutcome>;
+
 export const Deployments = z.object({
   current: z.record(z.string(), Deployment),
   history: z.array(LedgerRecord),
 });
 export type Deployments = z.infer<typeof Deployments>;
+
+/** One entry of `by_day` in the control API's usage report (not emitted by the CLI). */
+export const UsageByDay = z.object({
+  day: z.string(),
+  requests: z.number(),
+  routed: z.number(),
+  refused: z.number(),
+  owned: z.number(),
+  usd: z.number().nullable(),
+});
+export type UsageByDay = z.infer<typeof UsageByDay>;
 
 export const Usage = z.object({
   requests: z.number(),
@@ -111,6 +129,8 @@ export const Usage = z.object({
   owned_share: z.number().nullable(),
   usd: z.number(),
   usd_unknown_requests: z.number(),
+  /** Present only when read through the control API (`GET /api/v1/usage`). */
+  by_day: z.array(UsageByDay).optional(),
 });
 export type Usage = z.infer<typeof Usage>;
 

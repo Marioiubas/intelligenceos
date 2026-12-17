@@ -10,7 +10,7 @@ const PARTS = [
   { title: "A gateway that enforces policy", text: "OpenAI-compatible. The data class decides where a request may run; passing evidence decides which model may serve the task. If nothing qualifies, the answer is 403." },
   { title: "Deployments that need evidence", text: "An alias such as orders points at a model only while that model has a passing, fresh evaluation for the task. Rollback checks the evidence again." },
   { title: "One tamper-evident ledger", text: "Evaluations, deployments, policy approvals, routing decisions and engine verdicts in one hash-chained file. Prompts and completions are never stored." },
-  { title: "Your own computers as a cluster", text: "ComputeMesh pools workstations and servers you already own, so evaluation and fine-tuning run on them instead of rented GPUs." },
+  { title: "Your own computers, scheduled", text: "Fabric (ComputeMesh) schedules evaluation and fine-tuning jobs across workstations and servers you already own, instead of rented GPUs. Each job runs on one machine; their memory is not pooled." },
 ];
 
 const LOCATIONS = [

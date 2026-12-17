@@ -26,7 +26,7 @@ The documents in [`docs/`](docs/) explain the product, the design system, the ar
 
 The Studio starts in **demo mode**. All demo data is synthetic, belongs to a fictional organisation and is labelled as demonstration data on every page.
 
-Switch to **live mode** with the toggle in the top bar. Live mode reads real engine output through the Studio's server-side bridge (`/api/live/*`). It runs the read-only `intelos` commands and never writes to the ledger. Anything the bridge cannot reach shows as *unavailable* with the reason. Nothing falls back to demo data.
+Switch to **live mode** with the toggle in the top bar. Live mode reads real engine output through the Studio's server-side bridge (`/api/live/*`). With `INTELOS_API_URL` set, it reads the control plane from `intelos api` (see `docs/CONTROL_API.md` at the repository root) and can deploy and roll back an alias there, after a confirmation step; the server applies the evidence gates and its refusals are shown verbatim. Without it, it runs the read-only `intelos` commands and never writes. Anything the bridge cannot reach shows as *unavailable* with the reason. Nothing falls back to demo data.
 
 To try live mode against a fresh local workspace built from the repository's synthetic order-extraction example:
 
@@ -42,7 +42,9 @@ The seed script can also ingest a CodeProof report, a NeuralSurgeon run or an Ae
 
 | Variable | Used for |
 |---|---|
-| `INTELOS_BIN` | Path to the `intelos` binary. Required for live reads, together with `INTELOS_WORKSPACE`. |
+| `INTELOS_API_URL` | A running `intelos api`, e.g. `http://127.0.0.1:8788`. When set, live reads of the control plane, and deploy/rollback, go through it instead of the CLI. |
+| `INTELOS_API_TOKEN` | The token `intelos api` was started with. Sent as a Bearer token from the server only. Without it the API serves reads on loopback but refuses writes. |
+| `INTELOS_BIN` | Path to the `intelos` binary. Used for live reads, together with `INTELOS_WORKSPACE`, when `INTELOS_API_URL` is not set. |
 | `INTELOS_WORKSPACE` | Workspace directory for every `intelos` read and for `intelos.toml`. |
 | `INTELOS_GATEWAY_URL` | A running `intelos serve`, for the playground. |
 | `INTELOS_GATEWAY_TOKEN` | The gateway token, if `gateway.token_env` is set. Sent from the server only. |
@@ -63,7 +65,10 @@ pnpm --dir apps/studio typecheck && pnpm --dir apps/site typecheck
 pnpm --dir apps/studio lint && pnpm --dir apps/site lint
 pnpm --dir apps/studio build && pnpm --dir apps/site build
 pnpm --dir apps/studio test:e2e && pnpm --dir apps/site test:e2e   # Playwright smoke tests
+pnpm gen:matrix --check                                             # integration matrix matches capabilities.ts
 ```
+
+The Studio's e2e suite has two projects: `smoke` (no engine configured) and `control-api`, which starts a stub of `intelos api` (`apps/studio/e2e/fixtures/control-api-stub.mjs`) and a second Studio on port 3111 pointed at it.
 
 ## Before the site is published
 

@@ -122,7 +122,7 @@ export default function Infrastructure() {
       <PageHeader
         engine="computemesh"
         title="Infrastructure"
-        description="The computers your organisation already owns, pooled into one cluster. Jobs split into tasks that run wherever there is a free slot with the right GPUs, tags and memory; a failed task is retried elsewhere."
+        description="The computers your organisation already owns, scheduled as one cluster. Each task runs on a single machine; memory is not pooled across them. Jobs split into tasks that run wherever there is a free slot with the right GPUs, tags and memory; a failed task is retried elsewhere."
         capabilities={["mesh-workers", "mesh-jobs", "mesh-connect", "mesh-telemetry"]}
         actions={
           <Link href="/infrastructure/connect">

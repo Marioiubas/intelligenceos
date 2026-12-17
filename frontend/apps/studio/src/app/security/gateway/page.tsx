@@ -18,7 +18,7 @@ export default function Gateway() {
         <ArrowLeft size={12} /> Security
       </Link>
       <PageHeader engine="aegisq" title="Privacy gateway" description="A proxy between your people, agents and external models that would decide what may leave, remove or pseudonymise sensitive values, and restore them in the answer." capabilities={["aq-gateway"]} />
-      <ReviewGated capability="The AegisQ privacy gateway" summary="Today, data-class routing in the Intelligence OS gateway is what keeps restricted data on owned hardware; it is live and recorded in the evidence ledger." gates={GATES}>
+      <ReviewGated capability="The AegisQ privacy gateway" summary="Today, data-class routing in the Studio gateway is what keeps restricted data on owned hardware; it is live and recorded in the evidence ledger." gates={GATES}>
         <Panel title="Request lifecycle, as designed" description="From privacy-architecture.md. Dashed boxes are designed, not built.">
           <div className="grid items-center gap-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
             <DesignBox title="Caller">Person, agent or tool call with an identity</DesignBox>

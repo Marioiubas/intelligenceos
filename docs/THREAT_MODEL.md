@@ -1,6 +1,6 @@
 # Threat model: gateway, evaluations and ledger
 
-Scope: `intelos serve`, `intelos eval`, `intelos deploy`, and the ledger they write to. The CodeProof adapter's threats are in [INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §6.
+Scope: `intelos serve`, `intelos api`, `intelos eval`, `intelos deploy`, and the ledger they write to. The CodeProof adapter's threats are in [INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §6.
 
 ## Assets
 
@@ -26,6 +26,8 @@ Scope: `intelos serve`, `intelos eval`, `intelos deploy`, and the ledger they wr
 | A fine-tune is evaluated on data it was trained on | `intelos train` refuses training data that shares an input or id with the evaluation set. | `train.rs` unit test, `tests/platform.rs` |
 | A worse or merely lucky fine-tune replaces the deployed model | `promote` needs a significant paired improvement on the same items, and the training run that produced exactly the candidate's pinned weights. | `train.rs` unit tests, `tests/platform.rs` |
 | A mesh worker evaluates different weights or a different dataset | Each shard reports the dataset digest and, with `INTELOS_WEIGHTS_ROOT`, the weights digest; the merge refuses a mismatch. A missing shard is inconclusive. | `tests/platform.rs` mesh test |
+| A gateway client changes deployments | Deployment changes are only on the separate control API (`intelos api`), with its own operator token (`INTELOS_API_TOKEN`). Without the token it is read-only; it refuses a non-loopback address or a token under 16 characters. | `tests/platform.rs` api tests |
+| The control API bypasses the deployment checks | API writes call the same code as `intelos deploy`/`rollback` (`control.rs`), re-read `intelos.toml` per request, and need the approved policy. Waivers, `promote` and policy approval are not exposed. Refusals record nothing. | `tests/platform.rs` api deploy test |
 | Audit records edited after the fact | Hash-chained ledger; SQLite triggers block UPDATE/DELETE; `intelos verify`. | `ledger.rs` tests |
 
 ## What it does not guarantee
@@ -39,4 +41,5 @@ Scope: `intelos serve`, `intelos eval`, `intelos deploy`, and the ledger they wr
 - **Evaluation measures the dataset, not the world.** A passing evaluation means that the model clears the bar on these items, at this confidence. A dataset that does not represent production traffic produces a misleading pass.
 - **A ledger file that is replaced or truncated** is detected only if the head hash is kept elsewhere (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 - **No rate limiting or per-client quotas yet.**
+- **The control API token is one shared operator credential**, not a user identity. `x-intelos-actor` is recorded as `declared_actor`, a label the client asserted. Per-user identity (OIDC) and roles are not implemented; put the API behind your own access control if more than one person operates it.
 - **AegisQ is not involved yet.** Post-quantum transport and envelope encryption for confidential providers are roadmap items. AegisQ itself has had no independent review.

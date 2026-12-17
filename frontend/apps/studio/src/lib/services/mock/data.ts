@@ -361,7 +361,7 @@ export const USAGE_DAILY = (() => {
     const confidential = Math.round((total - owned) * 0.68);
     const external = total - owned - confidential;
     const refused = Math.round(total * (0.008 + r() * 0.01));
-    return { day, owned, confidential, external, refused };
+    return { day, requests: total + refused, routed: total, refused, owned, confidential, external, usd: null };
   });
 })();
 

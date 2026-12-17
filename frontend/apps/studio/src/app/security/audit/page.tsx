@@ -21,7 +21,7 @@ export default function AuditLedger() {
         capability="The AegisQ signed audit ledger"
         summary={
           <>
-            It is different from the Intelligence OS <Link href="/ledger" className="underline">evidence ledger</Link>, which is live: a hash-chained record of evaluations, deployments and policy approvals that <code className="font-mono text-xs">intelos verify</code> recomputes.
+            It is different from the Studio <Link href="/ledger" className="underline">evidence ledger</Link>, which is live: a hash-chained record of evaluations, deployments and policy approvals that <code className="font-mono text-xs">intelos verify</code> recomputes.
           </>
         }
         gates={GATES}

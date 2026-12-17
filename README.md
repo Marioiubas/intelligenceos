@@ -1,5 +1,7 @@
 # Intelligence OS
 
+> **Brand note (2026-12-14).** The commercial name is **Noetform**; this repository is the engineering control plane behind **Noetform Studio**. Repository, binary (`intelos`), schema, API and deployment names are unchanged on purpose. Trademark and domain clearance are pending. Portfolio-wide context for agents and collaborators: [context2.md](context2.md).
+
 **Infrastructure for companies to own their AI: run open models on hardware you control, prove they are good enough, and enforce where your data goes.**
 
 Intelligence OS (`intelos`) is the control plane over four open engines: ComputeMesh (compute), NeuralSurgeon (personalization), CodeProof (verification) and AegisQ (security). It adds:
@@ -245,7 +247,8 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos route [--task T] [--class C] [--model M]` | Explain which model a request would go to, and why the others were rejected |
 | `intelos serve [--listen ADDR] [--policy-key PUB]` | OpenAI-compatible gateway; refuses an unapproved policy |
 | `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases |
-| `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost |
+| `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost, per day |
+| `intelos api [--listen ADDR]` | Control-plane HTTP API for Noetform Studio: reads, plus deploy and rollback with the CLI's checks. Writes need `$INTELOS_API_TOKEN` ([docs/CONTROL_API.md](docs/CONTROL_API.md)) |
 | `intelos mcp [--allow-write] [--allow-any-path]` | MCP server on stdio |
 
 `intelos status --format markdown` produces a table ready for a PR comment or a job summary.
