@@ -1,0 +1,19 @@
+{
+ "name": "logistics-synthetic-v1",
+ "synthetic": true,
+ "generator": "platform/pilot/gen_dataset.py",
+ "files": {
+  "train.jsonl": {
+   "rows": 400,
+   "sha256": "9ad8ee6fa7da7d31cab65a9622bccc528773fb04eec1bf04167ff9b27bf7bcd1"
+  },
+  "eval.jsonl": {
+   "rows": 120,
+   "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+  },
+  "holdout.jsonl": {
+   "rows": 120,
+   "sha256": "8b80b0320b056196afc57c3a14092ece8fb6fc0b13c445d0d5ac5ed4d6674961"
+  }
+ }
+}
