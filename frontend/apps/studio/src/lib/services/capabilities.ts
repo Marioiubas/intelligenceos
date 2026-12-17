@@ -40,7 +40,7 @@ export const ENGINE_VERSION: Record<Engine, string> = {
   intelos: "0.1.0",
   computemesh: "1.2.1",
   neuralsurgeon: "0.1.0.dev0",
-  codeproof: "0.13.0",
+  codeproof: "0.32.0",
   aegisq: "1.0.0-rc.1",
 };
 
@@ -58,7 +58,7 @@ export const CAPABILITIES: Capability[] = [
   { id: "usage", label: "Usage and owned share", engine: "intelos", maturity: "live", route: "/economics", basis: "intelos api GET /api/v1/usage, or the CLI bridge: intelos usage --format json" },
   { id: "usage-daily", label: "Requests per day", engine: "intelos", maturity: "live", route: "/economics", basis: "by_day in intelos api GET /api/v1/usage (owned versus elsewhere, refused). The CLI bridge has no per-day series, so the chart is unavailable there. Verified against a real intelos api on 14 Dec 2026 (synthetic workspace)" },
   { id: "economics", label: "Cost model and routing optimisation", engine: "intelos", maturity: "design-only", route: "/economics", basis: "Needs per-task frontier comparison runs (ROADMAP next #1)" },
-  { id: "agent-contracts", label: "Agent contract evidence", engine: "intelos", maturity: "live", route: "/agents", basis: "intelos agent check records agent_contract evidence (INTEGRATION_SPEC §7.2); the Studio reads it through intelos api GET /api/v1/records?kind=agent_contract, or the CLI bridge: intelos log --kind agent_contract --format json. Checks recorded traces only; there is no harness that records them yet" },
+  { id: "agent-contracts", label: "Agent contract evidence", engine: "intelos", maturity: "live", route: "/agents", basis: "intelos agent check records agent_contract evidence (INTEGRATION_SPEC §7.2); the Studio reads it through intelos api GET /api/v1/records?kind=agent_contract, or the CLI bridge: intelos log --kind agent_contract --format json. Checks recorded traces only; there is no harness that records them yet. On PR #8 (unmerged) until it is merged" },
   { id: "agents", label: "Agent Studio", engine: "intelos", maturity: "design-only", route: "/agents", basis: "Agent definitions, tools and knowledge are designed here; no agent runtime exists" },
   { id: "knowledge", label: "Knowledge Engine", engine: "intelos", maturity: "design-only", route: "/knowledge", basis: "No retrieval component exists in any repository yet" },
   { id: "workflows", label: "Workflow Engine", engine: "intelos", maturity: "design-only", route: "/workflows", basis: "Planned after agents; no runtime exists" },
@@ -66,10 +66,10 @@ export const CAPABILITIES: Capability[] = [
   { id: "org", label: "Organization, members and SSO", engine: "intelos", maturity: "design-only", route: "/settings", basis: "Team features wait for the pilot (ROADMAP next #5)" },
 
   // ComputeMesh
-  { id: "mesh-workers", label: "Worker inventory", engine: "computemesh", maturity: "bridge", route: "/infrastructure", basis: "status_report over the TLS admin protocol; no HTTP or status --json yet, so the Studio shows demonstration data only", blockedBy: "ComputeMesh: status --json (open) or the planned read-only dashboard API" },
-  { id: "mesh-jobs", label: "Jobs and tasks", engine: "computemesh", maturity: "bridge", route: "/infrastructure", basis: "job --json exists on branch claude/intelos-integration but is not read by the Studio yet; mesh outcomes do reach the live ledger via intelos mesh" },
+  { id: "mesh-workers", label: "Worker inventory", engine: "computemesh", maturity: "design-only", route: "/infrastructure", basis: "The Studio shows demonstration data only. cmesh status --json (computemesh.cli/v1) exists on the unmerged pivot/services branch (ComputeMesh draft PR #8); the released 1.2.1 has no JSON output", blockedBy: "ComputeMesh PR #8 merged and released, then a Studio reader" },
+  { id: "mesh-jobs", label: "Jobs and tasks", engine: "computemesh", maturity: "bridge", route: "/infrastructure", basis: "Mesh outcomes reach the live ledger via intelos mesh and intelos eval --mesh. The Studio does not read cmesh job --json, which exists only on the unmerged pivot/services branch (computemesh.cli/v1)" },
   { id: "mesh-telemetry", label: "GPU utilisation, VRAM and temperature", engine: "computemesh", maturity: "design-only", route: "/infrastructure", basis: "Not collected by workers", blockedBy: "ComputeMesh roadmap: worker telemetry" },
-  { id: "mesh-connect", label: "Connect a computer", engine: "computemesh", maturity: "live", route: "/infrastructure/connect", basis: "cmesh worker -c … -f … -t … (generated command; runs on the new machine)" },
+  { id: "mesh-connect", label: "Connect a computer", engine: "computemesh", maturity: "bridge", route: "/infrastructure/connect", basis: "The Studio generates the cmesh worker -c … -f … -t … command for the new machine; no engine response confirms the join" },
 
   // NeuralSurgeon
   { id: "ns-runs", label: "Training runs and findings", engine: "neuralsurgeon", maturity: "live", route: "/training", basis: "neuralsurgeon open: GET /api/runs, /api/run (needs NEURALSURGEON_URL), or runs ingested into the ledger" },
@@ -86,6 +86,9 @@ export const CAPABILITIES: Capability[] = [
   { id: "aq-inventory", label: "Cryptographic inventory (CBOM)", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq scan -f json, read from AEGISQ_REPORT; no API. Starting inventory to verify, not an audit" },
   { id: "aq-probe", label: "TLS and SSH key-exchange probe", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq probe --allow-list; certificates recorded, not trust-validated. Not read by the Studio yet" },
   { id: "aq-policy", label: "Migration policy check", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq policy check -f json; policy packs are UNREVIEWED. Not read by the Studio yet" },
+  { id: "aq-data-policy", label: "Data-policy engine (lint, resolve, test)", engine: "aegisq", maturity: "experimental", route: "/security", basis: "aegisq policy lint/resolve/test, data policy schema v2, behind the experimental-data-policy feature on dev/2.x (1.1.0-dev) only; UNREVIEWED; not read by the Studio", blockedBy: "AegisQ G-SEC review; P0a/P0b before any gateway use" },
+  { id: "aq-aibom", label: "AI bill of materials (scan --ai)", engine: "aegisq", maturity: "experimental", route: "/security", basis: "aegisq scan --ai behind the experimental-ai feature on dev/2.x only; not read by the Studio", blockedBy: "AegisQ G-SEC review" },
+  { id: "aq-attest", label: "Signed scan reports (attest, verify)", engine: "aegisq", maturity: "review-gated", route: "/security", basis: "aegisq attest/verify behind experimental-signing; G-CRYPTO review requested changes (AQ-11, AQ-12)", blockedBy: "G-CRYPTO" },
   { id: "aq-gateway", label: "Privacy gateway (egress, DLP, pseudonymisation)", engine: "aegisq", maturity: "review-gated", route: "/security/gateway", basis: "Design only (privacy-architecture.md, pseudonymization-dlp.md); no code", blockedBy: "P0a human review of the threat model and designs; P0b independent implementation review; G-CRYPTO for pseudonymisation" },
   { id: "aq-ledger", label: "Signed audit ledger", engine: "aegisq", maturity: "review-gated", route: "/security/audit", basis: "Design only (vault-and-ledger.md, part 2); no code", blockedBy: "P0a design review, then G-CRYPTO independent cryptographic review of tags, chaining and signed checkpoints" },
   { id: "aq-vault", label: "Vault and key management", engine: "aegisq", maturity: "review-gated", route: "/vault", basis: "Design only (vault-and-ledger.md, part 1); no code", blockedBy: "P0a design review, P0b implementation review and G-CRYPTO for envelope encryption and key release" },

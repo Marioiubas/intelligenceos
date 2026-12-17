@@ -103,7 +103,7 @@ test("a successful deploy shows the ledger seq, refreshes deployments, and rollb
   await expect(confirm.getByRole("heading", { name: "Roll back orders?" })).toBeVisible();
   await expect(confirm).toContainText("currently serves llama-3.1-8b");
   await confirm.getByRole("button", { name: "Roll back orders" }).click();
-  await expect(page.getByText("rollback orders: llama-3.1-8b → qwen-0.5b")).toBeVisible();
+  await expect(page.getByText("rollback orders: llama-3.1-8b → qwen-0.5b").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Open evidence record 7" }).first()).toBeVisible();
 });
 
