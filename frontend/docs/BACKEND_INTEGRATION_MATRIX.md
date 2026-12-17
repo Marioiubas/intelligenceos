@@ -5,11 +5,11 @@ The tables in this file are generated from the capability register, `apps/studio
 ## Summary
 
 <!-- BEGIN:generated summary -->
-34 capabilities across five engines:
+35 capabilities across five engines:
 
 | Maturity | Count | Meaning |
 |---|---|---|
-| Live | 14 | Real engine output in live mode, through the control API (`intelos api`) or the CLI bridge. See below for what has been verified against a real workspace and what has not. |
+| Live | 15 | Real engine output in live mode, through the control API (`intelos api`) or the CLI bridge. See below for what has been verified against a real workspace and what has not. |
 | Via bridge | 7 | The engine produces it only through its CLI or files. Where the Studio reads it, it does so through its server bridge; otherwise live mode shows *unavailable*. |
 | Experimental | 2 | Implemented in the engine and labelled experimental there. |
 | Design only | 8 | Designed in the Studio; nothing implements it. Demo mode shows labelled illustrative data; live mode shows *unavailable*. |
@@ -92,7 +92,8 @@ The model server was a stand-in, not a real model. The Playwright suite in `apps
 | Usage and owned share | Live | `/economics` | intelos api GET /api/v1/usage, or the CLI bridge: intelos usage --format json |  |
 | Requests per day | Live | `/economics` | by_day in intelos api GET /api/v1/usage (owned versus elsewhere, refused). The CLI bridge has no per-day series, so the chart is unavailable there. Verified against a real intelos api on 14 Dec 2026 (synthetic workspace) |  |
 | Cost model and routing optimisation | Design only | `/economics` | Needs per-task frontier comparison runs (ROADMAP next #1) |  |
-| Agent Studio | Design only | `/agents` | agent_contract evidence is specified (INTEGRATION_SPEC §7.2) but not built |  |
+| Agent contract evidence | Live | `/agents` | intelos agent check records agent_contract evidence (INTEGRATION_SPEC §7.2); the Studio reads it through intelos api GET /api/v1/records?kind=agent_contract, or the CLI bridge: intelos log --kind agent_contract --format json. Checks recorded traces only; there is no harness that records them yet |  |
+| Agent Studio | Design only | `/agents` | Agent definitions, tools and knowledge are designed here; no agent runtime exists |  |
 | Knowledge Engine | Design only | `/knowledge` | No retrieval component exists in any repository yet |  |
 | Workflow Engine | Design only | `/workflows` | Planned after agents; no runtime exists |  |
 | API keys and SDK | Design only | `/developer` | Gateway token is one env var today; scoped keys are not implemented |  |
@@ -122,7 +123,7 @@ The model server was a stand-in, not a real model. The Playwright suite in `apps
 |---|---|---|---|---|
 | Verification reports | Live | `/evaluations` | report.json via the ledger (intelos ingest codeproof) or CODEPROOF_REPORT |  |
 | Signed report checks | Live | `/evaluations` | check-proof result recorded with each ingest |  |
-| Agent contract checks | Experimental | `/agents` | codeproof eval agent exists; not yet wired into intelos |  |
+| Agent contract checks | Experimental | `/agents` | codeproof eval agent exists; its output is not ingested yet. intelos agent check implements the same contract kinds natively |  |
 
 ### AegisQ
 

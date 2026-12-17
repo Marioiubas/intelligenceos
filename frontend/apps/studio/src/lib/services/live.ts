@@ -4,11 +4,12 @@
  * fabricated value) when an engine is not connected or has no interface.
  */
 import { z } from "zod";
+import { AGENT_CONTRACT_KIND, latestAgentContracts } from "./agent-contracts";
 import type { Engine } from "./capabilities";
 import { STUDIO_WRITE_HEADER, type BackendInfo, type ChatResult, type LedgerQuery, type Sourced, type StudioApi, type UsageDay, type WriteResult } from "./contract";
 import {
   Deployments, LedgerRecord, ModelEntry, NsRunSummary, PolicyStatus, Posture, RouteDecision, Usage, VerifyResult,
-  type AqFinding, type AqReport, type CpReport, type NsRunDetail,
+  type AgentContractEvidence, type AqFinding, type AqReport, type CpReport, type NsRunDetail,
 } from "./schemas";
 
 type BridgeResponse =
@@ -217,6 +218,12 @@ export const liveApi: StudioApi = {
   aqProbes: async () => unavailable("aegisq", "Probe results are read from `aegisq probe -f json` output; no probe file is configured."),
   aqPolicy: async () => unavailable("aegisq", "Policy results are read from `aegisq policy check -f json` output; no policy file is configured."),
 
+  agentContracts: async () => {
+    const [records, posture] = await Promise.all([liveApi.ledger({ kind: AGENT_CONTRACT_KIND, limit: 5000 }), liveApi.posture()]);
+    if (records.source !== "live" || !records.data) return { ...records, data: null } as Sourced<AgentContractEvidence[]>;
+    const data = latestAgentContracts(records.data, posture.source === "live" ? posture.data : null);
+    return { data, source: "live", engine: "intelos", note: `${records.note} (kind ${AGENT_CONTRACT_KIND})`, fetchedAt: records.fetchedAt };
+  },
   agents: async () => unavailable("intelos", "Agent Studio is design-only: no agent runtime exists yet."),
   knowledge: async () => unavailable("intelos", "The Knowledge Engine is design-only: no retrieval component exists yet."),
   workflows: async () => unavailable("intelos", "The Workflow Engine is design-only: no workflow runtime exists yet."),

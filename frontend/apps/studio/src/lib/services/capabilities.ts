@@ -58,7 +58,8 @@ export const CAPABILITIES: Capability[] = [
   { id: "usage", label: "Usage and owned share", engine: "intelos", maturity: "live", route: "/economics", basis: "intelos api GET /api/v1/usage, or the CLI bridge: intelos usage --format json" },
   { id: "usage-daily", label: "Requests per day", engine: "intelos", maturity: "live", route: "/economics", basis: "by_day in intelos api GET /api/v1/usage (owned versus elsewhere, refused). The CLI bridge has no per-day series, so the chart is unavailable there. Verified against a real intelos api on 14 Dec 2026 (synthetic workspace)" },
   { id: "economics", label: "Cost model and routing optimisation", engine: "intelos", maturity: "design-only", route: "/economics", basis: "Needs per-task frontier comparison runs (ROADMAP next #1)" },
-  { id: "agents", label: "Agent Studio", engine: "intelos", maturity: "design-only", route: "/agents", basis: "agent_contract evidence is specified (INTEGRATION_SPEC §7.2) but not built" },
+  { id: "agent-contracts", label: "Agent contract evidence", engine: "intelos", maturity: "live", route: "/agents", basis: "intelos agent check records agent_contract evidence (INTEGRATION_SPEC §7.2); the Studio reads it through intelos api GET /api/v1/records?kind=agent_contract, or the CLI bridge: intelos log --kind agent_contract --format json. Checks recorded traces only; there is no harness that records them yet" },
+  { id: "agents", label: "Agent Studio", engine: "intelos", maturity: "design-only", route: "/agents", basis: "Agent definitions, tools and knowledge are designed here; no agent runtime exists" },
   { id: "knowledge", label: "Knowledge Engine", engine: "intelos", maturity: "design-only", route: "/knowledge", basis: "No retrieval component exists in any repository yet" },
   { id: "workflows", label: "Workflow Engine", engine: "intelos", maturity: "design-only", route: "/workflows", basis: "Planned after agents; no runtime exists" },
   { id: "developer", label: "API keys and SDK", engine: "intelos", maturity: "design-only", route: "/developer", basis: "Gateway token is one env var today; scoped keys are not implemented" },
@@ -79,7 +80,7 @@ export const CAPABILITIES: Capability[] = [
   // CodeProof
   { id: "cp-reports", label: "Verification reports", engine: "codeproof", maturity: "live", route: "/evaluations", basis: "report.json via the ledger (intelos ingest codeproof) or CODEPROOF_REPORT" },
   { id: "cp-signatures", label: "Signed report checks", engine: "codeproof", maturity: "live", route: "/evaluations", basis: "check-proof result recorded with each ingest" },
-  { id: "cp-agent", label: "Agent contract checks", engine: "codeproof", maturity: "experimental", route: "/agents", basis: "codeproof eval agent exists; not yet wired into intelos" },
+  { id: "cp-agent", label: "Agent contract checks", engine: "codeproof", maturity: "experimental", route: "/agents", basis: "codeproof eval agent exists; its output is not ingested yet. intelos agent check implements the same contract kinds natively" },
 
   // AegisQ
   { id: "aq-inventory", label: "Cryptographic inventory (CBOM)", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq scan -f json, read from AEGISQ_REPORT; no API. Starting inventory to verify, not an audit" },

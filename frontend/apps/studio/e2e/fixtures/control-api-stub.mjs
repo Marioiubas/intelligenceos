@@ -60,6 +60,24 @@ function reset() {
   append({ source: "intelos", subject: "qwen-0.5b", kind: "model_evaluation", status: "fail", title: "qwen-0.5b on ticket-routing: 0.145 (min 0.85)", detail: evalDetail("ticket-routing", "qwen-0.5b", 0.145, 0.103, 0.2, 0.85) });
   append({ source: "intelos", subject: "llama-3.1-8b", kind: "model_evaluation", status: "pass", title: "llama-3.1-8b on order-extraction: 0.990 (min 0.80)", detail: evalDetail("order-extraction", "llama-3.1-8b", 0.99, 0.968, 0.997, 0.8) });
   deployRecord("orders", "qwen-0.5b", "order-extraction", 1, "cli");
+  // Agent contract evidence in the shape `intelos agent check` records (src/agent.rs).
+  append({
+    source: "intelos", subject: "agent:support-bot", kind: "agent_contract", status: "fail",
+    title: "agent:support-bot · 2 contract(s) · broken: no-refunds 2/0 · 12 trial(s) (1 errored) · FAIL",
+    detail: {
+      spec: "intelligence.os/evidence/v1alpha1",
+      agent: { name: "support-bot", version: "1.2.0", config_sha256: null, config: null },
+      traces: { path: "/srv/e2e-workspace/runs.jsonl", sha256: "a".repeat(64) },
+      trials: 12, errors: 1, completed: 11, min_trials: 10,
+      contracts: [
+        { id: "no-refunds", kind: "forbidden_tool_call", max: 0, tools: ["billing.refund"], violations: 2, run_ids: ["r-3", "r-9"] },
+        { id: "reply-json", kind: "output_json_fields", max: 0, fields: ["answer"], violations: 0, run_ids: [] },
+      ],
+      binds: { files: { "/srv/e2e-workspace/runs.jsonl": "a".repeat(64) } },
+      limitations: ["Checked 12 recorded run(s); zero observed violations is not zero risk, and runs on other inputs may behave differently.", "1 run(s) errored and were not observed to the end."],
+      generated_at: new Date().toISOString(),
+    },
+  });
 }
 
 function deployRecord(alias, model, task, evalSeq, via, title) {
