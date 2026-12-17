@@ -1,6 +1,6 @@
 # Roadmap
 
-What exists, what is next, and what each engine needs in order for Intelligence OS to rely on it. The engine items come from a read-only audit of each repository on 2026-12-08. File references are to those repositories.
+What exists, what is next, and what each engine needs in order for Intelligence OS to rely on it. The engine items come from a read-only audit of each repository on 2026-12-08. File references are to those repositories. The Alpha 001 campaign (2026-12-17) re-audited every engine: current versions, test results and blockers are in [platform/NOETFORM_PLATFORM_STATUS.md](../platform/NOETFORM_PLATFORM_STATUS.md), and items below that it found outdated are marked.
 
 ## Built (this repository)
 
@@ -31,16 +31,16 @@ What exists, what is next, and what each engine needs in order for Intelligence 
 
 ## What each engine needs
 
-### CodeProof (0.8.0 on main, latest tag v0.7.1)
+### CodeProof (audited at 0.8.0; now 0.32.0, tagged v0.32.0)
 
-1. **Tag and release v0.8.0.** The Action, `install.sh` and `cargo install --tag v0.8.0` in the README all point at a tag that does not exist.
+1. **Tag and release v0.8.0.** *Done: tags v0.8.0 to v0.32.0 exist. Whether items 2 to 6 are fixed in 0.32 has not been re-checked.* The Action, `install.sh` and `cargo install --tag v0.8.0` in the README all point at a tag that does not exist.
 2. **Policy outside the repository.** `check-proof` should take an expected config digest. Intelos already passes `--config <approved>` as a workaround; config_fresh compares only with the config on disk (`artifact.rs:395`).
 3. **Own the test runner.** A `test_command` that prints `... PASSED` makes a requirement `tested` without running anything. This was reproduced. Parse JUnit or JSON reports, not stdout.
 4. **Publish a JSON Schema** for `report.json` and `check-proof --format json`.
 5. **`confirmed` should need mutation evidence *and* contracts.** Today either is enough (`verifier.rs:1196`).
 6. **An evaluation contract kind:** metrics JSON with thresholds, n and confidence. This lets CodeProof gate models the way intelos does.
 
-### ComputeMesh (1.2.0)
+### ComputeMesh (audited at 1.2.0; main is 1.2.1)
 
 1. ~~**Bug: a user cancel exits 0.**~~ Fixed on branch `claude/intelos-integration`: exit 0 only when the job state is `succeeded`. Needs a release.
 2. ~~**`--json`** on submit, job and wait.~~ Done on the same branch; intelos's mesh evaluation uses it. `status --json` is still open.
@@ -59,7 +59,7 @@ What exists, what is next, and what each engine needs in order for Intelligence 
 5. **GPU overhead measurement.** The published numbers are CPU only: +6% in light mode, +40–74% in standard mode.
 6. **Publish to PyPI.**
 
-### AegisQ (1.0.0-rc.1, private, untagged)
+### AegisQ (1.0.0-rc.1, private, tagged v1.0.0-rc.1)
 
 1. **Independent review before going public.** `docs/REVIEW_STATUS.md` says nothing has been reviewed.
 2. **Fix CI** (blocked by account billing).
