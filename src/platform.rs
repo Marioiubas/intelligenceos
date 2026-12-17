@@ -1002,24 +1002,6 @@ pub fn submitted_job(doc: &Value) -> Result<(u64, String)> {
     }
 }
 
-#[cfg(test)]
-mod mesh_json_tests {
-    use super::submitted_job;
-    use serde_json::json;
-
-    #[test]
-    fn reads_versioned_and_legacy_submit_documents() {
-        let v1 = json!({"schema":"computemesh.cli/v1","kind":"submitted","job_id":12,"tasks":2,
-                        "job":{"id":12,"state":"succeeded"}});
-        assert_eq!(submitted_job(&v1).unwrap(), (12, "succeeded".into()));
-        let legacy = json!({"id":7,"state":"cancelled"});
-        assert_eq!(submitted_job(&legacy).unwrap(), (7, "cancelled".into()));
-        let err = json!({"schema":"computemesh.cli/v1","kind":"error","error":"no coordinator"});
-        assert!(submitted_job(&err).is_err());
-        assert!(submitted_job(&json!({"schema":"computemesh.cli/v2","job_id":1})).is_err());
-    }
-}
-
 pub fn eval_mesh(
     ws: &Workspace,
     task: &str,
@@ -1236,4 +1218,22 @@ pub fn eval_mesh(
         }
     }
     Ok(r.record.status.exit_code())
+}
+
+#[cfg(test)]
+mod mesh_json_tests {
+    use super::submitted_job;
+    use serde_json::json;
+
+    #[test]
+    fn reads_versioned_and_legacy_submit_documents() {
+        let v1 = json!({"schema":"computemesh.cli/v1","kind":"submitted","job_id":12,"tasks":2,
+                        "job":{"id":12,"state":"succeeded"}});
+        assert_eq!(submitted_job(&v1).unwrap(), (12, "succeeded".into()));
+        let legacy = json!({"id":7,"state":"cancelled"});
+        assert_eq!(submitted_job(&legacy).unwrap(), (7, "cancelled".into()));
+        let err = json!({"schema":"computemesh.cli/v1","kind":"error","error":"no coordinator"});
+        assert!(submitted_job(&err).is_err());
+        assert!(submitted_job(&json!({"schema":"computemesh.cli/v2","job_id":1})).is_err());
+    }
 }
