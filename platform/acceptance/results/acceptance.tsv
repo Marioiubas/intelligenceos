@@ -1,0 +1,13 @@
+case	result	evidence
+stale-evidence	PASS	deploy refused: refused: not deploying m for t: evaluation #2 is stale: bound input /tmp/alpha001-acc.5IqMa7/fresh/data/eval.jsonl changed since it was recorded 
+wrong-model-identity	PASS	deploy refused under an approved policy: refused: not deploying m for t: evaluation #3 was of different weights (74a4da8c9fdb…), pinned ffffffffffff… 
+policy-substitution	PASS	gateway did not serve (HTTP 000); /home/user/intelligenceos/platform/acceptance/results/policy-status.txt:  NOT APPROVED: intelos.toml changed since the approval in record #22 (policy changed)
+/
+unauthorized-tool-call	PASS	agent check exit 1, violating run r2 named
+cancelled-workload	PASS	wait on a cancelled job exits 2
+cancelled-workload-released-1.2.1	FAIL	wait on a cancelled job exits 0, so a script would treat it as success
+duplicate-job-attempt	PASS	same request id returned job 1 twice; one job exists
+invalid-artifact	PASS	ledger edited past its append-only trigger fails verify (exit 1); envelope with an unknown field refused (exit 2)
+isolation-unavailable	PASS	broker exit 125, state refused, workload did not run
+isolation-unavailable-computemesh	MISSING	ComputeMesh broker backend is unmerged (draft PR #9); not in the lock
+holdout-quality	PASS	recorded #2: logistics-extract · selected · json_fields 0.967 [0.917, 0.987] vs ≥ 0.8 · n=120 · PASS
