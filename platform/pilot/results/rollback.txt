@@ -1,0 +1,1 @@
+recorded #25: deploy logistics → qwen05-lora for logistics-extract (rollback from qwen05-lora-v2, #24)

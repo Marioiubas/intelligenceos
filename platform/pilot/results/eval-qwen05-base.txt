@@ -1,0 +1,4 @@
+evaluating qwen05-base on logistics-extract (120 items, owned via srv-base) ...
+recorded #4: logistics-extract · qwen05-base · json_fields 0.708 [0.622, 0.782] vs ≥ 0.8 · n=120 · FAIL
+  p50 latency 1091 ms
+  fail: even the upper bound is below min_score

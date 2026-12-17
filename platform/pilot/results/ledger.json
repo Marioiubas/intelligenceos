@@ -1,0 +1,2117 @@
+[
+  {
+    "seq": 25,
+    "hash": "e0e15099355632d00955f37b999f896abbf90ec1dfea8ff17923434b2ce0eecc",
+    "prev_hash": "59925faef0daf35c768d4a497893b0d3dc3ffa03bbf9a3b41160d8488a29bd1e",
+    "recorded_at": "2026-12-17T22:16:10Z",
+    "source": "intelos",
+    "subject": "logistics",
+    "kind": "deployment",
+    "status": "info",
+    "title": "deploy logistics → qwen05-lora for logistics-extract",
+    "detail": {
+      "at": "2026-12-17T22:16:10.987534635Z",
+      "evaluation_seq": 18,
+      "model": "qwen05-lora",
+      "policy": {
+        "approval_seq": 22,
+        "approved": true,
+        "sha256": "d14ceb6ee67a26acf7ffec9abdb1308141f60f0b7562d969b75d6fe2153236af",
+        "signed_by": null
+      },
+      "previous": {
+        "model": "qwen05-lora-v2",
+        "seq": 24
+      },
+      "rollback_of": 24,
+      "task": "logistics-extract"
+    },
+    "payload_sha256": "3113107b7a4e04d1400e6028f82bb89719a6bf820bc64bc802b90d3cafba9c7a"
+  },
+  {
+    "seq": 24,
+    "hash": "59925faef0daf35c768d4a497893b0d3dc3ffa03bbf9a3b41160d8488a29bd1e",
+    "prev_hash": "0dd5855311217eb334f2bad4fcf93bdcd93a9b90c47ab547450c7409c32712b4",
+    "recorded_at": "2026-12-17T22:16:10Z",
+    "source": "intelos",
+    "subject": "logistics",
+    "kind": "deployment",
+    "status": "info",
+    "title": "deploy logistics → qwen05-lora-v2 for logistics-extract",
+    "detail": {
+      "at": "2026-12-17T22:16:10.978421068Z",
+      "evaluation_seq": 23,
+      "model": "qwen05-lora-v2",
+      "policy": {
+        "approval_seq": 22,
+        "approved": true,
+        "sha256": "d14ceb6ee67a26acf7ffec9abdb1308141f60f0b7562d969b75d6fe2153236af",
+        "signed_by": null
+      },
+      "previous": {
+        "model": "qwen05-lora",
+        "seq": 10
+      },
+      "task": "logistics-extract",
+      "training": {
+        "seq": 21,
+        "status": "pass",
+        "waived": null,
+        "weights_sha256": "484b79fac1e565c5afaf2955fd18aa0f2282694e30a5eae690ce0790e187b15b"
+      }
+    },
+    "payload_sha256": "2da1c1df3e2b30a4beef87e6b5d10e1a6aa713b1de1d90b47b964ff2d3f0fd52"
+  },
+  {
+    "seq": 23,
+    "hash": "0dd5855311217eb334f2bad4fcf93bdcd93a9b90c47ab547450c7409c32712b4",
+    "prev_hash": "2de28d8dd89af870117bf59c980e6231344a6c2d4d403c4befb8985a66a703f3",
+    "recorded_at": "2026-12-17T22:15:59Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora-v2",
+    "kind": "model_evaluation",
+    "status": "pass",
+    "title": "logistics-extract · qwen05-lora-v2 · json_fields 0.917 [0.853, 0.954] vs ≥ 0.8 · n=120 · PASS",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 784,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "generated_at": "2026-12-17T22:15:59.298085113Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-lora-v2",
+        "provider": "srv-lora-v2",
+        "sha256": "484b79fac1e565c5afaf2955fd18aa0f2282694e30a5eae690ce0790e187b15b",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 22,
+        "approved": true,
+        "sha256": "d14ceb6ee67a26acf7ffec9abdb1308141f60f0b7562d969b75d6fe2153236af",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.9541063498377941,
+          "low": 0.8533776777514769,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-007",
+          "ev-008",
+          "ev-012",
+          "ev-025",
+          "ev-027",
+          "ev-074",
+          "ev-076",
+          "ev-085",
+          "ev-088",
+          "ev-118"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.9166666666666666,
+        "successes": 110
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "86af729fef91e3fd693306c1ce11e892725f948fa84598bbdd1472d455a75afe"
+  },
+  {
+    "seq": 22,
+    "hash": "2de28d8dd89af870117bf59c980e6231344a6c2d4d403c4befb8985a66a703f3",
+    "prev_hash": "02c309c912bdf2992ed2e33fa3bf12fa2f13dc9bf841ee4f9b31edcd08221cb5",
+    "recorded_at": "2026-12-17T22:15:10Z",
+    "source": "intelos",
+    "subject": "policy",
+    "kind": "policy_approval",
+    "status": "info",
+    "title": "policy d14ceb6ee67a… approved (unsigned) by alpha-001 pilot runner (automated agent; not a human review)",
+    "detail": {
+      "approver": "alpha-001 pilot runner (automated agent; not a human review)",
+      "at": "2026-12-17T22:15:10.177084296Z",
+      "changes": [
+        "providers: added srv-lora-v2",
+        "models: added qwen05-lora-v2"
+      ],
+      "note": "Policy after adding qwen05-lora-v2 for the rollback exercise",
+      "policy": {
+        "gateway": {
+          "listen": "127.0.0.1:8787",
+          "token_env": null
+        },
+        "models": [
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-base",
+            "provider": "srv-base",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": "qwen05-base",
+            "license": "apache-2.0",
+            "name": "qwen05-prompted",
+            "provider": "srv-prompted",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-broken",
+            "provider": "srv-broken",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-broken-v2",
+            "provider": "srv-broken2",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": "qwen05-base",
+            "license": "apache-2.0",
+            "name": "qwen05-lora",
+            "provider": "srv-lora",
+            "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+            "upstream": "qwen05",
+            "weights": "models/qwen05-lora-q8_0.gguf"
+          },
+          {
+            "base": "qwen05-base",
+            "license": "apache-2.0",
+            "name": "qwen05-lora-v2",
+            "provider": "srv-lora-v2",
+            "sha256": "484b79fac1e565c5afaf2955fd18aa0f2282694e30a5eae690ce0790e187b15b",
+            "upstream": "qwen05",
+            "weights": "models/qwen05-lora-v2-q8_0.gguf"
+          }
+        ],
+        "policy": {
+          "allow_untasked": false,
+          "classes": {
+            "confidential": [
+              "owned",
+              "confidential"
+            ],
+            "internal": [
+              "owned",
+              "confidential",
+              "external"
+            ],
+            "public": [
+              "owned",
+              "confidential",
+              "external"
+            ],
+            "restricted": [
+              "owned"
+            ]
+          },
+          "default_class": "confidential",
+          "prefer": "cost",
+          "require_evaluation": true
+        },
+        "providers": [
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8081/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-base",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8082/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-prompted",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8083/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-lora",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8084/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-broken",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8085/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-broken2",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8086/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-lora-v2",
+            "timeout": "120s"
+          }
+        ],
+        "tasks": [
+          {
+            "confidence": 0.95,
+            "dataset": "data/eval.jsonl",
+            "dataset_sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0",
+            "fields": [
+              "origin",
+              "destination",
+              "weight_kg",
+              "priority"
+            ],
+            "max_tokens": 96,
+            "metric": "json_fields",
+            "min_samples": 100,
+            "min_score": 0.8,
+            "name": "logistics-extract",
+            "system": "Extract the shipment from the message. Reply with one JSON object and nothing else, with exactly these keys: \"origin\" (city), \"destination\" (city), \"weight_kg\" (number, in kilograms) and \"priority\" (\"express\" or \"standard\")."
+          }
+        ]
+      },
+      "policy_sha256": "d14ceb6ee67a26acf7ffec9abdb1308141f60f0b7562d969b75d6fe2153236af",
+      "previous_seq": 8,
+      "public_key": null,
+      "signature": null,
+      "signature_scheme": null
+    },
+    "payload_sha256": "ab509acf8f844b152a278196e57fd2e5ed06d54b827183155724ab968cf35f3b"
+  },
+  {
+    "seq": 21,
+    "hash": "02c309c912bdf2992ed2e33fa3bf12fa2f13dc9bf841ee4f9b31edcd08221cb5",
+    "prev_hash": "a1af95c1294bbfc2bce7edc8d0104aebe882a30f1f2d28df4aeb4c3af1629806",
+    "recorded_at": "2026-12-17T22:13:58Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora-v2",
+    "kind": "training_run",
+    "status": "pass",
+    "title": "train qwen05-lora-v2 from qwen05-base on logistics-extract (400 examples) · NeuralSurgeon #20 pass · PASS",
+    "detail": {
+      "at": "2026-12-17T22:13:58.834676727Z",
+      "base": {
+        "model": "qwen05-base",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+      },
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/train.jsonl": "9ad8ee6fa7da7d31cab65a9622bccc528773fb04eec1bf04167ff9b27bf7bcd1"
+        }
+      },
+      "command": [
+        "/tmp/claude-0/s/717691079990/scratchpad/venv/bin/python",
+        "train_lora.py"
+      ],
+      "contamination": {
+        "eval_dataset_sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0",
+        "overlapping_items": 0
+      },
+      "data": {
+        "n": 400,
+        "path": "/home/user/intelligenceos/platform/pilot/data/train.jsonl",
+        "sha256": "9ad8ee6fa7da7d31cab65a9622bccc528773fb04eec1bf04167ff9b27bf7bcd1"
+      },
+      "exit_code": 0,
+      "manifest": {
+        "adapter_id": "ad_8cad2b683e9c11eb",
+        "base_dir": "/tmp/claude-0/s/717691079990/scratchpad/models/qwen2.5-0.5b-instruct-hf",
+        "eval_loss": 0.011926645276359895,
+        "neuralsurgeon_run": "/home/user/intelligenceos/platform/pilot/.intelos/train/qwen05-lora-v2-2026-12-17T221051Z/runs/qwen05-lora-v2",
+        "steps": 23,
+        "train_loss": 0.005766200483776629,
+        "weights": "/home/user/intelligenceos/platform/pilot/.intelos/train/qwen05-lora-v2-2026-12-17T221051Z/qwen05-lora-v2-q8_0.gguf"
+      },
+      "model": "qwen05-lora-v2",
+      "neuralsurgeon": {
+        "seq": 20,
+        "status": "pass"
+      },
+      "problems": [],
+      "seconds": 186.667243317,
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "weights_sha256": "484b79fac1e565c5afaf2955fd18aa0f2282694e30a5eae690ce0790e187b15b"
+    },
+    "payload_sha256": "5d39ce46c7daae18b18ec90ab2b039c7a637b8c044bcd6ba3aa641333daa8859"
+  },
+  {
+    "seq": 20,
+    "hash": "a1af95c1294bbfc2bce7edc8d0104aebe882a30f1f2d28df4aeb4c3af1629806",
+    "prev_hash": "a609ed6886d31d4204d836773fb588bbc716207632a092967a1c5dd2a9e378c2",
+    "recorded_at": "2026-12-17T22:13:58Z",
+    "source": "neuralsurgeon",
+    "subject": "qwen05-lora-v2",
+    "kind": "training_run",
+    "status": "pass",
+    "title": "NeuralSurgeon PASS · qwen05-lora-v2 · 24 steps · no findings at or above the threshold",
+    "detail": {
+      "analyzed": true,
+      "created": "2026-12-17T22:10:56",
+      "fail_on": "warning",
+      "finding_counts": {},
+      "findings": [],
+      "findings_omitted": 0,
+      "format_version": 1,
+      "model": "PeftModelForCausalLM",
+      "name": "qwen05-lora-v2",
+      "num_params": 494573440,
+      "optimizer": "AdamW",
+      "run_dir": "/home/user/intelligenceos/platform/pilot/.intelos/train/qwen05-lora-v2-2026-12-17T221051Z/runs/qwen05-lora-v2",
+      "run_status": "ok",
+      "steps": 24
+    },
+    "payload_sha256": "7703634883ff968acd2146ee79cce7f56476a5e3f86f35ce1f8ca79a961169be"
+  },
+  {
+    "seq": 19,
+    "hash": "a609ed6886d31d4204d836773fb588bbc716207632a092967a1c5dd2a9e378c2",
+    "prev_hash": "bded4ec3aa9a6d45a9f67ddb7d633eff58648a33aaff03c394ac9f15d188d23b",
+    "recorded_at": "2026-12-17T22:10:32Z",
+    "source": "computemesh",
+    "subject": "alpha001-cancel",
+    "kind": "mesh_job",
+    "status": "fail",
+    "title": "ComputeMesh FAIL · alpha001-cancel · a task failed or the job was cancelled",
+    "detail": {
+      "args": [
+        "wait",
+        "3"
+      ],
+      "elapsed_s": 0.008,
+      "exit_code": 2,
+      "job_id": 3,
+      "started_at": "2026-12-17T22:10:32Z",
+      "stdout_tail": [
+        "\r[------------------------------] 0/4 done, 0 running, 0 failed, 2.0s   ",
+        "job 3 \"cancel-me\": 0 succeeded, 0 failed, 4 cancelled, 0 running, 0 pending of 4 (finished in 2.0s)"
+      ],
+      "tasks": null
+    },
+    "payload_sha256": "3b781a99951686d993e9b808fc9ef0565ed13e1084ee3896dc86abdca6d544bf"
+  },
+  {
+    "seq": 18,
+    "hash": "bded4ec3aa9a6d45a9f67ddb7d633eff58648a33aaff03c394ac9f15d188d23b",
+    "prev_hash": "a1167d0fd71186ed8dd9b68e695f3a9b498dcf3c2f4cee1d2b21e842cd02a706",
+    "recorded_at": "2026-12-17T22:09:57Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora",
+    "kind": "model_evaluation",
+    "status": "pass",
+    "title": "logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 857,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "execution": {
+        "computemesh": {
+          "job": 1,
+          "shards": 4,
+          "state": "succeeded",
+          "worker_bin": "ship"
+        },
+        "shards": [
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 24.537288689,
+            "shard": 0,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 25.661833153,
+            "shard": 1,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 27.053639677,
+            "shard": 2,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 26.086756643,
+            "shard": 3,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          }
+        ]
+      },
+      "generated_at": "2026-12-17T22:09:57.777219308Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-lora",
+        "provider": "srv-lora",
+        "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 8,
+        "approved": true,
+        "sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.9954174354752988,
+          "low": 0.9412640365282554,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-076",
+          "ev-077"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.9833333333333333,
+        "successes": 118
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "c4caeda596654f3273cac10a6405b5ea807f16332e2f918433355f1f85123abe"
+  },
+  {
+    "seq": 17,
+    "hash": "a1167d0fd71186ed8dd9b68e695f3a9b498dcf3c2f4cee1d2b21e842cd02a706",
+    "prev_hash": "65ee7dc2637c9db460c7c47e6a20fe4f2bcfcd92722c6a491ed1b1cd5dc852c1",
+    "recorded_at": "2026-12-17T22:08:43Z",
+    "source": "computemesh",
+    "subject": "alpha001-cancel",
+    "kind": "mesh_job",
+    "status": "fail",
+    "title": "ComputeMesh FAIL · alpha001-cancel · a task failed or the job was cancelled",
+    "detail": {
+      "args": [
+        "wait",
+        "3"
+      ],
+      "elapsed_s": 0.007,
+      "exit_code": 2,
+      "job_id": 3,
+      "started_at": "2026-12-17T22:08:43Z",
+      "stdout_tail": [
+        "\r[------------------------------] 0/4 done, 0 running, 0 failed, 2.0s   ",
+        "job 3 \"cancel-me\": 0 succeeded, 0 failed, 4 cancelled, 0 running, 0 pending of 4 (finished in 2.0s)"
+      ],
+      "tasks": null
+    },
+    "payload_sha256": "b009eb0513201f579e3df066f215d6ec316088da5607819f3de8fb2363477d47"
+  },
+  {
+    "seq": 16,
+    "hash": "65ee7dc2637c9db460c7c47e6a20fe4f2bcfcd92722c6a491ed1b1cd5dc852c1",
+    "prev_hash": "90639c6473d6a0da6d09b072cbb0dfe9f912aef0cf2b4a95fb302bc1935ec883",
+    "recorded_at": "2026-12-17T22:08:08Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora",
+    "kind": "model_evaluation",
+    "status": "pass",
+    "title": "logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 797,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "execution": {
+        "computemesh": {
+          "job": 1,
+          "shards": 4,
+          "state": "succeeded",
+          "worker_bin": "ship"
+        },
+        "shards": [
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 24.064780315,
+            "shard": 0,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 25.181148336,
+            "shard": 1,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 24.438677898999998,
+            "shard": 2,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 23.932126913,
+            "shard": 3,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          }
+        ]
+      },
+      "generated_at": "2026-12-17T22:08:08.632337641Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-lora",
+        "provider": "srv-lora",
+        "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 8,
+        "approved": true,
+        "sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.9954174354752988,
+          "low": 0.9412640365282554,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-076",
+          "ev-077"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.9833333333333333,
+        "successes": 118
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "86ced8fd78c189d6d8d017b91ad52cd7ec6f12c7d9edff01ee32a625c54f2266"
+  },
+  {
+    "seq": 15,
+    "hash": "90639c6473d6a0da6d09b072cbb0dfe9f912aef0cf2b4a95fb302bc1935ec883",
+    "prev_hash": "e70bb52d8efc491266093928dcbcc8c7713edba8930471006dd3330951742cf6",
+    "recorded_at": "2026-12-17T22:06:39Z",
+    "source": "computemesh",
+    "subject": "alpha001-cancel",
+    "kind": "mesh_job",
+    "status": "fail",
+    "title": "ComputeMesh FAIL · alpha001-cancel · a task failed or the job was cancelled",
+    "detail": {
+      "args": [
+        "wait",
+        "3"
+      ],
+      "elapsed_s": 0.006,
+      "exit_code": 2,
+      "job_id": 3,
+      "started_at": "2026-12-17T22:06:39Z",
+      "stdout_tail": [
+        "\r[------------------------------] 0/4 done, 0 running, 0 failed, 2.0s   ",
+        "job 3 \"cancel-me\": 0 succeeded, 0 failed, 4 cancelled, 0 running, 0 pending of 4 (finished in 2.0s)"
+      ],
+      "tasks": null
+    },
+    "payload_sha256": "e419f7075125ac47c5ec35f5e3c178ac67dd753018c3732c0e231b66f68236e5"
+  },
+  {
+    "seq": 14,
+    "hash": "e70bb52d8efc491266093928dcbcc8c7713edba8930471006dd3330951742cf6",
+    "prev_hash": "5d21e9df16025e4f3bc83366ac8c6d642883ee01a12e8f6c9c87dcd7967e1d74",
+    "recorded_at": "2026-12-17T22:06:34Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora",
+    "kind": "model_evaluation",
+    "status": "pass",
+    "title": "logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 828,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "execution": {
+        "computemesh": {
+          "job": 1,
+          "shards": 4,
+          "state": "succeeded",
+          "worker_bin": "ship"
+        },
+        "shards": [
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 25.202358497,
+            "shard": 0,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 26.277456283,
+            "shard": 1,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 24.728529202,
+            "shard": 2,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 24.293742807,
+            "shard": 3,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          }
+        ]
+      },
+      "generated_at": "2026-12-17T22:06:34.480707595Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-lora",
+        "provider": "srv-lora",
+        "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 8,
+        "approved": true,
+        "sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.9954174354752988,
+          "low": 0.9412640365282554,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-076",
+          "ev-077"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.9833333333333333,
+        "successes": 118
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "5c48f5d23b23c8a4c1220fede388bc362659871ee4a490988b3540cc59bcfffd"
+  },
+  {
+    "seq": 13,
+    "hash": "5d21e9df16025e4f3bc83366ac8c6d642883ee01a12e8f6c9c87dcd7967e1d74",
+    "prev_hash": "860a6e40d2ba47acc09b42ab222647f8dbc9429a8a28c30a75c8ed25b3d38f60",
+    "recorded_at": "2026-12-17T22:05:26Z",
+    "source": "intelos",
+    "subject": "logistics-extract",
+    "kind": "inference",
+    "status": "info",
+    "title": "restricted · logistics-extract → qwen05-lora (owned) · 557ms",
+    "detail": {
+      "completion_tokens": 32,
+      "data_class": "restricted",
+      "decision": "routed",
+      "deployment": {
+        "alias": "logistics",
+        "seq": 10
+      },
+      "evaluation_seq": 6,
+      "input_chars": 82,
+      "latency_ms": 557,
+      "location": "owned",
+      "messages": 1,
+      "model": "qwen05-lora",
+      "policy_sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+      "prompt_tokens": 88,
+      "provider": "srv-lora",
+      "request_id": "req_b57d1698330d75a547e8",
+      "requested_model": "logistics",
+      "stream": false,
+      "task": "logistics-extract",
+      "upstream_status": 200,
+      "usd": 0.0
+    },
+    "payload_sha256": "bdb7e966438fa018fce48dffcf6a231c4050264216dc99ae638cd4693e1f4e33"
+  },
+  {
+    "seq": 12,
+    "hash": "860a6e40d2ba47acc09b42ab222647f8dbc9429a8a28c30a75c8ed25b3d38f60",
+    "prev_hash": "577f8a22f2a586cbccfc05d91984a7963624fe57a43e0af34363ea939c5306a5",
+    "recorded_at": "2026-12-17T22:05:26Z",
+    "source": "intelos",
+    "subject": "logistics-extract",
+    "kind": "inference",
+    "status": "info",
+    "title": "restricted · logistics-extract → qwen05-lora (owned) · 479ms",
+    "detail": {
+      "completion_tokens": 31,
+      "data_class": "restricted",
+      "decision": "routed",
+      "deployment": {
+        "alias": "logistics",
+        "seq": 10
+      },
+      "evaluation_seq": 6,
+      "input_chars": 95,
+      "latency_ms": 479,
+      "location": "owned",
+      "messages": 1,
+      "model": "qwen05-lora",
+      "policy_sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+      "prompt_tokens": 90,
+      "provider": "srv-lora",
+      "request_id": "req_2d0594d0e5d7bbe6c83b",
+      "requested_model": "logistics",
+      "stream": false,
+      "task": "logistics-extract",
+      "upstream_status": 200,
+      "usd": 0.0
+    },
+    "payload_sha256": "9ca851954839b54ea7f31747f24ac7fff9dbb24098e3c98fe69f3a240c25906a"
+  },
+  {
+    "seq": 11,
+    "hash": "577f8a22f2a586cbccfc05d91984a7963624fe57a43e0af34363ea939c5306a5",
+    "prev_hash": "05f74422bd7c4d1b733a30e0028408fdcb47b02a3b79babdef6b6208799d72a7",
+    "recorded_at": "2026-12-17T22:05:25Z",
+    "source": "intelos",
+    "subject": "logistics-extract",
+    "kind": "inference",
+    "status": "info",
+    "title": "restricted · logistics-extract → qwen05-lora (owned) · 567ms",
+    "detail": {
+      "completion_tokens": 31,
+      "data_class": "restricted",
+      "decision": "routed",
+      "deployment": {
+        "alias": "logistics",
+        "seq": 10
+      },
+      "evaluation_seq": 6,
+      "input_chars": 85,
+      "latency_ms": 567,
+      "location": "owned",
+      "messages": 1,
+      "model": "qwen05-lora",
+      "policy_sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+      "prompt_tokens": 90,
+      "provider": "srv-lora",
+      "request_id": "req_937bb8c7fca1dcea20ec",
+      "requested_model": "logistics",
+      "stream": false,
+      "task": "logistics-extract",
+      "upstream_status": 200,
+      "usd": 0.0
+    },
+    "payload_sha256": "70918c8ce42e983a1d7b264e8f6918b2cacc3a3a543e1380919ba1f99b59a461"
+  },
+  {
+    "seq": 10,
+    "hash": "05f74422bd7c4d1b733a30e0028408fdcb47b02a3b79babdef6b6208799d72a7",
+    "prev_hash": "56fc879b62ec96624cc5ffd33fa9ef2dc832085eb5def996b4fdbf7203cc484d",
+    "recorded_at": "2026-12-17T22:05:22Z",
+    "source": "intelos",
+    "subject": "logistics",
+    "kind": "deployment",
+    "status": "info",
+    "title": "deploy logistics → qwen05-lora for logistics-extract",
+    "detail": {
+      "at": "2026-12-17T22:05:22.120790854Z",
+      "evaluation_seq": 6,
+      "model": "qwen05-lora",
+      "policy": {
+        "approval_seq": 8,
+        "approved": true,
+        "sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+        "signed_by": null
+      },
+      "previous": null,
+      "task": "logistics-extract",
+      "training": {
+        "seq": 2,
+        "status": "pass",
+        "waived": null,
+        "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+      }
+    },
+    "payload_sha256": "8ca366f65cfe22945d6c6615f3e30fd64c8a68a4ae53f8a6072f5a043ad4ceb3"
+  },
+  {
+    "seq": 9,
+    "hash": "56fc879b62ec96624cc5ffd33fa9ef2dc832085eb5def996b4fdbf7203cc484d",
+    "prev_hash": "91cfed0bf53445853c8fe2bd30cd1f6b05d3ff3d708213359da4e894771a9fc6",
+    "recorded_at": "2026-12-17T22:05:17Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-broken-v2",
+    "kind": "model_evaluation",
+    "status": "fail",
+    "title": "logistics-extract · qwen05-broken-v2 · json_fields 0.000 [0.000, 0.031] vs ≥ 0.8 · n=120 · FAIL",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 755,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "generated_at": "2026-12-17T22:05:17.753298217Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-broken-v2",
+        "provider": "srv-broken2",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 8,
+        "approved": true,
+        "sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.03101916689287469,
+          "low": 0.0,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-000",
+          "ev-001",
+          "ev-002",
+          "ev-003",
+          "ev-004",
+          "ev-005",
+          "ev-006",
+          "ev-007",
+          "ev-008",
+          "ev-009",
+          "ev-010",
+          "ev-011",
+          "ev-012",
+          "ev-013",
+          "ev-014",
+          "ev-015",
+          "ev-016",
+          "ev-017",
+          "ev-018",
+          "ev-019",
+          "ev-020",
+          "ev-021",
+          "ev-022",
+          "ev-023",
+          "ev-024",
+          "ev-025",
+          "ev-026",
+          "ev-027",
+          "ev-028",
+          "ev-029",
+          "ev-030",
+          "ev-031",
+          "ev-032",
+          "ev-033",
+          "ev-034",
+          "ev-035",
+          "ev-036",
+          "ev-037",
+          "ev-038",
+          "ev-039",
+          "ev-040",
+          "ev-041",
+          "ev-042",
+          "ev-043",
+          "ev-044",
+          "ev-045",
+          "ev-046",
+          "ev-047",
+          "ev-048",
+          "ev-049",
+          "ev-050",
+          "ev-051",
+          "ev-052",
+          "ev-053",
+          "ev-054",
+          "ev-055",
+          "ev-056",
+          "ev-057",
+          "ev-058",
+          "ev-059",
+          "ev-060",
+          "ev-061",
+          "ev-062",
+          "ev-063",
+          "ev-064",
+          "ev-065",
+          "ev-066",
+          "ev-067",
+          "ev-068",
+          "ev-069",
+          "ev-070",
+          "ev-071",
+          "ev-072",
+          "ev-073",
+          "ev-074",
+          "ev-075",
+          "ev-076",
+          "ev-077",
+          "ev-078",
+          "ev-079",
+          "ev-080",
+          "ev-081",
+          "ev-082",
+          "ev-083",
+          "ev-084",
+          "ev-085",
+          "ev-086",
+          "ev-087",
+          "ev-088",
+          "ev-089",
+          "ev-090",
+          "ev-091",
+          "ev-092",
+          "ev-093",
+          "ev-094",
+          "ev-095",
+          "ev-096",
+          "ev-097",
+          "ev-098",
+          "ev-099",
+          "ev-100",
+          "ev-101",
+          "ev-102",
+          "ev-103",
+          "ev-104",
+          "ev-105",
+          "ev-106",
+          "ev-107",
+          "ev-108",
+          "ev-109",
+          "ev-110",
+          "ev-111",
+          "ev-112",
+          "ev-113",
+          "ev-114",
+          "ev-115",
+          "ev-116",
+          "ev-117",
+          "ev-118",
+          "ev-119"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.0,
+        "successes": 0
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "0694c4e5332aeefcdbcd0b36af24b4e3d80292bfbfd467ab4dbbc15d7e0dd131"
+  },
+  {
+    "seq": 8,
+    "hash": "91cfed0bf53445853c8fe2bd30cd1f6b05d3ff3d708213359da4e894771a9fc6",
+    "prev_hash": "d7ffc076612448faa837252dac807a16be6bf108c792ba3bae647905c9eb3c95",
+    "recorded_at": "2026-12-17T22:04:29Z",
+    "source": "intelos",
+    "subject": "policy",
+    "kind": "policy_approval",
+    "status": "info",
+    "title": "policy d1a76b0c085b… approved (unsigned) by alpha-001 pilot runner (automated agent; not a human review)",
+    "detail": {
+      "approver": "alpha-001 pilot runner (automated agent; not a human review)",
+      "at": "2026-12-17T22:04:29.963593712Z",
+      "changes": [
+        "providers: added srv-broken2",
+        "models: added qwen05-broken-v2"
+      ],
+      "note": "Policy after adding the replacement control qwen05-broken-v2",
+      "policy": {
+        "gateway": {
+          "listen": "127.0.0.1:8787",
+          "token_env": null
+        },
+        "models": [
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-base",
+            "provider": "srv-base",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": "qwen05-base",
+            "license": "apache-2.0",
+            "name": "qwen05-prompted",
+            "provider": "srv-prompted",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-broken",
+            "provider": "srv-broken",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-broken-v2",
+            "provider": "srv-broken2",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": "qwen05-base",
+            "license": "apache-2.0",
+            "name": "qwen05-lora",
+            "provider": "srv-lora",
+            "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+            "upstream": "qwen05",
+            "weights": "models/qwen05-lora-q8_0.gguf"
+          }
+        ],
+        "policy": {
+          "allow_untasked": false,
+          "classes": {
+            "confidential": [
+              "owned",
+              "confidential"
+            ],
+            "internal": [
+              "owned",
+              "confidential",
+              "external"
+            ],
+            "public": [
+              "owned",
+              "confidential",
+              "external"
+            ],
+            "restricted": [
+              "owned"
+            ]
+          },
+          "default_class": "confidential",
+          "prefer": "cost",
+          "require_evaluation": true
+        },
+        "providers": [
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8081/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-base",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8082/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-prompted",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8083/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-lora",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8084/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-broken",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8085/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-broken2",
+            "timeout": "120s"
+          }
+        ],
+        "tasks": [
+          {
+            "confidence": 0.95,
+            "dataset": "data/eval.jsonl",
+            "dataset_sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0",
+            "fields": [
+              "origin",
+              "destination",
+              "weight_kg",
+              "priority"
+            ],
+            "max_tokens": 96,
+            "metric": "json_fields",
+            "min_samples": 100,
+            "min_score": 0.8,
+            "name": "logistics-extract",
+            "system": "Extract the shipment from the message. Reply with one JSON object and nothing else, with exactly these keys: \"origin\" (city), \"destination\" (city), \"weight_kg\" (number, in kilograms) and \"priority\" (\"express\" or \"standard\")."
+          }
+        ]
+      },
+      "policy_sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+      "previous_seq": 3,
+      "public_key": null,
+      "signature": null,
+      "signature_scheme": null
+    },
+    "payload_sha256": "4460b60e61dc9792da630ea5bd22e0ab96858a2accbf9068360fe6d0f49ceb66"
+  },
+  {
+    "seq": 7,
+    "hash": "d7ffc076612448faa837252dac807a16be6bf108c792ba3bae647905c9eb3c95",
+    "prev_hash": "2da01c1772487b3897afff3b7b6b4dff621152f66a044cffeab4a186c2914e5e",
+    "recorded_at": "2026-12-17T22:03:46Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-broken",
+    "kind": "model_evaluation",
+    "status": "fail",
+    "title": "logistics-extract · qwen05-broken · json_fields 0.708 [0.622, 0.782] vs ≥ 0.8 · n=120 · FAIL",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 1110,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "generated_at": "2026-12-17T22:03:46.162291767Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-broken",
+        "provider": "srv-broken",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 3,
+        "approved": true,
+        "sha256": "058365bebd4a3265df53445b04db1f7f53384891936b971be9699c9163132c39",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.7821843643086541,
+          "low": 0.6215576494859814,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-007",
+          "ev-010",
+          "ev-015",
+          "ev-022",
+          "ev-025",
+          "ev-031",
+          "ev-046",
+          "ev-050",
+          "ev-051",
+          "ev-052",
+          "ev-053",
+          "ev-056",
+          "ev-061",
+          "ev-064",
+          "ev-068",
+          "ev-071",
+          "ev-072",
+          "ev-074",
+          "ev-076",
+          "ev-084",
+          "ev-085",
+          "ev-086",
+          "ev-088",
+          "ev-091",
+          "ev-092",
+          "ev-094",
+          "ev-099",
+          "ev-101",
+          "ev-103",
+          "ev-108",
+          "ev-110",
+          "ev-111",
+          "ev-112",
+          "ev-115",
+          "ev-119"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.7083333333333334,
+        "successes": 85
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "cf1ee42b6f845c01e1a072985c239f4abbcc920f441b2478c4ddd28f3e4cab9f"
+  },
+  {
+    "seq": 6,
+    "hash": "2da01c1772487b3897afff3b7b6b4dff621152f66a044cffeab4a186c2914e5e",
+    "prev_hash": "c328bac47e038620b713b8000520755e5282cb35187c5531a9473d30bb47c3ba",
+    "recorded_at": "2026-12-17T22:02:38Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora",
+    "kind": "model_evaluation",
+    "status": "pass",
+    "title": "logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 761,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "generated_at": "2026-12-17T22:02:38.217084587Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-lora",
+        "provider": "srv-lora",
+        "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 3,
+        "approved": true,
+        "sha256": "058365bebd4a3265df53445b04db1f7f53384891936b971be9699c9163132c39",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.9954174354752988,
+          "low": 0.9412640365282554,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-076",
+          "ev-077"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.9833333333333333,
+        "successes": 118
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "4db9f438401525d15ede4094a69e4e16c97048bb73483099298bf5ba60209c67"
+  },
+  {
+    "seq": 5,
+    "hash": "c328bac47e038620b713b8000520755e5282cb35187c5531a9473d30bb47c3ba",
+    "prev_hash": "906ae48dc18ae7afb9c8b5b0ce3b18ecf267ff03edf52a92ebecc3bf367bc793",
+    "recorded_at": "2026-12-17T22:01:49Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-prompted",
+    "kind": "model_evaluation",
+    "status": "fail",
+    "title": "logistics-extract · qwen05-prompted · json_fields 0.675 [0.587, 0.752] vs ≥ 0.8 · n=120 · FAIL",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 1063,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "generated_at": "2026-12-17T22:01:49.791048342Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-prompted",
+        "provider": "srv-prompted",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 3,
+        "approved": true,
+        "sha256": "058365bebd4a3265df53445b04db1f7f53384891936b971be9699c9163132c39",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.7522414514455866,
+          "low": 0.5869018401419073,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-000",
+          "ev-002",
+          "ev-007",
+          "ev-008",
+          "ev-010",
+          "ev-011",
+          "ev-015",
+          "ev-024",
+          "ev-027",
+          "ev-033",
+          "ev-041",
+          "ev-049",
+          "ev-050",
+          "ev-052",
+          "ev-065",
+          "ev-068",
+          "ev-069",
+          "ev-070",
+          "ev-071",
+          "ev-072",
+          "ev-074",
+          "ev-076",
+          "ev-077",
+          "ev-079",
+          "ev-083",
+          "ev-084",
+          "ev-085",
+          "ev-087",
+          "ev-088",
+          "ev-091",
+          "ev-092",
+          "ev-101",
+          "ev-103",
+          "ev-105",
+          "ev-110",
+          "ev-114",
+          "ev-116",
+          "ev-118",
+          "ev-119"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.675,
+        "successes": 81
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "5a90b30914aeef4f6ee3b7b538a5d1d784abdf4bfad2680e573ad5ccca053366"
+  },
+  {
+    "seq": 4,
+    "hash": "906ae48dc18ae7afb9c8b5b0ce3b18ecf267ff03edf52a92ebecc3bf367bc793",
+    "prev_hash": "b47def3705e6d9fef1562846408292529c3251eeac2ef7579aba0e75422705c8",
+    "recorded_at": "2026-12-17T22:00:39Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-base",
+    "kind": "model_evaluation",
+    "status": "fail",
+    "title": "logistics-extract · qwen05-base · json_fields 0.708 [0.622, 0.782] vs ≥ 0.8 · n=120 · FAIL",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 1091,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "generated_at": "2026-12-17T22:00:39.805520120Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-base",
+        "provider": "srv-base",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 3,
+        "approved": true,
+        "sha256": "058365bebd4a3265df53445b04db1f7f53384891936b971be9699c9163132c39",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.7821843643086541,
+          "low": 0.6215576494859814,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-007",
+          "ev-010",
+          "ev-015",
+          "ev-022",
+          "ev-025",
+          "ev-031",
+          "ev-046",
+          "ev-050",
+          "ev-051",
+          "ev-052",
+          "ev-053",
+          "ev-056",
+          "ev-061",
+          "ev-064",
+          "ev-068",
+          "ev-071",
+          "ev-072",
+          "ev-074",
+          "ev-076",
+          "ev-084",
+          "ev-085",
+          "ev-086",
+          "ev-088",
+          "ev-091",
+          "ev-092",
+          "ev-094",
+          "ev-099",
+          "ev-101",
+          "ev-103",
+          "ev-108",
+          "ev-110",
+          "ev-111",
+          "ev-112",
+          "ev-115",
+          "ev-119"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.7083333333333334,
+        "successes": 85
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "351e7acd3ce39fd89aa58bc18e29499a78d3d838d5089c912f9a2e8757deef72"
+  },
+  {
+    "seq": 3,
+    "hash": "b47def3705e6d9fef1562846408292529c3251eeac2ef7579aba0e75422705c8",
+    "prev_hash": "7dfeb55565ce1cf62eb96e13c481eac838c3f055cbffdeb0e2764661a24fc746",
+    "recorded_at": "2026-12-17T21:59:29Z",
+    "source": "intelos",
+    "subject": "policy",
+    "kind": "policy_approval",
+    "status": "info",
+    "title": "policy 058365bebd4a… approved (unsigned) by alpha-001 pilot runner (automated agent; not a human review)",
+    "detail": {
+      "approver": "alpha-001 pilot runner (automated agent; not a human review)",
+      "at": "2026-12-17T21:59:29.898248107Z",
+      "changes": [
+        "first approval"
+      ],
+      "note": "Pilot workspace policy as committed in platform/pilot/intelos.toml",
+      "policy": {
+        "gateway": {
+          "listen": "127.0.0.1:8787",
+          "token_env": null
+        },
+        "models": [
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-base",
+            "provider": "srv-base",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": "qwen05-base",
+            "license": "apache-2.0",
+            "name": "qwen05-prompted",
+            "provider": "srv-prompted",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": null,
+            "license": "apache-2.0",
+            "name": "qwen05-broken",
+            "provider": "srv-broken",
+            "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+            "upstream": "qwen05",
+            "weights": "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          },
+          {
+            "base": "qwen05-base",
+            "license": "apache-2.0",
+            "name": "qwen05-lora",
+            "provider": "srv-lora",
+            "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+            "upstream": "qwen05",
+            "weights": "models/qwen05-lora-q8_0.gguf"
+          }
+        ],
+        "policy": {
+          "allow_untasked": false,
+          "classes": {
+            "confidential": [
+              "owned",
+              "confidential"
+            ],
+            "internal": [
+              "owned",
+              "confidential",
+              "external"
+            ],
+            "public": [
+              "owned",
+              "confidential",
+              "external"
+            ],
+            "restricted": [
+              "owned"
+            ]
+          },
+          "default_class": "confidential",
+          "prefer": "cost",
+          "require_evaluation": true
+        },
+        "providers": [
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8081/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-base",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8082/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-prompted",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8083/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-lora",
+            "timeout": "120s"
+          },
+          {
+            "api_key_env": null,
+            "base_url": "http://127.0.0.1:8084/v1",
+            "cost_per_1k_input": 0.0,
+            "cost_per_1k_output": 0.0,
+            "location": "owned",
+            "name": "srv-broken",
+            "timeout": "120s"
+          }
+        ],
+        "tasks": [
+          {
+            "confidence": 0.95,
+            "dataset": "data/eval.jsonl",
+            "dataset_sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0",
+            "fields": [
+              "origin",
+              "destination",
+              "weight_kg",
+              "priority"
+            ],
+            "max_tokens": 96,
+            "metric": "json_fields",
+            "min_samples": 100,
+            "min_score": 0.8,
+            "name": "logistics-extract",
+            "system": "Extract the shipment from the message. Reply with one JSON object and nothing else, with exactly these keys: \"origin\" (city), \"destination\" (city), \"weight_kg\" (number, in kilograms) and \"priority\" (\"express\" or \"standard\")."
+          }
+        ]
+      },
+      "policy_sha256": "058365bebd4a3265df53445b04db1f7f53384891936b971be9699c9163132c39",
+      "previous_seq": null,
+      "public_key": null,
+      "signature": null,
+      "signature_scheme": null
+    },
+    "payload_sha256": "fe6b010d8a58aaffd83ea273f11ae54a9b34114770428e4052c452eea0026d89"
+  },
+  {
+    "seq": 2,
+    "hash": "7dfeb55565ce1cf62eb96e13c481eac838c3f055cbffdeb0e2764661a24fc746",
+    "prev_hash": "fe81dde71fb99f7750e627e180a0b50b8a6f25225c379b86abefea2e6a9fafc5",
+    "recorded_at": "2026-12-17T21:58:33Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora",
+    "kind": "training_run",
+    "status": "pass",
+    "title": "train qwen05-lora from qwen05-base on logistics-extract (400 examples) · NeuralSurgeon #1 pass · PASS",
+    "detail": {
+      "at": "2026-12-17T21:58:33.263629953Z",
+      "base": {
+        "model": "qwen05-base",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+      },
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/train.jsonl": "9ad8ee6fa7da7d31cab65a9622bccc528773fb04eec1bf04167ff9b27bf7bcd1"
+        }
+      },
+      "command": [
+        "/tmp/claude-0/s/717691079990/scratchpad/venv/bin/python",
+        "train_lora.py"
+      ],
+      "contamination": {
+        "eval_dataset_sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0",
+        "overlapping_items": 0
+      },
+      "data": {
+        "n": 400,
+        "path": "/home/user/intelligenceos/platform/pilot/data/train.jsonl",
+        "sha256": "9ad8ee6fa7da7d31cab65a9622bccc528773fb04eec1bf04167ff9b27bf7bcd1"
+      },
+      "exit_code": 0,
+      "manifest": {
+        "adapter_id": "ad_8c4fb3dcc42c0db4",
+        "base_dir": "/tmp/claude-0/s/717691079990/scratchpad/models/qwen2.5-0.5b-instruct-hf",
+        "eval_loss": 0.0023113874682320675,
+        "neuralsurgeon_run": "/home/user/intelligenceos/platform/pilot/.intelos/train/qwen05-lora-2026-12-17T215011Z/runs/qwen05-lora",
+        "steps": 45,
+        "train_loss": 0.0035861962533090264,
+        "weights": "/home/user/intelligenceos/platform/pilot/.intelos/train/qwen05-lora-2026-12-17T215011Z/qwen05-lora-q8_0.gguf"
+      },
+      "model": "qwen05-lora",
+      "neuralsurgeon": {
+        "seq": 1,
+        "status": "pass"
+      },
+      "problems": [],
+      "seconds": 500.885735486,
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+    },
+    "payload_sha256": "f0fc03b000ae2f45722fefb33c5bb301490a8189ab26484f87643df2f2d9b647"
+  },
+  {
+    "seq": 1,
+    "hash": "fe81dde71fb99f7750e627e180a0b50b8a6f25225c379b86abefea2e6a9fafc5",
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "recorded_at": "2026-12-17T21:58:33Z",
+    "source": "neuralsurgeon",
+    "subject": "qwen05-lora",
+    "kind": "training_run",
+    "status": "pass",
+    "title": "NeuralSurgeon PASS · qwen05-lora · 46 steps · no findings at or above the threshold",
+    "detail": {
+      "analyzed": true,
+      "created": "2026-12-17T21:50:25",
+      "fail_on": "warning",
+      "finding_counts": {},
+      "findings": [],
+      "findings_omitted": 0,
+      "format_version": 1,
+      "model": "PeftModelForCausalLM",
+      "name": "qwen05-lora",
+      "num_params": 494573440,
+      "optimizer": "AdamW",
+      "run_dir": "/home/user/intelligenceos/platform/pilot/.intelos/train/qwen05-lora-2026-12-17T215011Z/runs/qwen05-lora",
+      "run_status": "ok",
+      "steps": 46
+    },
+    "payload_sha256": "1eb6a8e3a7e9af1d30c1ae944c776523c3c20a2fb70f243f156c3ef3d36497f1"
+  }
+]

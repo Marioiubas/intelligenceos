@@ -1,0 +1,4 @@
+evaluating qwen05-prompted on logistics-extract (120 items, owned via srv-prompted) ...
+recorded #5: logistics-extract · qwen05-prompted · json_fields 0.675 [0.587, 0.752] vs ≥ 0.8 · n=120 · FAIL
+  p50 latency 1063 ms
+  fail: even the upper bound is below min_score

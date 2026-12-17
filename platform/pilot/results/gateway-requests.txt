@@ -1,0 +1,3 @@
+{"id": "ho-000", "served_by": "qwen05", "answer": "{\"destination\": \"Utrecht\", \"origin\": \"Bremen\", \"priority\": \"express\", \"weight_kg\": 460}", "expected": {"destination": "Utrecht", "origin": "Bremen", "priority": "express", "weight_kg": 460}}
+{"id": "ho-001", "served_by": "qwen05", "answer": "{\"destination\": \"Turin\", \"origin\": \"Lyon\", \"priority\": \"standard\", \"weight_kg\": 900}", "expected": {"destination": "Turin", "origin": "Lyon", "priority": "standard", "weight_kg": 900}}
+{"id": "ho-002", "served_by": "qwen05", "answer": "{\"destination\": \"Prague\", \"origin\": \"Rotterdam\", \"priority\": \"standard\", \"weight_kg\": 5900}", "expected": {"destination": "Prague", "origin": "Rotterdam", "priority": "standard", "weight_kg": 5900}}

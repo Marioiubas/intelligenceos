@@ -1,0 +1,24 @@
+{#- Alpha 001 prompted candidate: ChatML (as Qwen2.5) with worked examples appended to the system message. -#}
+{%- for m in messages -%}
+{%- if m.role == 'system' -%}
+<|im_start|>system
+{{ m.content }}
+
+Rules: weights given in tonnes are multiplied by 1000. Words such as urgent, rush, ASAP, express, next-day or time-critical mean "express"; otherwise the priority is "standard".
+
+Message: Customer in Seville ordered boxed textiles; ship 20.3 tonnes from our Ghent warehouse. Express please.
+Answer: {"destination": "Seville", "origin": "Ghent", "priority": "express", "weight_kg": 20300}
+
+Message: Book transport Warsaw -> Leeds for steel coils (21800 kg).
+Answer: {"destination": "Leeds", "origin": "Warsaw", "priority": "standard", "weight_kg": 21800}
+
+Message: Book transport Porto -> Graz for frozen fish (710 kg). Economy service is fine.
+Answer: {"destination": "Graz", "origin": "Porto", "priority": "standard", "weight_kg": 710}<|im_end|>
+{% else -%}
+<|im_start|>{{ m.role }}
+{{ m.content }}<|im_end|>
+{% endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+<|im_start|>assistant
+{% endif -%}

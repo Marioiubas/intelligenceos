@@ -1,0 +1,1 @@
+refused: not deploying qwen05-broken-v2 for logistics-extract: evaluation #9 is fail
