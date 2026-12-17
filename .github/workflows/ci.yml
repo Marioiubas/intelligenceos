@@ -15,6 +15,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # This repository uses SHA-256 object IDs; make any `git init` match.
+  GIT_DEFAULT_HASH: sha256
 
 jobs:
   test:
@@ -26,7 +28,8 @@ jobs:
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted"]') }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      # v6.0.3+ detects SHA-256 repositories; v4 inits SHA-1 and cannot fetch.
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
