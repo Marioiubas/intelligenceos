@@ -18,12 +18,13 @@ What exists, what is next, and what each engine needs in order for Intelligence 
 | Signed policy | Policy digest, `policy approve` (optionally Ed25519-signed), gateway refuses an unapproved policy, digest recorded with every evaluation and deployment |
 | Personalization loop | `train` (contamination check, lineage, NeuralSurgeon verdict) and `promote` (paired exact McNemar test) |
 | Control-plane API | `intelos api`: CLI-identical reads, deploy and rollback over HTTP with the same checks, separate operator token, read-only without it, per-day usage ([CONTROL_API.md](CONTROL_API.md)) |
+| Agent contracts | `agent check`: `[[agents]]` contracts in the approved policy, checked over recorded runs (JSONL); `agent_contract` evidence per INTEGRATION_SPEC §7.2, bound to the agent config and the traces; gate with `intelos/agent:<name>` |
 | Evaluation on ComputeMesh | `eval --mesh --shards N`, merged into one record, weights attested per worker |
 
 ## Next, in order
 
 1. **Frontier comparison on the example tasks.** Run the same datasets through a cheap frontier API with its best prompt, and publish cost per correct answer. Needs an API key. [PUBLIC_BENCHMARKS.md](PUBLIC_BENCHMARKS.md) summarises what public leaderboards already say and why they do not replace this.
-2. **Agent contracts** (`agent_contract` evidence kind, already specified in INTEGRATION_SPEC §7.2): CodeProof checks of agent traces.
+2. **Agent contracts in CodeProof.** `intelos agent check` covers recorded traces today. Next: a harness that drives the agent on a pinned task set (so `min_trials` means held-out runs, not whatever was recorded), argument-level contracts, and the same checks emitted by CodeProof so the acceptance layer stays independent of the agent's operator.
 3. **Multi-machine ComputeMesh evidence.** The mesh evaluation has run on one host with two workers and two model servers; next is two real machines with a 7B model.
 4. **AegisQ in the gateway path.** A hybrid post-quantum TLS check on confidential providers, and a CBOM per deployment, once AegisQ has had its review.
 5. **Team:** ledger sync, dashboard, SSO. This waits until the pilot shows what customers use.

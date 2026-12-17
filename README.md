@@ -248,6 +248,7 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos serve [--listen ADDR] [--policy-key PUB]` | OpenAI-compatible gateway; refuses an unapproved policy |
 | `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases |
 | `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost, per day |
+| `intelos agent check NAME --traces runs.jsonl` | Check an agent's recorded runs against its `[[agents]]` contracts (forbidden or allowed tools, step limit, approval before a tool, output fields) and record `agent_contract` evidence |
 | `intelos api [--listen ADDR]` | Control-plane HTTP API for Noetform Studio: reads, plus deploy and rollback with the CLI's checks. Writes need `$INTELOS_API_TOKEN` ([docs/CONTROL_API.md](docs/CONTROL_API.md)) |
 | `intelos mcp [--allow-write] [--allow-any-path]` | MCP server on stdio |
 

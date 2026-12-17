@@ -186,6 +186,12 @@ enum Cmd {
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
     },
+    /// Check an agent's recorded runs against its contracts in intelos.toml
+    /// ([[agents]]) and record an `agent_contract` result.
+    Agent {
+        #[command(subcommand)]
+        action: AgentCmd,
+    },
     /// Run on a ComputeMesh worker by `eval --mesh`: evaluate one shard.
     #[command(hide = true)]
     EvalShard {
@@ -310,6 +316,22 @@ enum Cmd {
         /// Allow ingesting files outside the workspace.
         #[arg(long)]
         allow_any_path: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum AgentCmd {
+    /// Check recorded runs (JSONL, one run per line:
+    /// {"id", "tool_calls": [{"name"}], "output", "error"}) against the agent's
+    /// contracts. Exits 0 (pass), 1 (fail) or 3 (inconclusive).
+    Check {
+        /// Agent name from [[agents]].
+        name: String,
+        /// Recorded runs.
+        #[arg(long)]
+        traces: PathBuf,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
     },
 }
 
@@ -698,6 +720,16 @@ fn run(cli: Cli) -> Result<i32> {
                 &waiver.into_waiver()?,
             )
         }
+        Cmd::Agent { action } => match action {
+            AgentCmd::Check {
+                name,
+                traces,
+                format,
+            } => {
+                let ws = workspace(&cli.workspace)?;
+                platform::agent_check(&ws, &name, &traces, matches!(format, Format::Json))
+            }
+        },
         Cmd::Rollback { alias } => {
             let ws = workspace(&cli.workspace)?;
             platform::rollback(&ws, &alias)

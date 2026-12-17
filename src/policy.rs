@@ -32,13 +32,19 @@ const SIG_CONTEXT: &str = "intelligence.os/policy/v1\n";
 /// models may serve. Posture, gate and CodeProof settings are not included:
 /// they do not change what the gateway does.
 pub fn document(cfg: &Config) -> Value {
-    json!({
+    let mut doc = json!({
         "providers": cfg.providers,
         "models": cfg.models,
         "tasks": cfg.tasks,
         "policy": cfg.policy,
         "gateway": cfg.gateway,
-    })
+    });
+    // Agent contracts are policy too. Added only when declared, so workspaces
+    // without agents keep the digest they were approved under.
+    if !cfg.agents.is_empty() {
+        doc["agents"] = json!(cfg.agents);
+    }
+    doc
 }
 
 /// SHA-256 of the canonical JSON of [`document`]: comments, key order and
@@ -351,6 +357,17 @@ mod tests {
         assert_eq!(digest(&a), digest(&b));
         let c = cfg("[policy.classes]\nsecret = [\"owned\"]\n");
         assert_ne!(digest(&a), digest(&c));
+    }
+
+    #[test]
+    fn workspaces_without_agents_keep_their_digest() {
+        // Adding agent contracts to the policy document must not invalidate
+        // approvals made before agents existed.
+        let doc = document(&cfg(""));
+        assert!(doc.get("agents").is_none(), "{doc}");
+        let with = cfg("[[agents]]\nname = \"a\"\nmin_trials = 1\n\
+             [[agents.contracts]]\nid = \"c\"\nkind = \"max_tool_calls\"\nlimit = 3\n");
+        assert_ne!(digest(&cfg("")), digest(&with));
     }
 
     #[test]

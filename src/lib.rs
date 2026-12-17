@@ -6,6 +6,7 @@
 //! how the pieces fit.
 
 pub mod adapters;
+pub mod agent;
 pub mod api;
 pub mod control;
 pub mod eval;
