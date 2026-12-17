@@ -971,6 +971,55 @@ pub fn eval_shard(
     Ok(0)
 }
 
+/// Job id and state from `cmesh submit --json --wait`. Accepts the versioned
+/// `computemesh.cli/v1` document (`job_id`, finished `job.state`) and the
+/// earlier unversioned shape (`id`, `state`) of the intelos-integration branch.
+/// Any other `schema` is refused rather than guessed at.
+pub fn submitted_job(doc: &Value) -> Result<(u64, String)> {
+    match doc.get("schema").and_then(Value::as_str) {
+        Some("computemesh.cli/v1") => {
+            if doc["kind"] == "error" {
+                bail!(
+                    "cmesh reported an error: {}",
+                    doc["error"].as_str().unwrap_or("?")
+                );
+            }
+            let id = doc["job_id"]
+                .as_u64()
+                .context("cmesh did not report a job_id")?;
+            let state = doc["job"]["state"].as_str().unwrap_or("unknown");
+            Ok((id, state.to_string()))
+        }
+        Some(other) => bail!(
+            "cmesh printed JSON schema {other:?}; this intelos understands computemesh.cli/v1"
+        ),
+        None => {
+            let id = doc["id"]
+                .as_u64()
+                .context("cmesh did not report a job id")?;
+            Ok((id, doc["state"].as_str().unwrap_or("unknown").to_string()))
+        }
+    }
+}
+
+#[cfg(test)]
+mod mesh_json_tests {
+    use super::submitted_job;
+    use serde_json::json;
+
+    #[test]
+    fn reads_versioned_and_legacy_submit_documents() {
+        let v1 = json!({"schema":"computemesh.cli/v1","kind":"submitted","job_id":12,"tasks":2,
+                        "job":{"id":12,"state":"succeeded"}});
+        assert_eq!(submitted_job(&v1).unwrap(), (12, "succeeded".into()));
+        let legacy = json!({"id":7,"state":"cancelled"});
+        assert_eq!(submitted_job(&legacy).unwrap(), (7, "cancelled".into()));
+        let err = json!({"schema":"computemesh.cli/v1","kind":"error","error":"no coordinator"});
+        assert!(submitted_job(&err).is_err());
+        assert!(submitted_job(&json!({"schema":"computemesh.cli/v2","job_id":1})).is_err());
+    }
+}
+
 pub fn eval_mesh(
     ws: &Workspace,
     task: &str,
@@ -1061,10 +1110,7 @@ pub fn eval_mesh(
             String::from_utf8_lossy(&out.stdout)
         )
     })?;
-    let job_id = job["id"]
-        .as_u64()
-        .context("cmesh did not report a job id")?;
-    let state = job["state"].as_str().unwrap_or("unknown").to_string();
+    let (job_id, state) = submitted_job(&job)?;
     let f = std::process::Command::new(&cmesh)
         .args(["fetch", &job_id.to_string(), "--force", "--out"])
         .arg(&fetch_dir)
