@@ -79,7 +79,8 @@ These ran in this campaign. Details and logs are in `ALPHA_001_ACCEPTANCE.md` an
    - On the alpha build (`pivot/services`), a cancelled job exits nonzero (2), and intelos records it as a failure. **On released 1.2.1, `wait` on a cancelled job exits 0** (acceptance case FAIL).
    - A repeated request id returns the same job.
 6. **Fail-closed isolation.**
-   - With bubblewrap hidden, the Sandbox broker refuses the workload (exit 125, state `refused`).
+   - With bubblewrap unusable (hidden in a private mount namespace), the Sandbox broker refuses the workload (exit 125, `launch_refused`), after a control in which the same request runs.
+   - An earlier version of this check passed for the wrong reason (a world-writable workspace); see `acceptance/README.md`.
    - The workload does not run.
 
 ## Blockers

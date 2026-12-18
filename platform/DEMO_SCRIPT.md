@@ -68,7 +68,8 @@ Show `acceptance/results/acceptance.tsv`.
 
 - Refused: stale evidence, swapped weights, edited policy, a forbidden tool call, duplicate submission, a tampered ledger, missing isolation.
 - One real defect: released ComputeMesh 1.2.1 reports a cancelled job as success.
-- One case could not run, because its integration is unmerged.
+- Two cases could not run: one because its integration is unmerged, and one because no reviewer holds pins for the binaries yet.
+- Every refusal counts only after a control showed the same setup succeeding. An earlier isolation result passed for the wrong reason; say so if asked.
 
 ## 9. Where it stands (30 s)
 

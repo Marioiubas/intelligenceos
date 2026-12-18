@@ -1,45 +1,83 @@
 # Alpha 001 acceptance suite
 
-`run_acceptance.sh` attacks the guarantees the pilot relies on, using the real component binaries. Each case expects a refusal.
+`run_acceptance.sh` attacks the guarantees the pilot relies on, using the real component binaries.
 
-- **PASS:** the refusal was observed.
-- **FAIL:** the component accepted something it should have refused.
-- **MISSING:** the component under test is not available.
+## Result states
 
-MISSING counts as a failure. The suite exits 1 unless every case passes. No case is skipped silently.
+- **PASS** needs two things: the case's **positive control** succeeded, and the attack was then refused **for the specific reason under test** (exact exit code and message).
+- **FAIL:** a component accepted the attack, refused it for some other reason, or a setup step or control failed.
+- **MISSING:** a component is unavailable. It counts as a failure.
 
-| Case | Attack | Expected refusal |
-|---|---|---|
-| stale-evidence | Change the evaluation dataset after a passing evaluation | `intelos deploy` refuses: evaluation is stale |
-| wrong-model-identity | Re-pin the model to other weights, then re-approve the policy, so only the identity check is left | `intelos deploy` refuses: evaluated weights differ from the pin |
-| policy-substitution | Edit `intelos.toml` after approval | `policy status` reports NOT APPROVED; the gateway does not serve |
-| unauthorized-tool-call | An agent run calls a tool its contract does not allow | `intelos agent check` exits 1 and names the run |
-| cancelled-workload | Cancel a running ComputeMesh job | `cmesh wait` exits nonzero; intelos records a failure |
-| cancelled-workload-released-1.2.1 | The same against released ComputeMesh 1.2.1 | Same |
-| duplicate-job-attempt | Submit twice with one request id | One job exists |
-| invalid-artifact | Tamper with a ledger record past its append-only trigger; submit an envelope with an unknown field | `intelos verify` exits 1; the envelope is refused |
-| isolation-unavailable | Hide bubblewrap from the Sandbox broker | Broker exits 125, state `refused`; the workload does not run |
-| isolation-unavailable-computemesh | The same through ComputeMesh's broker backend | No native fallback |
-| holdout-quality | Evaluate the selected weights on the 120-item holdout set, which played no part in selection | Lower bound ≥ 0.80 |
+Every case in `REQUIRED` must produce exactly one result. A case that produces none is recorded as MISSING. A second result for the same case turns it into a FAIL. The suite exits 0 only if every required case is PASS.
+
+## Cases
+
+| Case | Positive control | Attack | Required refusal |
+|---|---|---|---|
+| binding | — | Inputs differ from the lock file, `CONTRACTS.sha256` or the reviewer's pins | Every input matches. **MISSING without `ACCEPTANCE_PINS`** |
+| policy-substitution | Gateway serves HTTP 200 under the approved policy | Weaken the task's `min_score` after approval | `serve` exits 2 naming the changed task, never binds the port; `policy status` NOT APPROVED; approval returns when restored |
+| stale-evidence | Deploy is recorded | Change the evaluated dataset | `deploy` exits 1: evaluation is stale, naming the file |
+| wrong-model-identity | Deploy is recorded | Re-pin the model to other weights, re-approve the policy | `deploy` exits 1: evaluated weights differ from the pin |
+| unauthorized-tool-call | Compliant runs pass the contract | One run calls a forbidden tool | `agent check` exits 1, names the contract and run r2 |
+| cancelled-workload | Both tasks are seen running | Cancel the job | `cancel` exits 0; both task processes gone within 10 s; `wait` reports 2 cancelled and exits nonzero |
+| cancelled-workload-released-1.2.1 | Same, on released 1.2.1 | Same | Same |
+| duplicate-job-attempt | A different request id makes a new job | Submit twice with one request id | One job for the repeated id; 2 jobs in total |
+| invalid-artifact | The copied ledger verifies; a valid envelope is accepted | Flip a verdict past the append-only trigger, confirmed by re-reading; envelope with an unknown field | `verify` exits 1 naming the record; envelope refused (exit 2, unknown field) |
+| isolation-unavailable | The workload runs with bubblewrap available | bubblewrap made unusable **only inside a private mount namespace**, broker daemon started there | Broker exits 125, `launch_refused` for a required layer; workload did not run; host bubblewrap unchanged |
+| isolation-unavailable-computemesh | — | The same through ComputeMesh | MISSING: broker backend unmerged (PR #9) |
+| holdout-quality | — | Weights other than the selected candidate's | `SELECTED_GGUF` must equal the pilot's pin **and** the lock file's digest, then pass the bar on the 120-item holdout |
+| cleanup | — | — | Every process the suite started has stopped, brokerd daemons included; all its ports are free |
+
+## Run manifest
+
+Each run writes `results/run-manifest.json`. It contains:
+- the sha256 and version of every input binary and model file;
+- the lock file digest and the repository HEAD;
+- the pins file digest, if one was given;
+- every result;
+- the sha256 of every evidence file.
+
+It is unsigned. It binds this run's results to its inputs by digest, so a reviewer can compare them with their own records.
 
 ## Latest result
 
-Run on 2026-12-17: **9 PASS, 1 FAIL, 1 MISSING; exit 1.** See `results/acceptance.tsv`.
+Run on 2026-12-18 after the review below: **10 PASS, 1 FAIL, 2 MISSING; exit 1.** See `results/acceptance.tsv` and `results/run-manifest.json`.
 
-- **FAIL `cancelled-workload-released-1.2.1`:** `cmesh wait` on a cancelled job exits 0 in released 1.2.1, so a script treats the cancellation as success. The alpha line (0a8c35c) exits 2.
-- **MISSING `isolation-unavailable-computemesh`:** the ComputeMesh broker backend is the unmerged PR #9.
+- **FAIL `cancelled-workload-released-1.2.1`:** released ComputeMesh 1.2.1 exits 0 from `wait` on a cancelled job. The alpha line (0a8c35c) exits 2. Both kill the task processes.
+- **MISSING `binding`:** no reviewer-held pins exist yet.
+- **MISSING `isolation-unavailable-computemesh`:** the ComputeMesh broker backend is unmerged.
+
+## Review of 2026-12-17 and what changed
+
+A reviewer flagged eight weaknesses (A1–A8). All eight were confirmed and fixed in this version.
+
+Re-checking the suite also showed that **the 2026-12-17 `isolation-unavailable` PASS was vacuous.**
+- The suite made the broker workspace world-writable, and the broker refused it as `workspace_invalid`. It never reached the isolation check.
+- A broker daemon left running from an earlier call would also have served the request with bubblewrap available.
+- The case now has a positive control, its own `BROKER_HOME` and a required refusal reason.
+
+| Finding | Fix |
+|---|---|
+| A1 required cases could be omitted | `REQUIRED` list. Missing results become MISSING, and duplicates become FAIL. The 1.2.1 case is MISSING without `CMESH_MAIN` |
+| A2 any nonzero deploy exit accepted | Exit 1 and the specific `refused:` reason are required, after a control deploy that succeeds |
+| A3 policy case passed if the server was down | The control must serve HTTP 200 first. The refusal must be `serve` exiting 2 for the named change, with the port never bound |
+| A4 holdout did not check the selected digest | `SELECTED_GGUF` is compared with the pilot's pin and the lock file before evaluation |
+| A5 host `/usr/bin/bwrap` was renamed | Hidden by a bind mount in a private mount namespace. The host digest is checked before and after |
+| A6 weak process checks | Ports checked free before start; health checks; coordinator, tokens and worker join verified; task processes counted before and after cancel; a `cleanup` case; `fresh_ws` no longer runs in a subshell (it used to start a second model server) |
+| A7 tamper may not have happened | The mutation is re-read and must change exactly one row. `verify` must name that record. Controls run first |
+| A8 weak binding | `binding` case and `run-manifest.json`, with input digests checked against the lock file, `CONTRACTS.sha256` and reviewer pins |
 
 ## Independence
 
-This suite and its results were written by the same agent that built the pilot. They are **self-tests**, not independent acceptance.
+This suite and its results were written by the implementing agent. They are **self-tests**, not independent acceptance.
 
-For independent acceptance, someone other than the implementer must:
-- review this directory;
-- pin its digest (`CONTRACTS.sha256`, below) in a place the implementer cannot change;
-- hold any signing keys;
-- run the suite themselves.
+For independent acceptance, a reviewer:
+1. reviews this directory;
+2. builds or obtains the binaries and records their digests in a pins file they keep: `sha256  NAME` for each name in `PIN_NAMES`, including `run_acceptance.sh`;
+3. runs the suite with `ACCEPTANCE_PINS` pointing at that file;
+4. compares `results/run-manifest.json` with their own record.
 
-`CONTRACTS.sha256` holds the digests of the suite files as committed. It is a reference for that reviewer, not a signature.
+`CONTRACTS.sha256` holds the digests of the suite files as committed. It is a reference, not a signature: whoever can edit the suite can also edit it.
 
 ```bash
 sha256sum -c CONTRACTS.sha256

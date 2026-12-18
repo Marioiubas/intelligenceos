@@ -1,4 +1,4 @@
 evaluating m on t (12 items, owned via local) ...
-recorded #3: t · m · json_fields 0.833 [0.552, 0.953] vs ≥ 0.2 · n=12 · PASS
-  p50 latency 1161 ms
+recorded #2: t · m · json_fields 0.833 [0.552, 0.953] vs ≥ 0.2 · n=12 · PASS
+  p50 latency 1230 ms
   pass: the lower bound clears min_score with n ≥ min_samples

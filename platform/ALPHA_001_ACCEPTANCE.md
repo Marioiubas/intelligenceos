@@ -5,7 +5,7 @@
 The pilot ran end to end with real binaries and a real open-weight model, and most gates behaved as designed. Alpha 001 cannot be accepted, for five reasons:
 
 1. **Acceptance is not independent.** The pilot, the acceptance suite and these results all come from one implementing agent. They are self-tests until someone else reviews `acceptance/`, pins its digest and runs it (see `acceptance/README.md`).
-2. **The suite fails.** It exits 1: one FAIL and one MISSING (below).
+2. **The suite fails.** It exits 1: one FAIL and two MISSING (below).
 3. **No physical workers.** Everything ran in one 4-CPU cloud container with no GPU. The two ComputeMesh workers were two OS users on that host, and both called the same model server.
 4. **Unmerged integrations are in the path.** The pilot used ComputeMesh `pivot/services` (0a8c35c, unmerged). The ComputeMesh broker backend (PR #9) is unmerged and conflicting. Unmerged branches are not released features.
 5. **AegisQ human reviews (P0a, P0b, G-CRYPTO, G-SEC) are outstanding.** Nothing review-gated was used, and no agent recorded a review.
@@ -52,21 +52,34 @@ Task: extract four fields from synthetic shipment requests.
 
 ## Acceptance suite (`acceptance/run_acceptance.sh`)
 
+Re-run on 2026-12-18 after an external review (findings A1–A8, all fixed; see `acceptance/README.md`). Every PASS now requires a positive control that succeeded and a refusal for the specific reason under test.
+
+**Correction:** the 2026-12-17 `isolation-unavailable` PASS was vacuous. The workspace was world-writable, so the broker refused it as `workspace_invalid` and never reached the isolation check. The case is now valid: it has a control, a private mount namespace and its own broker daemon.
+
 | Case | Result | Evidence |
 |---|---|---|
-| stale-evidence | PASS | deploy refused: evaluation is stale, bound input changed |
-| wrong-model-identity | PASS | deploy refused under an approved policy: evaluated weights differ from the pin |
-| policy-substitution | PASS | gateway did not serve; `policy status` NOT APPROVED (policy changed) |
-| unauthorized-tool-call | PASS | `agent check` exit 1, violating run named |
-| cancelled-workload (alpha 0a8c35c) | PASS | `wait` exits 2 |
-| cancelled-workload-released-1.2.1 | **FAIL** | `wait` on a cancelled job exits 0 |
-| duplicate-job-attempt | PASS | one job for two submissions with one request id |
-| invalid-artifact | PASS | tampered ledger fails `verify` (exit 1); envelope with an unknown field refused |
-| isolation-unavailable (Sandbox) | PASS | broker exit 125, state `refused`; workload did not run |
+| binding | **MISSING** | no reviewer-held pins; input digests are in `run-manifest.json` and match the lock file |
+| policy-substitution | PASS | control served HTTP 200; after weakening `min_score`, `serve` exited 2 ("tasks: changed t") and never bound the port |
+| stale-evidence | PASS | control deploy recorded; after the dataset changed, exit 1 "evaluation #2 is stale" |
+| wrong-model-identity | PASS | control deploy recorded; with a false pin under a re-approved policy, exit 1 "was of different weights" |
+| unauthorized-tool-call | PASS | compliant runs pass; the forbidden call fails (exit 1), naming run r2 |
+| cancelled-workload (alpha 0a8c35c) | PASS | 2 tasks seen running; cancel exit 0; both processes gone; `wait` exits 2 |
+| cancelled-workload-released-1.2.1 | **FAIL** | processes are killed, but `wait` on the cancelled job exits 0 |
+| duplicate-job-attempt | PASS | one job for the repeated request id; a different id makes a second job |
+| invalid-artifact | PASS | copy verified first; the flipped verdict was confirmed, and `verify` names that record (exit 1); a valid envelope is accepted, an unknown field refused (exit 2) |
+| isolation-unavailable (Sandbox) | PASS | control ran; with bubblewrap unusable in the namespace, exit 125 `launch_refused` (required layer); workload did not run; host binary unchanged |
 | isolation-unavailable-computemesh | **MISSING** | broker backend unmerged (PR #9) |
-| holdout-quality | PASS | selected weights on the 120-item holdout set: 0.967 [0.917, 0.987] |
+| holdout-quality | PASS | weights equal the pilot pin and the lock (`e6c9c923…`); 0.967 [0.917, 0.987] on 120 holdout items |
+| cleanup | PASS | every started process and broker daemon stopped; ports free |
 
-Overall: 9 PASS, 1 FAIL, 1 MISSING. Exit 1.
+Overall: 10 PASS, 1 FAIL, 2 MISSING. Exit 1.
+
+The harness was also checked against faults injected on purpose, with output kept out of the repository:
+- **Correct pins:** `binding` PASS.
+- **One pin altered:** `binding` FAIL.
+- **A pin missing:** `binding` FAIL.
+- **`CMESH_MAIN` unset:** the 1.2.1 case is MISSING.
+- **The wrong LoRA passed as `SELECTED_GGUF`:** `holdout-quality` FAIL and `binding` FAIL.
 
 ## What would be needed to accept
 

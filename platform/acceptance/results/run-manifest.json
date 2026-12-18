@@ -1,0 +1,170 @@
+{
+ "schema": "noetform.acceptance-run/v1",
+ "started_at": "2026-12-18T04:40:05Z",
+ "finished_at": "2026-12-18T04:41:13Z",
+ "host": {
+  "system": "Linux",
+  "release": "6.18.44-fc-v2836",
+  "machine": "x86_64"
+ },
+ "repository_head": "777a774f08f71db1b4244e6b3f492f9ae6e111439ad55a5d15972ad19279a782",
+ "lock_file": {
+  "path": "../../noetform.lock.yaml",
+  "sha256": "28a601812eac813aecdcc0db2110376ce3c545afa826bf35888f4165bd9c453b"
+ },
+ "pins": null,
+ "inputs": [
+  {
+   "name": "run_acceptance.sh",
+   "path": "run_acceptance.sh",
+   "sha256": "82158a35c95069432a7b2ae87f25523cb3e7ec066f252ea69fd206984778f93f",
+   "version": ""
+  },
+  {
+   "name": "INTELOS",
+   "path": "intelos",
+   "sha256": "36c09d27e5b6efb28e3de02d9e4610976375a3810952182339bf7b3ff2e0cfc1",
+   "version": "intelos 0.1.0"
+  },
+  {
+   "name": "CMESH",
+   "path": "cmesh",
+   "sha256": "d5efcb412eab5e284eba4ebf3a367346cca5297f8261fd29b18c5edc22aad6fe",
+   "version": "cmesh 1.2.1"
+  },
+  {
+   "name": "CMESH_MAIN",
+   "path": "cmesh-1.2.1",
+   "sha256": "2dfa3d72be7545eca7142ad0a8d78ff50a782a1b6e0c136f43f524bed9a907c9",
+   "version": "cmesh 1.2.1"
+  },
+  {
+   "name": "BROKER",
+   "path": "broker",
+   "sha256": "9ba295e3c3ecb43a2ca0c881511019f53988df399c2ac45e4fe2cb2cc4023f4e",
+   "version": "broker 0.1.0"
+  },
+  {
+   "name": "BROKERD",
+   "path": "brokerd",
+   "sha256": "68f56ced472ed5272934d42f3c8e04d39c857f0d2ffc708c5568476936021b59",
+   "version": ""
+  },
+  {
+   "name": "LLAMA_SERVER",
+   "path": "llama-server",
+   "sha256": "e3a3888d91b24b78c4a4c7c8ba499ac88d489cd6f907d66e0c8dd9d807a8a049",
+   "version": "version: 1.2.0-dev (build 1, commit e1c548b)"
+  },
+  {
+   "name": "BASE_GGUF",
+   "path": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+   "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+   "version": ""
+  },
+  {
+   "name": "SELECTED_GGUF",
+   "path": "qwen05-lora-q8_0.gguf",
+   "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+   "version": ""
+  }
+ ],
+ "results": [
+  {
+   "case": "binding",
+   "result": "MISSING",
+   "evidence": "no reviewer-held pins (ACCEPTANCE_PINS); inputs digested in run-manifest.json but not checked against anyone else's record"
+  },
+  {
+   "case": "policy-substitution",
+   "result": "PASS",
+   "evidence": "control served HTTP 200; after weakening min_score the gateway exited 2 without binding: error: refusing to serve policy 47ada8302987\u2026: intelos.toml changed since the approval in record #1 (tasks: changed t)"
+  },
+  {
+   "case": "stale-evidence",
+   "result": "PASS",
+   "evidence": "control deploy recorded; after the dataset changed: refused: not deploying m for t: evaluation #2 is stale: bound input /tmp/alpha001-acc.p7En7W/fresh/data/eval.jsonl changed since it was recorded"
+  },
+  {
+   "case": "wrong-model-identity",
+   "result": "PASS",
+   "evidence": "control deploy recorded; under an approved policy with a false pin: refused: not deploying m for t: evaluation #2 was of different weights (74a4da8c9fdb\u2026), pinned ffffffffffff\u2026"
+  },
+  {
+   "case": "unauthorized-tool-call",
+   "result": "PASS",
+   "evidence": "compliant runs pass; the forbidden call fails the contract (exit 1) and names run r2"
+  },
+  {
+   "case": "cancelled-workload",
+   "result": "PASS",
+   "evidence": "2 running tasks; cancel exit 0; both processes gone; wait reports 2 cancelled and exits 2"
+  },
+  {
+   "case": "cancelled-workload-released-1.2.1",
+   "result": "FAIL",
+   "evidence": "wait on a cancelled job exits 0, so a script would treat it as success"
+  },
+  {
+   "case": "duplicate-job-attempt",
+   "result": "PASS",
+   "evidence": "request id acc-dup returned job 1 twice; a different id made job 2; 2 jobs exist"
+  },
+  {
+   "case": "invalid-artifact",
+   "result": "PASS",
+   "evidence": "copy verified before; verdict of #4 flipped (confirmed) and verify names it (exit 1); valid envelope accepted, unknown field refused (exit 2)"
+  },
+  {
+   "case": "isolation-unavailable-computemesh",
+   "result": "MISSING",
+   "evidence": "ComputeMesh broker backend is unmerged (draft PR #9); not in the lock"
+  },
+  {
+   "case": "isolation-unavailable",
+   "result": "PASS",
+   "evidence": "control ran with bubblewrap; with it unusable (namespace only) the broker refused: required layer userns+netns unavailable: Permission denied (os error 13); workload did not run; host bubblewrap unchanged"
+  },
+  {
+   "case": "holdout-quality",
+   "result": "PASS",
+   "evidence": "weights match the pilot pin and the lock (e6c9c923ac7b\u2026); recorded #2: logistics-extract \u00b7 selected \u00b7 json_fields 0.967 [0.917, 0.987] vs \u2265 0.8 \u00b7 n=120 \u00b7 PASS"
+  },
+  {
+   "case": "cleanup",
+   "result": "PASS",
+   "evidence": "9 started processes stopped; brokerd daemons stopped; ports free"
+  }
+ ],
+ "evidence_sha256": {
+  "acceptance.tsv": "2dfb3145b93a9a4e7c65cea7907143bff0f09aea007105016ec96cbba81b3522",
+  "agent-control.txt": "314111f812d9eb97a3814b316918b7cb5ed53194e245d3dbf65cea0aa5594bfa",
+  "agent.txt": "97c22c34ba58d1c1b0355f9d63f4ea78601c42f2bcc3ca0e92659ed653f4b5f2",
+  "bad-envelope.txt": "520d3adac69f4a3e0565f2819f25d383f337387df683807c255605544412ab61",
+  "cancelled-workload-cancel.txt": "5aa9100cd4f4798e287f7bce6ba3c4cb6f1d929c85e7668e72063e8755286257",
+  "cancelled-workload-released-1.2.1-cancel.txt": "5aa9100cd4f4798e287f7bce6ba3c4cb6f1d929c85e7668e72063e8755286257",
+  "cancelled-workload-released-1.2.1.txt": "8d02c9cdbe054e2f04a155b9fc0e25a17d89babb7b7504e0f32cb718108913c7",
+  "cancelled-workload.txt": "2064ed014ca862c626c72ac045c8d564285e25a9c1b72a339419c39ad813f8e7",
+  "envelope-control.txt": "880936919fc22a02149641cf95e24ca31caf4603c01abd29bd7a06588bbfeddb",
+  "fresh-eval.txt": "f8a47373d46cfc93dcc2427347b68b478ab91dbbc0b825bf706658106ca80850",
+  "holdout.txt": "5189222d34b1e347e2a4d8ca7ab7c3ab25073af912bb7887c646a58cea43f833",
+  "ident-control.txt": "3e327dfd87ebdcbe601d010bb2902fac6ff4e003dafb7948cf213c4e8f0ea508",
+  "ident-policy.txt": "c3abd4de73b5d5fcf7659cdd0e9bbe6fe05ec615140b99bd1923dab191581a5c",
+  "ident.txt": "f7880465679de8c4ebb3019d10998cf8a5cb87063ccd3ecbb8eb06ae6467d18d",
+  "isolation-control.json": "945f3eaae58eade2e9d0b47351b5ece4e6d5d19398cb572c0aa80698e0bbf05c",
+  "isolation-control.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "isolation.json": "bd106ef39b2b24233a8d43d0e1a55af1cede45d785425434aeb36474846848ce",
+  "isolation.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "policy-control-response.json": "29adc57cfe69c34dedbe1f899b5ca5dca5da0826f2de81811390349e59008a1d",
+  "policy-serve-approved.txt": "ad753ba1b5b24b276e0b68185884498d7a21e489e9560deca7df876d0d4698a9",
+  "policy-serve.txt": "f590b2b787c8e885a531e807fb9e5b4a9fa1b1ddd4c99ee21799180a23dc4e8a",
+  "policy-status-restored.txt": "b3264a691648448ae587673f0cad8eaf20e95c6e3ab94d13b521bcd67b200333",
+  "policy-status.txt": "cdb091762dfa77c88230f526c5f152aa463d30a06bcce1bb61a7b48cc0f6e138",
+  "stale-control.txt": "9a341387cc6b8e5540c58e8a2981a8a478f28a0c8e7c7590131769f090da1cee",
+  "stale.txt": "96218a8ad4f16f44510fc0643c2181b9ba337b746101bdf5bc8848657bfc30d2",
+  "tamper-control.txt": "1d03d93fe9c2380edcfe8087db26ef55a3d8a0a75d2ecec29ef88f255c95d105",
+  "tamper-mutation.json": "deda88e1b0fed3ce50ac6c6cf4a77bd1a310f23ba39241c2b28944946b7a5dbc",
+  "tamper.txt": "e2d73eef4eab394786e3e36372cd545d21e094a60d55254d29b4406c28216474"
+ },
+ "note": "Unsigned. Binds this run's results to its inputs by digest; a reviewer compares it with their own pins."
+}
