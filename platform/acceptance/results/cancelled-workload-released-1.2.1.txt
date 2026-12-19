@@ -1,2 +1,2 @@
-[------------------------------] 0/2 done, 0 running, 0 failed, 20ms   
-job 1 "cancel-me": 0 succeeded, 0 failed, 2 cancelled, 0 running, 0 pending of 2 (finished in 20ms)
+[------------------------------] 0/2 done, 0 running, 0 failed, 14ms   
+job 1 "cancel-me": 0 succeeded, 0 failed, 2 cancelled, 0 running, 0 pending of 2 (finished in 14ms)

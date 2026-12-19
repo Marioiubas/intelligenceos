@@ -1,13 +1,13 @@
 {
  "schema": "noetform.acceptance-run/v1",
- "started_at": "2026-12-18T04:40:05Z",
- "finished_at": "2026-12-18T04:41:13Z",
+ "started_at": "2026-12-19T03:57:22Z",
+ "finished_at": "2026-12-19T03:58:32Z",
  "host": {
   "system": "Linux",
-  "release": "6.18.44-fc-v2836",
+  "release": "6.18.44-fc-v3140",
   "machine": "x86_64"
  },
- "repository_head": "777a774f08f71db1b4244e6b3f492f9ae6e111439ad55a5d15972ad19279a782",
+ "repository_head": "289171f57e7cf95ee25743907b0c4bbfe60d16f413464f6fb99a7b08d3c466dd",
  "lock_file": {
   "path": "../../noetform.lock.yaml",
   "sha256": "28a601812eac813aecdcc0db2110376ce3c545afa826bf35888f4165bd9c453b"
@@ -17,13 +17,13 @@
   {
    "name": "run_acceptance.sh",
    "path": "run_acceptance.sh",
-   "sha256": "82158a35c95069432a7b2ae87f25523cb3e7ec066f252ea69fd206984778f93f",
+   "sha256": "2c61ac6a0c081a7c2e7325dce75da0104cfffcfa4121e993c78eec2be3130168",
    "version": ""
   },
   {
    "name": "INTELOS",
    "path": "intelos",
-   "sha256": "36c09d27e5b6efb28e3de02d9e4610976375a3810952182339bf7b3ff2e0cfc1",
+   "sha256": "b06e5e1ec1244accbffc173f1e00c239941cc8b33b92662eae66533f6496a698",
    "version": "intelos 0.1.0"
   },
   {
@@ -51,10 +51,22 @@
    "version": ""
   },
   {
+   "name": "BROKER_SHIM",
+   "path": "broker-sandbox-shim",
+   "sha256": "753c54b956fec2519ece87d9a4e8dcfb39344200b0cc430d1e8c8d7179ef9eed",
+   "version": ""
+  },
+  {
    "name": "LLAMA_SERVER",
    "path": "llama-server",
    "sha256": "e3a3888d91b24b78c4a4c7c8ba499ac88d489cd6f907d66e0c8dd9d807a8a049",
    "version": "version: 1.2.0-dev (build 1, commit e1c548b)"
+  },
+  {
+   "name": "LLAMA_LIBS",
+   "path": "llama-libs.txt",
+   "sha256": "b7ba9ab704955778f790454a1e7f82a8b93faf1257fd208fa95be21b262e3a08",
+   "version": ""
   },
   {
    "name": "BASE_GGUF",
@@ -83,7 +95,7 @@
   {
    "case": "stale-evidence",
    "result": "PASS",
-   "evidence": "control deploy recorded; after the dataset changed: refused: not deploying m for t: evaluation #2 is stale: bound input /tmp/alpha001-acc.p7En7W/fresh/data/eval.jsonl changed since it was recorded"
+   "evidence": "control deploy recorded; after the dataset changed: refused: not deploying m for t: evaluation #2 is stale: bound input /tmp/alpha001-acc.BVpbjj/fresh/data/eval.jsonl changed since it was recorded"
   },
   {
    "case": "wrong-model-identity",
@@ -137,31 +149,32 @@
   }
  ],
  "evidence_sha256": {
-  "acceptance.tsv": "2dfb3145b93a9a4e7c65cea7907143bff0f09aea007105016ec96cbba81b3522",
+  "acceptance.tsv": "8aa0dfeb0f298a7cfc69dc7fc93aa83764bd43d1a1bb43c4d77030e2ee636de3",
   "agent-control.txt": "314111f812d9eb97a3814b316918b7cb5ed53194e245d3dbf65cea0aa5594bfa",
   "agent.txt": "97c22c34ba58d1c1b0355f9d63f4ea78601c42f2bcc3ca0e92659ed653f4b5f2",
   "bad-envelope.txt": "520d3adac69f4a3e0565f2819f25d383f337387df683807c255605544412ab61",
   "cancelled-workload-cancel.txt": "5aa9100cd4f4798e287f7bce6ba3c4cb6f1d929c85e7668e72063e8755286257",
   "cancelled-workload-released-1.2.1-cancel.txt": "5aa9100cd4f4798e287f7bce6ba3c4cb6f1d929c85e7668e72063e8755286257",
-  "cancelled-workload-released-1.2.1.txt": "8d02c9cdbe054e2f04a155b9fc0e25a17d89babb7b7504e0f32cb718108913c7",
-  "cancelled-workload.txt": "2064ed014ca862c626c72ac045c8d564285e25a9c1b72a339419c39ad813f8e7",
+  "cancelled-workload-released-1.2.1.txt": "ab2bef93d087786ad1176891f454f4cd8006ea23dc8ebee908d99134626e3aa5",
+  "cancelled-workload.txt": "ab2bef93d087786ad1176891f454f4cd8006ea23dc8ebee908d99134626e3aa5",
   "envelope-control.txt": "880936919fc22a02149641cf95e24ca31caf4603c01abd29bd7a06588bbfeddb",
-  "fresh-eval.txt": "f8a47373d46cfc93dcc2427347b68b478ab91dbbc0b825bf706658106ca80850",
-  "holdout.txt": "5189222d34b1e347e2a4d8ca7ab7c3ab25073af912bb7887c646a58cea43f833",
+  "fresh-eval.txt": "42d73f3ee7bd9bfaf7cfd025ebdc4541f07eb1aaee2140cd478448a7a14e7152",
+  "holdout.txt": "0d7502eab5273f47399b8fbe5ec8dbf2f6038f43a9890ea01fcfe55f7bb953f3",
   "ident-control.txt": "3e327dfd87ebdcbe601d010bb2902fac6ff4e003dafb7948cf213c4e8f0ea508",
   "ident-policy.txt": "c3abd4de73b5d5fcf7659cdd0e9bbe6fe05ec615140b99bd1923dab191581a5c",
   "ident.txt": "f7880465679de8c4ebb3019d10998cf8a5cb87063ccd3ecbb8eb06ae6467d18d",
-  "isolation-control.json": "945f3eaae58eade2e9d0b47351b5ece4e6d5d19398cb572c0aa80698e0bbf05c",
+  "isolation-control.json": "3a74f635ec18670deffa455ce268e708c30ed0c24b6b41a81ee9e520a15bbf8e",
   "isolation-control.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "isolation.json": "bd106ef39b2b24233a8d43d0e1a55af1cede45d785425434aeb36474846848ce",
+  "isolation.json": "d9147eff778b2a6508b7885bfee5cdbe477e662f59b327de52c4d60128c351ee",
   "isolation.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "policy-control-response.json": "29adc57cfe69c34dedbe1f899b5ca5dca5da0826f2de81811390349e59008a1d",
+  "llama-libs.txt": "b7ba9ab704955778f790454a1e7f82a8b93faf1257fd208fa95be21b262e3a08",
+  "policy-control-response.json": "f27120b813e3baaaeb3c8d154fae4859e78d0bae3b31e099db962be1fb99bea3",
   "policy-serve-approved.txt": "ad753ba1b5b24b276e0b68185884498d7a21e489e9560deca7df876d0d4698a9",
   "policy-serve.txt": "f590b2b787c8e885a531e807fb9e5b4a9fa1b1ddd4c99ee21799180a23dc4e8a",
   "policy-status-restored.txt": "b3264a691648448ae587673f0cad8eaf20e95c6e3ab94d13b521bcd67b200333",
   "policy-status.txt": "cdb091762dfa77c88230f526c5f152aa463d30a06bcce1bb61a7b48cc0f6e138",
   "stale-control.txt": "9a341387cc6b8e5540c58e8a2981a8a478f28a0c8e7c7590131769f090da1cee",
-  "stale.txt": "96218a8ad4f16f44510fc0643c2181b9ba337b746101bdf5bc8848657bfc30d2",
+  "stale.txt": "0f3009212dcfc154a70c4e4ee08ac54f2e174753a8637de335a580b442a2ddb6",
   "tamper-control.txt": "1d03d93fe9c2380edcfe8087db26ef55a3d8a0a75d2ecec29ef88f255c95d105",
   "tamper-mutation.json": "deda88e1b0fed3ce50ac6c6cf4a77bd1a310f23ba39241c2b28944946b7a5dbc",
   "tamper.txt": "e2d73eef4eab394786e3e36372cd545d21e094a60d55254d29b4406c28216474"

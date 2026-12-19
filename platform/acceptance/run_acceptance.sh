@@ -12,7 +12,8 @@
 #   INTELOS        intelos binary
 #   CMESH          cmesh from the locked ComputeMesh commit (pivot/services 0a8c35c)
 #   CMESH_MAIN     cmesh from the released v1.2.1 (required: its case is MISSING without it)
-#   BROKER         Sandbox `broker` binary (sandbox 1893840); `brokerd` must sit next to it
+#   BROKER         Sandbox `broker` binary (sandbox 1893840); `brokerd` and
+#                  `broker-sandbox-shim` must sit next to it (brokerd starts the shim)
 #   PILOT_WS       the pilot workspace after `run_pilot.sh evaluate select deploy`
 #   LLAMA_SERVER, BASE_GGUF  llama.cpp server and the base Qwen2.5-0.5B GGUF
 #   SELECTED_GGUF  weights of the candidate the pilot selected
@@ -41,7 +42,7 @@ REQUIRED=(binding policy-substitution stale-evidence wrong-model-identity
   unauthorized-tool-call cancelled-workload cancelled-workload-released-1.2.1
   duplicate-job-attempt invalid-artifact isolation-unavailable
   isolation-unavailable-computemesh holdout-quality cleanup)
-PIN_NAMES=(run_acceptance.sh INTELOS CMESH CMESH_MAIN BROKER BROKERD LLAMA_SERVER BASE_GGUF SELECTED_GGUF)
+PIN_NAMES=(run_acceptance.sh INTELOS CMESH CMESH_MAIN BROKER BROKERD BROKER_SHIM LLAMA_SERVER LLAMA_LIBS BASE_GGUF SELECTED_GGUF)
 PORTS=(18081 18082 18787 17878 17879 17880)
 declare -A DONE=()
 bad=0
@@ -117,9 +118,27 @@ trap cleanup_all EXIT
 # A8. Writes inputs.tsv (name, path, sha256, version) for the run manifest. Model
 # weights must match the lock file. With ACCEPTANCE_PINS every pinned input,
 # the suite itself included, must match the reviewer's digest.
+# LLAMA_LIBS: llama-server is dynamically linked, so the libraries it resolves
+# decide its behaviour as much as the executable does. Writes "sha256  soname"
+# for every library it resolves outside the system library directories, and
+# prints that file's path; fails if any library is not found.
+llama_libs() {
+  have LLAMA_SERVER || return 1
+  local out=$TMP/llama-libs.txt n p
+  ldd "$LLAMA_SERVER" > "$TMP/llama-ldd.txt" 2>&1 || return 1
+  grep -q 'not found' "$TMP/llama-ldd.txt" && return 1
+  awk '$2=="=>" && $3 ~ /^\// {print $1, $3}' "$TMP/llama-ldd.txt" | while read -r n p; do
+    case $p in /lib/*|/lib64/*|/usr/lib/*|/usr/lib64/*) continue ;; esac
+    printf '%s  %s\n' "$(sha "$p")" "$n"
+  done | sort -k2 > "$out"
+  [ -s "$out" ] && echo "$out"
+}
 case_binding() {
   local inputs=$TMP/inputs.tsv n path v problems=()
-  BROKERD=""; have BROKER && BROKERD=$(dirname "$BROKER")/brokerd
+  BROKERD=""; BROKER_SHIM=""
+  have BROKER && { BROKERD=$(dirname "$BROKER")/brokerd; BROKER_SHIM=$(dirname "$BROKER")/broker-sandbox-shim; }
+  LLAMA_LIBS=$(llama_libs) || LLAMA_LIBS=""
+  [ -n "$LLAMA_LIBS" ] && cp "$LLAMA_LIBS" "$OUT/llama-libs.txt"
   printf 'name\tpath\tsha256\tversion\n' > "$inputs"
   for n in "${PIN_NAMES[@]}"; do
     case $n in run_acceptance.sh) path=$HERE/run_acceptance.sh ;; *) path=${!n:-} ;; esac
@@ -430,7 +449,7 @@ EOF
 # BROKER_HOME. Control: the same request runs with bubblewrap available.
 case_isolation_unavailable() {
   record isolation-unavailable-computemesh MISSING "ComputeMesh broker backend is unmerged (draft PR #9); not in the lock"
-  have BROKER && [ -x "$(dirname "$BROKER")/brokerd" ] || { record isolation-unavailable MISSING "needs BROKER with brokerd beside it"; return; }
+  have BROKER && [ -x "$(dirname "$BROKER")/brokerd" ] && [ -x "$(dirname "$BROKER")/broker-sandbox-shim" ] || { record isolation-unavailable MISSING "needs BROKER with brokerd and broker-sandbox-shim beside it"; return; }
   [ "$(id -u)" = 0 ] && command -v unshare > /dev/null || { record isolation-unavailable MISSING "needs root and unshare for a private mount namespace"; return; }
   local cands=() c; for c in /usr/bin/bwrap /usr/local/bin/bwrap; do [ -f "$c" ] && cands+=("$c"); done
   [ ${#cands[@]} -gt 0 ] || { record isolation-unavailable MISSING "no bubblewrap installed, so there is nothing to take away"; return; }

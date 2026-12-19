@@ -1,7 +1,7 @@
 case	result	evidence
 binding	MISSING	no reviewer-held pins (ACCEPTANCE_PINS); inputs digested in run-manifest.json but not checked against anyone else's record
 policy-substitution	PASS	control served HTTP 200; after weakening min_score the gateway exited 2 without binding: error: refusing to serve policy 47ada8302987…: intelos.toml changed since the approval in record #1 (tasks: changed t)
-stale-evidence	PASS	control deploy recorded; after the dataset changed: refused: not deploying m for t: evaluation #2 is stale: bound input /tmp/alpha001-acc.p7En7W/fresh/data/eval.jsonl changed since it was recorded
+stale-evidence	PASS	control deploy recorded; after the dataset changed: refused: not deploying m for t: evaluation #2 is stale: bound input /tmp/alpha001-acc.BVpbjj/fresh/data/eval.jsonl changed since it was recorded
 wrong-model-identity	PASS	control deploy recorded; under an approved policy with a false pin: refused: not deploying m for t: evaluation #2 was of different weights (74a4da8c9fdb…), pinned ffffffffffff…
 unauthorized-tool-call	PASS	compliant runs pass; the forbidden call fails the contract (exit 1) and names run r2
 cancelled-workload	PASS	2 running tasks; cancel exit 0; both processes gone; wait reports 2 cancelled and exits 2

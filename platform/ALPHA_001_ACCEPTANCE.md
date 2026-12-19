@@ -4,7 +4,10 @@
 
 The pilot ran end to end with real binaries and a real open-weight model, and most gates behaved as designed. Alpha 001 cannot be accepted, for five reasons:
 
-1. **Acceptance is not independent.** The pilot, the acceptance suite and these results all come from one implementing agent. They are self-tests until someone else reviews `acceptance/`, pins its digest and runs it (see `acceptance/README.md`).
+1. **Acceptance is not independent.** The pilot, the acceptance suite and these results all come from one implementing agent. They are self-tests.
+   - The owner holds the authoritative pins and signing keys.
+   - A separate reviewer is to run the suite from the acceptance package in the owner-controlled `noetform-assurance` repository.
+   - Alpha 001 stays NOT ACCEPTED until that independent run passes and the human security and cryptographic gates are met.
 2. **The suite fails.** It exits 1: one FAIL and two MISSING (below).
 3. **No physical workers.** Everything ran in one 4-CPU cloud container with no GPU. The two ComputeMesh workers were two OS users on that host, and both called the same model server.
 4. **Unmerged integrations are in the path.** The pilot used ComputeMesh `pivot/services` (0a8c35c, unmerged). The ComputeMesh broker backend (PR #9) is unmerged and conflicting. Unmerged branches are not released features.
@@ -74,6 +77,12 @@ Re-run on 2026-12-18 after an external review (findings A1–A8, all fixed; see 
 
 Overall: 10 PASS, 1 FAIL, 2 MISSING. Exit 1.
 
+**Packaging check (2026-12-19).** Building the acceptance package showed that two runtime inputs were not bound by `binding`:
+- `broker-sandbox-shim`, which `brokerd` starts inside the sandbox;
+- the shared libraries llama-server loads.
+
+Both are now pinned (`BROKER_SHIM`, `LLAMA_LIBS`). The re-run on 2026-12-19 gave the same results as above.
+
 The harness was also checked against faults injected on purpose, with output kept out of the repository:
 - **Correct pins:** `binding` PASS.
 - **One pin altered:** `binding` FAIL.
@@ -83,7 +92,7 @@ The harness was also checked against faults injected on purpose, with output kep
 
 ## What would be needed to accept
 
-1. Someone other than the implementer reviews `acceptance/`, pins `CONTRACTS.sha256`, holds the keys and reruns the suite.
+1. The owner verifies and signs the pins. The independent reviewer then runs `run_review.sh` from the `noetform-assurance` package and reports `ELIGIBLE`, with its evidence. The current required cases include one known FAIL and one known MISSING (both covered by item 2 below), so an independent run today is expected to report `NOT_ACCEPTED`.
 2. ComputeMesh: either fix the cancelled-job exit code in a release or lock the alpha line as released, after review. Then merge the broker backend so the MISSING case can run.
 3. Run the pilot on two physical machines.
 4. AegisQ reviews by named humans, if any AegisQ capability enters the path.

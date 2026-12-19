@@ -1,4 +1,4 @@
 evaluating selected on logistics-extract (120 items, owned via local) ...
 recorded #2: logistics-extract · selected · json_fields 0.967 [0.917, 0.987] vs ≥ 0.8 · n=120 · PASS
-  p50 latency 805 ms
+  p50 latency 814 ms
   pass: the lower bound clears min_score with n ≥ min_samples
