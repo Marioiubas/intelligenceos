@@ -43,6 +43,16 @@ llama.cpp at `e1c548b6be9366e4186d13419877fcdf4cf3e9aa`:
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DGGML_NATIVE=ON -DLLAMA_BUILD_TESTS=OFF && cmake --build build -j3 --target llama-server
 ```
 
+`GGML_NATIVE=ON` tunes the build to this machine's CPU (the pilot host had AVX-512). That build crashes on a CPU without those instructions, so do not hand it to anyone else.
+
+The acceptance package ships a portable build instead:
+- it needs only AVX2, FMA, F16C and BMI2;
+- it has no embedded library path, so it loads libraries only from `LD_LIBRARY_PATH`.
+
+```bash
+cmake -B build-portable -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DCMAKE_SKIP_BUILD_RPATH=ON && cmake --build build-portable -j4 --target llama-server
+```
+
 ## 3. Python environment (training only)
 
 ```bash
