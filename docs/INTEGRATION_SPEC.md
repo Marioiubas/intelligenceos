@@ -36,7 +36,7 @@ Schema: [`schemas/evidence-envelope.v1.schema.json`](../schemas/evidence-envelop
 
 | Field | Type | Rules (enforced) |
 |---|---|---|
-| `source` | string | Tool name. `[a-z0-9_.-]{1,64}`. Well-known names: `codeproof`, `neuralsurgeon`, `computemesh`, `aegisq`, `manual`. |
+| `source` | string | Tool name. `[a-z0-9_.-]{1,64}`. Well-known names: `codeproof`, `neuralsurgeon`, `computemesh`, `aegisq`, `sandbox`, `chronos`, `manual`. `chronos` records must satisfy [`contracts/chronos/simulation-evidence/1`](../contracts/chronos/simulation-evidence/1/README.md). |
 | `subject` | string | What the evidence is about. Must not be empty or whitespace. May contain `/` (see §4). |
 | `kind` | string | Kind of evidence within the source. `[a-z0-9_.-]{1,64}`. |
 | `status` | string | Exactly `pass`, `fail`, `inconclusive` or `info`. The CLI accepts aliases; the envelope does not. |
@@ -67,11 +67,13 @@ The mapping rules every adapter must follow:
 ## 4. Subjects, requirements and gates
 
 - **Posture** takes the newest non-`info` record per `(source, subject, kind)` and applies staleness (§5).
-  - The overall verdict is fail-dominant: any fail → fail; otherwise any inconclusive → inconclusive; otherwise pass.
-  - An empty ledger is `inconclusive`.
+  - Each entry is in the `operational` or the `simulation` group ([POSTURE_GROUPS.md](POSTURE_GROUPS.md)). Only a record that satisfies a registered contract in [`contracts/`](../contracts/README.md) is `simulation`; a record that claims one and breaks it stays `operational` and never counts as a pass.
+  - Each group's verdict is fail-dominant: any fail → fail; otherwise any inconclusive → inconclusive; otherwise pass. An empty group is `inconclusive`.
+  - The posture's `verdict` is the **operational** group's verdict (`verdict_scope: "operational"`). Simulation evidence has its own verdict and never makes it pass or fail.
 - **Gate requirement** syntax is `SOURCE` or `SOURCE/SUBJECT`. The split is at the **first** `/`, so `codeproof/order-extraction/qwen-0.5b` means source `codeproof` and subject `order-extraction/qwen-0.5b`.
-  - Every matching posture entry must be effectively `pass`.
+  - Every matching posture entry must be effectively `pass`, in any group (`-r chronos` gates on simulations explicitly).
   - No match is `inconclusive` ("no evidence").
+  - Without requirements (and with an empty `[gate] require`), the gate is the operational verdict.
 - **Exit codes** (`intelos gate`, and `codeproof verify`): 0 pass, 1 fail, 3 inconclusive. 2 means a usage or runtime error.
 
 **Subject conventions (convention, not enforced):**
@@ -247,7 +249,7 @@ Status is the fail-dominant combination of `checks`. Prefer `intelos gate` for t
 ## 8. MCP tools (`intelos mcp`)
 
 JSON-RPC 2.0 over stdio, one message per line. Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05 are supported.
-- Read tools: `posture{max_age?}`, `gate{require?: string[], max_age?}`, `query_ledger{source?,subject?,kind?,status?,limit≤200}`, `get_record{seq}`, `verify_ledger{}`.
+- Read tools: `posture{max_age?, source?}` (`source` filters entries for display; verdicts cover the whole ledger), `gate{require?: string[], max_age?}`, `query_ledger{source?,subject?,kind?,status?,limit≤200}`, `get_record{seq}`, `verify_ledger{}`.
 - Write tools, which need `--allow-write`: `ingest_codeproof{path, subject?, check_proof=true}`, `ingest_neuralsurgeon{path, fail_on?}`, `record_evidence{source, subject, kind, status, title, detail?}`.
 - For `record_evidence`, `payload_sha256` is the SHA-256 of the JSON-serialized arguments.
 - Ingest paths must resolve inside the workspace unless `--allow-any-path`.
@@ -266,6 +268,7 @@ JSON-RPC 2.0 over stdio, one message per line. Protocol versions 2025-06-18, 202
 - **Envelope v1 is frozen.** New top-level fields would be a v2.
 - `detail` shapes are versioned with `detail.spec`. Readers ignore unknown fields and treat a missing required field as `inconclusive`.
 - `kind` names in §7 are reserved for the shapes above. For experiments, use a different kind (`model_evaluation.x-myexperiment`).
+- Shared contracts that decide a posture group live in [`contracts/`](../contracts/README.md), with versioned schemas, real fixtures, invalid fixtures and SHA-256 pins.
 - Contract tests: every adapter should ship a golden fixture. This repo will add each sibling's fixture under `tests/fixtures/<source>/` and test against it, as it already does for CodeProof and NeuralSurgeon.
 
 ## 11. Known CodeProof gaps adapter authors must design around (audit of CodeProof 0.8.0, `main` e9b76b5)

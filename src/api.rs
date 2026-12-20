@@ -201,13 +201,18 @@ async fn status(
             Some(d) => Some(d),
             None => ws.config.max_age()?,
         };
-        let p = posture::compute(
+        let mut p = posture::compute(
             &ws.open_ledger()?,
             &posture::Options {
                 max_age,
                 ..Default::default()
             },
         )?;
+        // Display filter only: `verdict` and `groups` still cover every entry.
+        if let Some(src) = q.get("source") {
+            crate::evidence::validate_name("source", src).map_err(|e| bad(format!("{e:#}")))?;
+            p = p.show_source(src);
+        }
         Ok(serde_json::to_value(p)?)
     })
     .await

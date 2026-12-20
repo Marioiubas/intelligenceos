@@ -1282,6 +1282,20 @@ fn api_reads_match_the_cli_and_writes_are_off_without_a_token() {
     assert_eq!(v["selected"], "small");
     let (st, v) = api_get(port, "/api/v1/status", None);
     assert_eq!(st, 200, "{v}");
+    assert_eq!(v["verdict_scope"], "operational");
+    assert_eq!(v["verdict"], v["groups"]["operational"]["verdict"]);
+    assert_eq!(v["groups"]["simulation"]["subjects"], 0);
+    // `source` filters entries for display; verdicts still cover everything.
+    let (st, f) = api_get(port, "/api/v1/status?source=chronos", None);
+    assert_eq!(st, 200, "{f}");
+    assert_eq!(f["entries"], json!([]));
+    assert_eq!(f["shown"]["of"], v["entries"].as_array().unwrap().len());
+    assert_eq!((&f["verdict"], &f["groups"]), (&v["verdict"], &v["groups"]));
+    let (st, f) = api_get(port, "/api/v1/status?source=Not%20A%20Source", None);
+    assert_eq!(
+        (st, f["error"]["type"].as_str()),
+        (400, Some("bad_request"))
+    );
 
     // Errors have one shape.
     let (st, v) = api_get(port, "/api/v1/records/999", None);

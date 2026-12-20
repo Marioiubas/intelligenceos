@@ -35,15 +35,16 @@ fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "posture",
-            "description": "Current verdict for every subject across CodeProof, NeuralSurgeon, ComputeMesh and other sources: the newest evidence per subject, with stale evidence downgraded to inconclusive. Start here.",
+            "description": "Current verdict for every subject across CodeProof, NeuralSurgeon, ComputeMesh and other sources: the newest evidence per subject, with stale evidence downgraded to inconclusive. `verdict` covers operational evidence only; Chronos simulation evidence is in `groups.simulation` with its own verdict and never makes the operational verdict pass or fail. Start here.",
             "inputSchema": {"type": "object", "properties": {
-                "max_age": {"type": "string", "description": "Treat evidence older than this as stale, e.g. '7d'. Defaults to the workspace config."}
+                "max_age": {"type": "string", "description": "Treat evidence older than this as stale, e.g. '7d'. Defaults to the workspace config."},
+                "source": {"type": "string", "description": "Show only this source's entries. Display only: verdicts still cover every entry."}
             }},
             "write": false
         }),
         json!({
             "name": "gate",
-            "description": "Evaluate release requirements (SOURCE or SOURCE/SUBJECT; every matching subject's latest evidence must pass). Returns pass, fail or inconclusive with reasons. Without requirements, uses the workspace config, then the overall posture.",
+            "description": "Evaluate release requirements (SOURCE or SOURCE/SUBJECT; every matching subject's latest evidence must pass). Returns pass, fail or inconclusive with reasons. Without requirements, uses the workspace config, then the operational verdict (simulation evidence counts only when required explicitly, e.g. chronos).",
             "inputSchema": {"type": "object", "properties": {
                 "require": {"type": "array", "items": {"type": "string"}},
                 "max_age": {"type": "string"}
@@ -203,7 +204,14 @@ impl Server {
             bail!("{name} writes to the ledger; start the server with `intelos mcp --allow-write`");
         }
         match name {
-            "posture" => Ok(serde_json::to_value(self.posture(args)?)?),
+            "posture" => {
+                let mut p = self.posture(args)?;
+                if let Some(src) = args.get("source").and_then(Value::as_str) {
+                    crate::evidence::validate_name("source", src)?;
+                    p = p.show_source(src);
+                }
+                Ok(serde_json::to_value(p)?)
+            }
             "gate" => {
                 let p = self.posture(args)?;
                 let reqs: Vec<Requirement> = match args.get("require").and_then(Value::as_array) {

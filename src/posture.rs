@@ -4,10 +4,18 @@
 //! kind) and downgrades it to `inconclusive` when it is stale:
 //! * older than `max_age`, or
 //! * a CodeProof report for a git commit that is no longer `HEAD` of the
-//!   project it was produced in (the code changed after it was verified).
+//!   project it was produced in (the code changed after it was verified), or
+//! * its `detail.binds` no longer match (a moved commit, a changed file).
 //!
-//! The overall verdict is fail-dominant: any fail is a fail, otherwise any
-//! inconclusive (or no evidence at all) is inconclusive.
+//! Every entry belongs to one evidence group ([`Group`], docs/POSTURE_GROUPS.md):
+//! *operational* evidence about the real system, or *simulation* evidence that
+//! satisfies a registered contract (contracts/, src/contracts.rs). Each group
+//! has its own fail-dominant verdict: any fail is a fail, otherwise any
+//! inconclusive is inconclusive, and a group with no evidence is inconclusive.
+//! The posture's `verdict`, and a gate without requirements, is the
+//! **operational** group's verdict: simulations neither make it fail nor pass.
+//! Gates with explicit requirements (`-r chronos`) match entries by source and
+//! subject whatever their group.
 
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -17,6 +25,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::adapters::codeproof;
+pub use crate::contracts::Group;
+use crate::contracts::{self, Classification};
 use crate::evidence::{source, Record, Status};
 use crate::ledger::Ledger;
 
@@ -51,19 +61,99 @@ pub struct Entry {
     pub stale: Option<String>,
     pub recorded_at: String,
     pub title: String,
+    /// The evidence group this entry counts toward (src/contracts.rs).
+    pub group: Group,
+    /// The contract that placed it in the simulation group, or the one it
+    /// claims without satisfying it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contract: Option<&'static str>,
+    /// Why a claimed contract was not satisfied. The entry then stays
+    /// operational and counts as inconclusive at best, never as a pass.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contract_error: Option<String>,
+}
+
+impl Entry {
+    /// What this entry contributes to a verdict: `effective`, except that a
+    /// contract error turns a pass into inconclusive (a fail stays a fail).
+    pub fn counted(&self) -> Status {
+        Classification {
+            group: self.group,
+            contract: self.contract,
+            contract_error: self.contract_error.clone(),
+        }
+        .counted(self.effective)
+    }
+}
+
+/// One evidence group's verdict and counts (by effective status).
+#[derive(Debug, Clone, Serialize)]
+pub struct GroupPosture {
+    pub verdict: Status,
+    pub subjects: usize,
+    pub pass: usize,
+    pub fail: usize,
+    pub inconclusive: usize,
+    /// Entries in this group whose claimed contract was not satisfied.
+    pub contract_errors: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Groups {
+    pub operational: GroupPosture,
+    pub simulation: GroupPosture,
+}
+
+impl Groups {
+    pub fn get(&self, g: Group) -> &GroupPosture {
+        match g {
+            Group::Operational => &self.operational,
+            Group::Simulation => &self.simulation,
+        }
+    }
+}
+
+/// A presentation filter applied to `entries` (`status --source`). It never
+/// changes `verdict` or `groups`, which always cover the whole ledger.
+#[derive(Debug, Clone, Serialize)]
+pub struct Shown {
+    pub source: String,
+    pub entries: usize,
+    pub of: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Posture {
+    /// The operational verdict (see `verdict_scope`).
     pub verdict: Status,
+    /// Always `"operational"`: `verdict` covers operational evidence only.
+    /// Absent from postures written before evidence groups existed, whose
+    /// `verdict` covered every entry.
+    pub verdict_scope: &'static str,
+    pub groups: Groups,
     pub generated_at: String,
     pub entries: Vec<Entry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shown: Option<Shown>,
 }
 
 impl Posture {
+    /// (pass, fail, inconclusive) over the entries shown, all groups together.
     pub fn counts(&self) -> (usize, usize, usize) {
         let n = |s| self.entries.iter().filter(|e| e.effective == s).count();
         (n(Status::Pass), n(Status::Fail), n(Status::Inconclusive))
+    }
+
+    /// Keep only entries from `source`, for display. Verdicts are untouched.
+    pub fn show_source(mut self, source: &str) -> Self {
+        let of = self.entries.len();
+        self.entries.retain(|e| e.source == source);
+        self.shown = Some(Shown {
+            source: source.to_string(),
+            entries: self.entries.len(),
+            of,
+        });
+        self
     }
 }
 
@@ -73,19 +163,38 @@ pub fn compute(ledger: &Ledger, opts: &Options) -> Result<Posture> {
         .into_iter()
         .map(|r| entry(r, opts))
         .collect();
-    let verdict = if entries.is_empty() {
-        Status::Inconclusive
-    } else {
-        entries
-            .iter()
-            .map(|e| e.effective)
-            .fold(Status::Info, Status::combine)
+    let groups = Groups {
+        operational: group(&entries, Group::Operational),
+        simulation: group(&entries, Group::Simulation),
     };
     Ok(Posture {
-        verdict,
+        verdict: groups.operational.verdict,
+        verdict_scope: Group::Operational.as_str(),
+        groups,
         generated_at: humantime::format_rfc3339_seconds(opts.now).to_string(),
         entries,
+        shown: None,
     })
+}
+
+fn group(entries: &[Entry], g: Group) -> GroupPosture {
+    let es: Vec<&Entry> = entries.iter().filter(|e| e.group == g).collect();
+    let n = |s| es.iter().filter(|e| e.effective == s).count();
+    GroupPosture {
+        // Missing evidence is never a pass: an empty group is inconclusive.
+        verdict: if es.is_empty() {
+            Status::Inconclusive
+        } else {
+            es.iter()
+                .map(|e| e.counted())
+                .fold(Status::Info, Status::combine)
+        },
+        subjects: es.len(),
+        pass: n(Status::Pass),
+        fail: n(Status::Fail),
+        inconclusive: n(Status::Inconclusive),
+        contract_errors: es.iter().filter(|e| e.contract_error.is_some()).count(),
+    }
 }
 
 fn entry(r: Record, opts: &Options) -> Entry {
@@ -95,6 +204,13 @@ fn entry(r: Record, opts: &Options) -> Entry {
     } else {
         r.record.status
     };
+    let c = contracts::classify(
+        &r.record.source,
+        &r.record.subject,
+        &r.record.kind,
+        r.record.status,
+        &r.record.detail,
+    );
     Entry {
         seq: r.seq,
         source: r.record.source,
@@ -105,6 +221,9 @@ fn entry(r: Record, opts: &Options) -> Entry {
         stale,
         recorded_at: r.recorded_at,
         title: r.record.title,
+        group: c.group,
+        contract: c.contract,
+        contract_error: c.contract_error,
     }
 }
 
@@ -253,21 +372,45 @@ pub struct GateResult {
 }
 
 /// Evaluate requirements against a posture. With no requirements, the gate is
-/// the overall posture verdict.
+/// the operational verdict: simulation evidence is reported but never decides
+/// it. A requirement matches entries by source (and subject) in any group, so
+/// `-r chronos` gates on Chronos's simulations explicitly.
 pub fn gate(p: &Posture, reqs: &[Requirement]) -> GateResult {
     if reqs.is_empty() {
-        let (pass, fail, inc) = p.counts();
+        let op = &p.groups.operational;
+        let sim = &p.groups.simulation;
+        let mut reason = if op.subjects == 0 {
+            "no operational evidence in the ledger".to_string()
+        } else {
+            format!(
+                "operational: {} pass, {} fail, {} inconclusive",
+                op.pass, op.fail, op.inconclusive
+            )
+        };
+        if op.contract_errors > 0 {
+            reason.push_str(&format!(
+                "; {} with a contract error (never a pass)",
+                op.contract_errors
+            ));
+        }
+        if sim.subjects > 0 {
+            reason.push_str(&format!(
+                "; {} simulation subject(s) ({}) not counted: simulations never establish operational correctness, require chronos to gate on them",
+                sim.subjects, sim.verdict
+            ));
+        }
         return GateResult {
-            verdict: p.verdict,
+            verdict: op.verdict,
             checks: vec![Check {
                 requirement: "*".into(),
-                verdict: p.verdict,
-                reason: if p.entries.is_empty() {
-                    "no evidence in the ledger".into()
-                } else {
-                    format!("{pass} pass, {fail} fail, {inc} inconclusive")
-                },
-                evidence: p.entries.iter().map(|e| e.seq).collect(),
+                verdict: op.verdict,
+                reason,
+                evidence: p
+                    .entries
+                    .iter()
+                    .filter(|e| e.group == Group::Operational)
+                    .map(|e| e.seq)
+                    .collect(),
             }],
         };
     }
@@ -291,14 +434,15 @@ pub fn gate(p: &Posture, reqs: &[Requirement]) -> GateResult {
             }
             let verdict = matched
                 .iter()
-                .map(|e| e.effective)
+                .map(|e| e.counted())
                 .fold(Status::Info, Status::combine);
             let bad: Vec<String> = matched
                 .iter()
-                .filter(|e| e.effective != Status::Pass)
-                .map(|e| match &e.stale {
-                    Some(why) => format!("{} is stale ({why})", e.subject),
-                    None => format!("{} is {}", e.subject, e.effective),
+                .filter(|e| e.counted() != Status::Pass)
+                .map(|e| match (&e.stale, &e.contract_error) {
+                    (Some(why), _) => format!("{} is stale ({why})", e.subject),
+                    (None, Some(why)) => format!("{} is {} ({why})", e.subject, e.counted()),
+                    (None, None) => format!("{} is {}", e.subject, e.effective),
                 })
                 .collect();
             let reason = if bad.is_empty() {
@@ -487,6 +631,307 @@ mod tests {
             g.verdict,
             Status::Inconclusive,
             "missing evidence is never a pass"
+        );
+    }
+
+    const CONTRACT_DIR: &str = "contracts/chronos/simulation-evidence/1/fixtures";
+
+    /// A Chronos envelope from the shared contract's fixtures, as ingested.
+    fn fixture(kind: &str, name: &str) -> NewRecord {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(CONTRACT_DIR)
+            .join(kind)
+            .join(format!("{name}.json"));
+        let raw = std::fs::read(&path).unwrap();
+        serde_json::from_slice::<crate::evidence::Envelope>(&raw)
+            .unwrap()
+            .into_record(&raw)
+            .unwrap()
+    }
+
+    /// The twelve-envelope ledger of Chronos EXP-0047 (here the nine valid
+    /// fixtures: six runs, one of them failing, and three informational
+    /// exploration and minimization records).
+    const EXP_0047: [&str; 9] = [
+        "computemesh-partition-scenario-envelope",
+        "computemesh-power-normal-scenario-envelope",
+        "computemesh-worker-crash-scenario-envelope",
+        "power-later-torn-scenario-envelope",
+        "prevote-lossy-scenario-envelope",
+        "computemesh-worker-crash-r11-min-scenario-envelope",
+        "computemesh-worker-crash-r11-min-minimize-envelope",
+        "raft-power-loss-explore-envelope",
+        "computemesh-worker-crash-explore-envelope",
+    ];
+
+    fn exp_0047() -> Ledger {
+        let mut l = Ledger::open_in_memory().unwrap();
+        for name in EXP_0047 {
+            l.append_at(fixture("valid", name), "2026-12-20T10:00:00Z")
+                .unwrap();
+        }
+        l
+    }
+
+    fn req(s: &str) -> Requirement {
+        s.parse().unwrap()
+    }
+
+    const TORN: &str = "simulation:raft/power-later-torn";
+
+    #[test]
+    fn exp_0047_a_failing_simulation_does_not_fail_operational_posture() {
+        let l = exp_0047();
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        // Six runs in the posture; the three informational records are not.
+        assert_eq!(p.entries.len(), 6);
+        assert!(p.entries.iter().all(|e| e.group == Group::Simulation));
+        // The failure stays visible, in its own group, with its own status.
+        let sim = &p.groups.simulation;
+        assert_eq!(
+            (sim.verdict, sim.pass, sim.fail, sim.subjects),
+            (Status::Fail, 5, 1, 6)
+        );
+        let torn = p.entries.iter().find(|e| e.subject == TORN).unwrap();
+        assert_eq!((torn.status, torn.effective), (Status::Fail, Status::Fail));
+        // No operational evidence: inconclusive, neither fail nor pass.
+        assert_eq!(p.groups.operational.subjects, 0);
+        assert_eq!(p.verdict, Status::Inconclusive);
+        assert_eq!(p.verdict_scope, "operational");
+        let g = gate(&p, &[]);
+        assert_eq!(g.verdict, Status::Inconclusive);
+        assert!(g.checks[0].reason.contains("no operational evidence"));
+        assert!(g.checks[0]
+            .reason
+            .contains("6 simulation subject(s) (fail) not counted"));
+        assert!(g.checks[0].evidence.is_empty());
+        // Explicit gates on Chronos are unchanged: EXP-0047's exits 1, 0, 1, 3.
+        assert_eq!(gate(&p, &[req("chronos")]).verdict, Status::Fail);
+        assert_eq!(
+            gate(
+                &p,
+                &[req(
+                    "chronos/simulation:computemesh-1.2.1/computemesh-partition"
+                )]
+            )
+            .verdict,
+            Status::Pass
+        );
+        let g = gate(&p, &[req(&format!("chronos/{TORN}"))]);
+        assert_eq!(g.verdict, Status::Fail);
+        assert_eq!(g.checks[0].reason, format!("{TORN} is fail"));
+        assert_eq!(
+            gate(&p, &[req("chronos/simulation:raft/raft-power-loss")]).verdict,
+            Status::Inconclusive
+        );
+    }
+
+    #[test]
+    fn mixed_operational_pass_with_a_simulation_failure() {
+        let mut l = exp_0047();
+        add(
+            &mut l,
+            "codeproof",
+            "api",
+            Status::Pass,
+            "2026-12-20T10:30:00Z",
+            1,
+        );
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        assert_eq!(p.verdict, Status::Pass);
+        assert_eq!(p.groups.operational.subjects, 1);
+        assert_eq!(p.groups.simulation.verdict, Status::Fail);
+        let g = gate(&p, &[]);
+        assert_eq!(g.verdict, Status::Pass);
+        assert_eq!(
+            g.checks[0].evidence.len(),
+            1,
+            "only operational evidence decides it"
+        );
+        // A release that explicitly requires the simulations still fails.
+        assert_eq!(
+            gate(&p, &[req("codeproof"), req("chronos")]).verdict,
+            Status::Fail
+        );
+    }
+
+    #[test]
+    fn an_operational_failure_is_not_rescued_by_passing_simulations() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        for name in [
+            "computemesh-partition-scenario-envelope",
+            "prevote-lossy-scenario-envelope",
+        ] {
+            l.append_at(fixture("valid", name), "2026-12-20T10:00:00Z")
+                .unwrap();
+        }
+        add(
+            &mut l,
+            "computemesh",
+            "render",
+            Status::Fail,
+            "2026-12-20T10:00:00Z",
+            1,
+        );
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        assert_eq!(p.groups.simulation.verdict, Status::Pass);
+        assert_eq!(p.verdict, Status::Fail);
+        assert_eq!(gate(&p, &[]).verdict, Status::Fail);
+    }
+
+    #[test]
+    fn passing_simulations_alone_never_establish_operational_correctness() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        l.append_at(
+            fixture("valid", "computemesh-partition-scenario-envelope"),
+            "2026-12-20T10:00:00Z",
+        )
+        .unwrap();
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        assert_eq!(p.groups.simulation.verdict, Status::Pass);
+        assert_eq!(p.verdict, Status::Inconclusive);
+        assert_eq!(gate(&p, &[]).verdict, Status::Inconclusive);
+        assert_eq!(gate(&p, &[req("chronos")]).verdict, Status::Pass);
+    }
+
+    #[test]
+    fn stale_evidence_keeps_its_group_and_status() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("bundle-evidence.json");
+        std::fs::write(&f, b"v1").unwrap();
+        let mut sim = fixture("valid", "computemesh-partition-scenario-envelope");
+        sim.detail["binds"] = json!({"files": {f.to_str().unwrap(): sha256_hex(b"v1")}});
+        sim.payload_sha256 = sha256_hex(b"bound");
+        let mut l = Ledger::open_in_memory().unwrap();
+        l.append_at(sim, "2026-12-20T10:00:00Z").unwrap();
+        add(
+            &mut l,
+            "codeproof",
+            "api",
+            Status::Pass,
+            "2026-11-01T00:00:00Z",
+            1,
+        );
+        let o = opts("2026-12-20T11:00:00Z", Some("7d"));
+        let p = compute(&l, &o).unwrap();
+        assert_eq!(p.groups.simulation.verdict, Status::Pass);
+        assert_eq!(
+            p.verdict,
+            Status::Inconclusive,
+            "the operational pass is too old"
+        );
+        let op = p.entries.iter().find(|e| e.source == "codeproof").unwrap();
+        assert_eq!(
+            (op.status, op.effective, op.group),
+            (Status::Pass, Status::Inconclusive, Group::Operational)
+        );
+        std::fs::write(&f, b"v2").unwrap();
+        let p = compute(&l, &o).unwrap();
+        let e = p.entries.iter().find(|e| e.source == "chronos").unwrap();
+        assert_eq!(
+            (e.status, e.effective, e.group),
+            (Status::Pass, Status::Inconclusive, Group::Simulation)
+        );
+        assert!(e.stale.as_deref().unwrap().contains("changed"));
+        assert_eq!(p.groups.simulation.verdict, Status::Inconclusive);
+        assert!(gate(&p, &[req("chronos")]).checks[0]
+            .reason
+            .contains("is stale"));
+    }
+
+    #[test]
+    fn informational_records_never_decide_a_group() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        for name in [
+            "raft-power-loss-explore-envelope",
+            "computemesh-worker-crash-r11-min-minimize-envelope",
+        ] {
+            l.append_at(fixture("valid", name), "2026-12-20T10:00:00Z")
+                .unwrap();
+        }
+        add(
+            &mut l,
+            "computemesh",
+            "job-1",
+            Status::Info,
+            "2026-12-20T10:00:00Z",
+            1,
+        );
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        assert!(p.entries.is_empty());
+        assert_eq!(p.groups.operational.verdict, Status::Inconclusive);
+        assert_eq!(p.groups.simulation.verdict, Status::Inconclusive);
+        assert_eq!(gate(&p, &[]).verdict, Status::Inconclusive);
+        assert_eq!(gate(&p, &[req("chronos")]).checks[0].reason, "no evidence");
+    }
+
+    #[test]
+    fn a_broken_contract_claim_stays_operational_and_cannot_pass() {
+        // Claims a pass while an invariant failed: not a simulation, not a pass.
+        let mut l = Ledger::open_in_memory().unwrap();
+        l.append_at(
+            fixture("invalid", "pass-with-failed-invariant"),
+            "2026-12-20T10:00:00Z",
+        )
+        .unwrap();
+        add(
+            &mut l,
+            "codeproof",
+            "api",
+            Status::Pass,
+            "2026-12-20T10:00:00Z",
+            1,
+        );
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        let e = p.entries.iter().find(|e| e.source == "chronos").unwrap();
+        assert_eq!(
+            (e.status, e.effective, e.group),
+            (Status::Pass, Status::Pass, Group::Operational)
+        );
+        assert_eq!(e.counted(), Status::Inconclusive);
+        assert!(e
+            .contract_error
+            .as_deref()
+            .unwrap()
+            .contains("1 invariant(s) failed"));
+        assert_eq!(p.groups.operational.contract_errors, 1);
+        assert_eq!(p.verdict, Status::Inconclusive);
+        assert!(gate(&p, &[req("chronos")]).checks[0]
+            .reason
+            .contains("claims chronos.simulation-evidence/1"));
+        // A failure labelled as a simulation from a foreign source still fails
+        // operational posture: a label cannot hide it.
+        let mut hidden = fixture("invalid", "foreign-source");
+        hidden.status = Status::Fail;
+        l.append_at(hidden, "2026-12-20T10:00:00Z").unwrap();
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        assert_eq!(p.verdict, Status::Fail);
+        assert_eq!(gate(&p, &[]).verdict, Status::Fail);
+    }
+
+    #[test]
+    fn showing_one_source_never_changes_a_verdict() {
+        let mut l = exp_0047();
+        add(
+            &mut l,
+            "codeproof",
+            "api",
+            Status::Pass,
+            "2026-12-20T10:00:00Z",
+            1,
+        );
+        let full = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        let shown = full.clone().show_source("codeproof");
+        assert_eq!(shown.entries.len(), 1);
+        assert_eq!(shown.verdict, full.verdict);
+        assert_eq!(shown.groups.simulation.verdict, Status::Fail);
+        let s = shown.shown.as_ref().unwrap();
+        assert_eq!((s.entries, s.of), (1, 7));
+        let only_chronos = full.show_source("chronos");
+        assert_eq!(
+            only_chronos.verdict,
+            Status::Pass,
+            "still the operational verdict"
         );
     }
 
