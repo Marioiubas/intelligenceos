@@ -25,8 +25,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::adapters::codeproof;
+use crate::contracts;
 pub use crate::contracts::Group;
-use crate::contracts::{self, Classification};
 use crate::evidence::{source, Record, Status};
 use crate::ledger::Ledger;
 
@@ -56,8 +56,13 @@ pub struct Entry {
     pub kind: String,
     /// Status as recorded.
     pub status: Status,
-    /// Status after staleness checks; this is what counts.
+    /// Status after staleness checks (stale evidence is inconclusive).
     pub effective: Status,
+    /// What this entry contributes to its group's verdict, the group counts,
+    /// and any gate requirement that matches it: `effective`, except that a
+    /// contract error turns a pass into inconclusive (a fail stays a fail).
+    /// `status` and `effective` are kept as they are, for display and audit.
+    pub counted_status: Status,
     pub stale: Option<String>,
     pub recorded_at: String,
     pub title: String,
@@ -74,19 +79,13 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// What this entry contributes to a verdict: `effective`, except that a
-    /// contract error turns a pass into inconclusive (a fail stays a fail).
+    /// What this entry contributes to a verdict (`counted_status`).
     pub fn counted(&self) -> Status {
-        Classification {
-            group: self.group,
-            contract: self.contract,
-            contract_error: self.contract_error.clone(),
-        }
-        .counted(self.effective)
+        self.counted_status
     }
 }
 
-/// One evidence group's verdict and counts (by effective status).
+/// One evidence group's verdict and counts (by counted status).
 #[derive(Debug, Clone, Serialize)]
 pub struct GroupPosture {
     pub verdict: Status,
@@ -138,9 +137,15 @@ pub struct Posture {
 }
 
 impl Posture {
-    /// (pass, fail, inconclusive) over the entries shown, all groups together.
+    /// (pass, fail, inconclusive) by counted status over the entries shown,
+    /// all groups together.
     pub fn counts(&self) -> (usize, usize, usize) {
-        let n = |s| self.entries.iter().filter(|e| e.effective == s).count();
+        let n = |s| {
+            self.entries
+                .iter()
+                .filter(|e| e.counted_status == s)
+                .count()
+        };
         (n(Status::Pass), n(Status::Fail), n(Status::Inconclusive))
     }
 
@@ -179,7 +184,7 @@ pub fn compute(ledger: &Ledger, opts: &Options) -> Result<Posture> {
 
 fn group(entries: &[Entry], g: Group) -> GroupPosture {
     let es: Vec<&Entry> = entries.iter().filter(|e| e.group == g).collect();
-    let n = |s| es.iter().filter(|e| e.effective == s).count();
+    let n = |s| es.iter().filter(|e| e.counted_status == s).count();
     GroupPosture {
         // Missing evidence is never a pass: an empty group is inconclusive.
         verdict: if es.is_empty() {
@@ -209,8 +214,10 @@ fn entry(r: Record, opts: &Options) -> Entry {
         &r.record.subject,
         &r.record.kind,
         r.record.status,
+        &r.record.title,
         &r.record.detail,
     );
+    let counted_status = c.counted(effective);
     Entry {
         seq: r.seq,
         source: r.record.source,
@@ -218,6 +225,7 @@ fn entry(r: Record, opts: &Options) -> Entry {
         kind: r.record.kind,
         status: r.record.status,
         effective,
+        counted_status,
         stale,
         recorded_at: r.recorded_at,
         title: r.record.title,
@@ -442,7 +450,7 @@ pub fn gate(p: &Posture, reqs: &[Requirement]) -> GateResult {
                 .map(|e| match (&e.stale, &e.contract_error) {
                     (Some(why), _) => format!("{} is stale ({why})", e.subject),
                     (None, Some(why)) => format!("{} is {} ({why})", e.subject, e.counted()),
-                    (None, None) => format!("{} is {}", e.subject, e.effective),
+                    (None, None) => format!("{} is {}", e.subject, e.counted()),
                 })
                 .collect();
             let reason = if bad.is_empty() {
@@ -866,6 +874,82 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_passing_simulation_counts_as_inconclusive_everywhere() {
+        // A run that says pass but lacks its replay command: it keeps its
+        // recorded and effective status for display, and counts as
+        // inconclusive in the groups, the counts, and every gate.
+        let mut l = Ledger::open_in_memory().unwrap();
+        l.append_at(
+            fixture("invalid", "pass-without-replay"),
+            "2026-12-20T10:00:00Z",
+        )
+        .unwrap();
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        let e = &p.entries[0];
+        assert_eq!(
+            (e.status, e.effective, e.counted_status, e.group),
+            (
+                Status::Pass,
+                Status::Pass,
+                Status::Inconclusive,
+                Group::Operational
+            )
+        );
+        assert!(e
+            .contract_error
+            .as_deref()
+            .unwrap()
+            .contains("detail.replay is missing"));
+        let op = &p.groups.operational;
+        assert_eq!(
+            (op.subjects, op.pass, op.inconclusive, op.contract_errors),
+            (1, 0, 1, 1)
+        );
+        assert_eq!(p.groups.simulation.subjects, 0);
+        assert_eq!(p.verdict, Status::Inconclusive);
+        assert_eq!(gate(&p, &[]).verdict, Status::Inconclusive);
+        let r = gate(&p, &[req("chronos")]);
+        assert_eq!(r.verdict, Status::Inconclusive);
+        assert!(
+            r.checks[0].reason.contains("is inconclusive"),
+            "{}",
+            r.checks[0].reason
+        );
+        // The JSON carries all three statuses.
+        let v = serde_json::to_value(e).unwrap();
+        assert_eq!(
+            (
+                v["status"].as_str(),
+                v["effective"].as_str(),
+                v["counted_status"].as_str()
+            ),
+            (Some("pass"), Some("pass"), Some("inconclusive"))
+        );
+        // A consistency error is handled the same way, and a fail stays a fail.
+        l.append_at(
+            fixture("invalid", "failing-list-disagrees-with-count"),
+            "2026-12-20T10:00:00Z",
+        )
+        .unwrap();
+        let p = compute(&l, &opts("2026-12-20T11:00:00Z", None)).unwrap();
+        let torn = p
+            .entries
+            .iter()
+            .find(|e| e.subject.ends_with("power-later-torn"))
+            .unwrap();
+        assert_eq!(
+            (torn.counted_status, torn.group),
+            (Status::Fail, Group::Operational)
+        );
+        assert!(torn
+            .contract_error
+            .as_deref()
+            .unwrap()
+            .contains("inconsistent:"));
+        assert_eq!(p.verdict, Status::Fail);
+    }
+
+    #[test]
     fn a_broken_contract_claim_stays_operational_and_cannot_pass() {
         // Claims a pass while an invariant failed: not a simulation, not a pass.
         let mut l = Ledger::open_in_memory().unwrap();
@@ -899,6 +983,20 @@ mod tests {
         assert!(gate(&p, &[req("chronos")]).checks[0]
             .reason
             .contains("claims chronos.simulation-evidence/1"));
+        // PG-02: counts follow what is counted, not the displayed status.
+        assert_eq!(e.counted_status, Status::Inconclusive);
+        let op = &p.groups.operational;
+        assert_eq!((op.pass, op.fail, op.inconclusive), (1, 0, 1));
+        assert_eq!(p.counts(), (1, 0, 1));
+        let g = gate(&p, &[]);
+        assert_eq!(g.verdict, Status::Inconclusive);
+        assert!(
+            g.checks[0]
+                .reason
+                .contains("1 pass, 0 fail, 1 inconclusive"),
+            "{}",
+            g.checks[0].reason
+        );
         // A failure labelled as a simulation from a foreign source still fails
         // operational posture: a label cannot hide it.
         let mut hidden = fixture("invalid", "foreign-source");

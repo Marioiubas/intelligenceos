@@ -71,7 +71,7 @@ The mapping rules every adapter must follow:
   - Each group's verdict is fail-dominant: any fail → fail; otherwise any inconclusive → inconclusive; otherwise pass. An empty group is `inconclusive`.
   - The posture's `verdict` is the **operational** group's verdict (`verdict_scope: "operational"`). Simulation evidence has its own verdict and never makes it pass or fail.
 - **Gate requirement** syntax is `SOURCE` or `SOURCE/SUBJECT`. The split is at the **first** `/`, so `codeproof/order-extraction/qwen-0.5b` means source `codeproof` and subject `order-extraction/qwen-0.5b`.
-  - Every matching posture entry must be effectively `pass`, in any group (`-r chronos` gates on simulations explicitly).
+  - Every matching posture entry must have `counted_status` `pass` (its effective status, and no contract error), in any group (`-r chronos` gates on simulations explicitly).
   - No match is `inconclusive` ("no evidence").
   - Without requirements (and with an empty `[gate] require`), the gate is the operational verdict.
 - **Exit codes** (`intelos gate`, and `codeproof verify`): 0 pass, 1 fail, 3 inconclusive. 2 means a usage or runtime error.

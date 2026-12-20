@@ -126,7 +126,7 @@ enum Cmd {
     },
     /// Check requirements and exit 0 (pass), 1 (fail) or 3 (inconclusive), for CI.
     Gate {
-        /// SOURCE or SOURCE/SUBJECT (repeatable). Default: [gate] require in intelos.toml, else the overall posture.
+        /// SOURCE or SOURCE/SUBJECT (repeatable). Default: [gate] require in intelos.toml, else the operational posture (simulation evidence only when required).
         #[arg(long = "require", short = 'r')]
         require: Vec<Requirement>,
         #[arg(long)]

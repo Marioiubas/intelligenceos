@@ -709,6 +709,7 @@ fn chronos_simulations_have_their_own_verdict_and_never_decide_operational_postu
         .unwrap();
     assert_eq!(torn["status"], "fail");
     assert_eq!(torn["effective"], "fail");
+    assert_eq!(torn["counted_status"], "fail");
     assert_eq!(torn["group"], "simulation");
     assert_eq!(torn["contract"], "chronos.simulation-evidence/1");
 
@@ -835,4 +836,40 @@ fn contract_violations_stay_operational_and_never_pass() {
     // Unknown top-level fields are refused before any contract is consulted.
     let out = ingest(&ws, &chronos_fixture("invalid", "unknown-top-level-field"));
     assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+}
+
+#[test]
+fn a_malformed_passing_simulation_is_counted_inconclusive_by_the_binary() {
+    let ws = Ws::new();
+    assert!(
+        ingest(&ws, &chronos_fixture("invalid", "pass-without-replay"))
+            .status
+            .success()
+    );
+    let p = ws.json(&["status", "--format", "json"]);
+    let e = &p["entries"][0];
+    assert_eq!(
+        (
+            &e["status"],
+            &e["effective"],
+            &e["counted_status"],
+            &e["group"]
+        ),
+        (
+            &json!("pass"),
+            &json!("pass"),
+            &json!("inconclusive"),
+            &json!("operational")
+        )
+    );
+    assert_eq!(p["groups"]["operational"]["pass"], 0);
+    assert_eq!(p["groups"]["operational"]["inconclusive"], 1);
+    assert_eq!(p["verdict"], "inconclusive");
+    assert_eq!(ws.run(&["gate"]).status.code(), Some(3));
+    assert_eq!(ws.run(&["gate", "-r", "chronos"]).status.code(), Some(3));
+    let text = stdout(&ws.run(&["status"]));
+    assert!(
+        text.contains("(0 pass, 0 fail, 1 inconclusive operational)"),
+        "{text}"
+    );
 }

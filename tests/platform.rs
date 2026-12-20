@@ -1285,6 +1285,9 @@ fn api_reads_match_the_cli_and_writes_are_off_without_a_token() {
     assert_eq!(v["verdict_scope"], "operational");
     assert_eq!(v["verdict"], v["groups"]["operational"]["verdict"]);
     assert_eq!(v["groups"]["simulation"]["subjects"], 0);
+    for e in v["entries"].as_array().unwrap() {
+        assert!(e["counted_status"].is_string(), "{e}");
+    }
     // `source` filters entries for display; verdicts still cover everything.
     let (st, f) = api_get(port, "/api/v1/status?source=chronos", None);
     assert_eq!(st, 200, "{f}");

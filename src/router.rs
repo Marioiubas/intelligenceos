@@ -77,7 +77,9 @@ impl Evidence {
             let s = EvalSummary {
                 seq: e.seq,
                 source: e.source.clone(),
-                status: e.effective,
+                // What counts, not what was recorded: a contract error
+                // never lets an evaluation pass a routing or deploy gate.
+                status: e.counted(),
                 stale: e.stale.clone(),
                 score: f("/result/score"),
                 ci_low: f("/result/ci/low"),

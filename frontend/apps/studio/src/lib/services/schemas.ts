@@ -42,6 +42,12 @@ export const PostureEntry = z.object({
   kind: z.string(),
   status: Verdict,
   effective: Verdict,
+  /**
+   * What the entry contributes to its group's verdict, the group counts and
+   * any gate: `effective`, except that a contract error turns a pass into
+   * inconclusive. Older intelos builds omit it; use `countedStatus(entry)`.
+   */
+  counted_status: Verdict.optional(),
   stale: z.string().nullable(),
   recorded_at: z.string(),
   title: z.string(),
@@ -57,6 +63,17 @@ export const PostureEntry = z.object({
   contract_error: z.string().nullish(),
 });
 export type PostureEntry = z.infer<typeof PostureEntry>;
+
+/**
+ * The status an entry counts as: `counted_status` when intelos sends it,
+ * otherwise derived the same way (a contract error never counts as a pass).
+ * Indicators that summarise or colour verdicts use this, never `effective`.
+ */
+export function countedStatus(e: Pick<PostureEntry, "effective" | "counted_status" | "contract_error">): Verdict {
+  if (e.counted_status) return e.counted_status;
+  if (e.contract_error) return e.effective === "fail" ? "fail" : "inconclusive";
+  return e.effective;
+}
 
 export const GroupPosture = z.object({
   verdict: Verdict,

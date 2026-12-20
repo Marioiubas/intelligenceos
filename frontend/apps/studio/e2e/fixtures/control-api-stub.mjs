@@ -15,6 +15,7 @@
  *   GET  /__requests                    requests seen (method, path, actor, authorized)
  *   POST /__simulation                  append a failing Chronos simulation record
  *   POST /__legacy_posture              answer /status like an intelos without evidence groups
+ *   POST /__malformed_simulation        append a Chronos "pass" that breaks its contract (counted inconclusive)
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -79,21 +80,33 @@ const RANK = { fail: 3, inconclusive: 2, pass: 1, info: 0 };
 /**
  * The posture as `intelos api` returns it: operational and simulation groups,
  * with `verdict` covering operational evidence only. The stub places chronos
- * records in the simulation group by source; real intelos does it only for
- * records that satisfy the contract (src/contracts.rs). With legacyPosture set
- * it answers like an intelos from before evidence groups.
+ * records in the simulation group by source unless they are marked malformed;
+ * real intelos does it only for records that satisfy the contract
+ * (src/contracts.rs). A malformed claim stays operational with a
+ * contract_error and counts (`counted_status`) as inconclusive, or fail. With
+ * legacyPosture set it answers like an intelos from before evidence groups.
  */
 function posture() {
   const latest = new Map();
   for (const r of state.records) if (r.kind !== "deployment") latest.set(`${r.source}|${r.subject}|${r.kind}|${r.detail?.task ?? ""}`, r);
   const entries = [...latest.values()].map((r) => ({ seq: r.seq, source: r.source, subject: r.subject, kind: r.kind, status: r.status, effective: r.status, stale: null, recorded_at: r.recorded_at, title: r.title }));
-  const worst = (es) => (es.length ? es.reduce((v, e) => (RANK[e.effective] > RANK[v] ? e.effective : v), "pass") : "inconclusive");
-  if (state.legacyPosture) return { verdict: worst(entries), generated_at: at(100), entries };
-  for (const e of entries) e.group = e.source === "chronos" ? "simulation" : "operational";
+  if (state.legacyPosture) {
+    const legacy = (es) => (es.length ? es.reduce((v, e) => (RANK[e.effective] > RANK[v] ? e.effective : v), "pass") : "inconclusive");
+    return { verdict: legacy(entries), generated_at: at(100), entries };
+  }
+  for (const e of entries) {
+    const r = state.records.find((x) => x.seq === e.seq);
+    const malformed = Boolean(r.detail?.malformed);
+    e.group = e.source === "chronos" && !malformed ? "simulation" : "operational";
+    if (e.source === "chronos") e.contract = "chronos.simulation-evidence/1";
+    if (malformed) e.contract_error = `claims chronos.simulation-evidence/1 but ${r.detail.malformed}; counted as operational evidence that cannot pass`;
+    e.counted_status = malformed && e.effective !== "fail" ? "inconclusive" : e.effective;
+  }
+  const worst = (es) => (es.length ? es.reduce((v, e) => (RANK[e.counted_status] > RANK[v] ? e.counted_status : v), "pass") : "inconclusive");
   const group = (g) => {
     const es = entries.filter((e) => e.group === g);
-    const n = (v) => es.filter((e) => e.effective === v).length;
-    return { verdict: worst(es), subjects: es.length, pass: n("pass"), fail: n("fail"), inconclusive: n("inconclusive"), contract_errors: 0 };
+    const n = (v) => es.filter((e) => e.counted_status === v).length;
+    return { verdict: worst(es), subjects: es.length, pass: n("pass"), fail: n("fail"), inconclusive: n("inconclusive"), contract_errors: es.filter((e) => e.contract_error).length };
   };
   const groups = { operational: group("operational"), simulation: group("simulation") };
   return { verdict: groups.operational.verdict, verdict_scope: "operational", groups, generated_at: at(100), entries };
@@ -192,6 +205,14 @@ createServer(async (req, res) => {
     if (p === "/__legacy_posture" && req.method === "POST") {
       state.legacyPosture = true;
       return send(res, 200, { ok: true });
+    }
+    if (p === "/__malformed_simulation" && req.method === "POST") {
+      const r = append({
+        source: "chronos", subject: "simulation:raft/prevote-lossy", kind: "simulation_run", status: "pass",
+        title: "Chronos PASS · simulation of raft · prevote-lossy · seed 7 · 13 invariants held, 6 not exercised · simulated, not observed",
+        detail: { spec: "chronos.simulation-evidence/1", evidence_class: "simulated result", malformed: "detail.replay is missing" },
+      });
+      return send(res, 200, { seq: r.seq });
     }
     if (p === "/__simulation" && req.method === "POST") {
       const r = append({

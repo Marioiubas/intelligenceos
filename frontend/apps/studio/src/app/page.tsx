@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { num, pct, relFor, usd } from "@/lib/format";
 import { useStudio } from "@/lib/hooks/use-studio";
 import { ENGINE_LABEL, type Engine } from "@/lib/services/capabilities";
-import type { PostureEntry, Verdict } from "@/lib/services/schemas";
+import { countedStatus, type PostureEntry, type Verdict } from "@/lib/services/schemas";
 
 const ENGINE_ROWS: { engine: Engine; job: string; href: string }[] = [
   { engine: "intelos", job: "Task evaluations and training lineage", href: "/models" },
@@ -51,7 +51,7 @@ function VerdictHeading({ verdict }: { verdict: Verdict }) {
 
 function summarize(entries: PostureEntry[]) {
   const c: Record<Verdict, number> = { pass: 0, fail: 0, inconclusive: 0, info: 0 };
-  for (const e of entries) c[e.effective]++;
+  for (const e of entries) c[countedStatus(e)]++;
   return c;
 }
 
@@ -80,7 +80,7 @@ export default function Overview() {
           const sims = p.entries.filter((e) => e.group === "simulation");
           const simVerdict = p.groups?.simulation.verdict;
           const c = summarize(ops);
-          const attention = p.entries.filter((e) => e.effective === "fail" || e.effective === "inconclusive" || e.contract_error);
+          const attention = p.entries.filter((e) => countedStatus(e) === "fail" || countedStatus(e) === "inconclusive" || e.contract_error);
           return (
             <section aria-labelledby="posture-title" className="relative overflow-hidden rounded-panel border border-line bg-surface">
               <div className="grid gap-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -121,7 +121,7 @@ export default function Overview() {
                             {es.length === 0 ? (
                               <span className="text-xs text-faint">No evidence yet</span>
                             ) : (
-                              es.map((e) => <EvidenceChip key={e.seq} seq={e.seq} verdict={e.effective} />)
+                              es.map((e) => <EvidenceChip key={e.seq} seq={e.seq} verdict={countedStatus(e)} />)
                             )}
                           </Stagger>
                         </div>
@@ -139,7 +139,7 @@ export default function Overview() {
                         {simVerdict && <VerdictBadge verdict={simVerdict} />}
                         <div className="flex min-w-0 flex-wrap gap-1">
                           {sims.map((e) => (
-                            <EvidenceChip key={e.seq} seq={e.seq} verdict={e.effective} />
+                            <EvidenceChip key={e.seq} seq={e.seq} verdict={countedStatus(e)} />
                           ))}
                         </div>
                       </div>
@@ -155,7 +155,7 @@ export default function Overview() {
                     <Stagger as="ul" kind="slide" delay={300} step={70} className="mt-2 divide-y divide-line">
                       {attention.map((e) => (
                         <li key={e.seq} className="flex items-start gap-3 py-2.5">
-                          <VerdictGlyph verdict={e.effective} className={cn("mt-1", verdictText(e.effective))} />
+                          <VerdictGlyph verdict={countedStatus(e)} className={cn("mt-1", verdictText(countedStatus(e)))} />
                           <div className="min-w-0 flex-1">
                             <p className="text-sm leading-snug text-ink">{e.title}</p>
                             <p className="mt-0.5 text-xs text-muted">
