@@ -981,16 +981,18 @@ pub fn eval_mesh(
         .stderr(std::process::Stdio::inherit())
         .output()
         .with_context(|| format!("running {cmesh} (set $INTELOS_CMESH to its path)"))?;
-    let job: Value = serde_json::from_slice(&out.stdout).with_context(|| {
-        format!(
-            "{cmesh} submit --json printed no job (ComputeMesh with --json support is needed): {}",
-            String::from_utf8_lossy(&out.stdout)
-        )
-    })?;
-    // ComputeMesh 1.3's versioned document; other schemas are refused.
-    let submitted = intelligenceos::adapters::computemesh::read_submitted(&job)?;
+    // ComputeMesh 1.3's versioned `submitted` document; anything else
+    // (an older cmesh, another schema, an error document) is refused.
+    let submitted = intelligenceos::adapters::computemesh::parse_submitted_stdout(&out.stdout)
+        .with_context(|| {
+            let exit = out
+                .status
+                .code()
+                .map_or("killed by a signal".to_string(), |c| format!("exit {c}"));
+            format!("{cmesh} submit --json --wait ({exit})")
+        })?;
     let job_id = submitted.job_id;
-    let state = submitted.state.unwrap_or_else(|| "unknown".into());
+    let state = submitted.state.clone().unwrap_or_else(|| "unknown".into());
     let f = std::process::Command::new(&cmesh)
         .args(["fetch", &job_id.to_string(), "--force", "--out"])
         .arg(&fetch_dir)
@@ -1058,6 +1060,15 @@ pub fn eval_mesh(
         }));
         results.extend(rs);
     }
+    // Only a job that ended `succeeded` can back a conclusive result:
+    // `failed`, `cancelled` (also when cancelled before it ran, or partly)
+    // and any state a later ComputeMesh adds make it inconclusive.
+    if !intelligenceos::adapters::computemesh::state_is_success(&state) {
+        extra.inconclusive = true;
+        extra.limitations.push(format!(
+            "ComputeMesh job {job_id} ended with state {state:?}, not \"succeeded\"."
+        ));
+    }
     results.sort_by(|a, b| a.id.cmp(&b.id));
     if results.len() < ds.items.len() {
         extra.limitations.push(format!(
@@ -1067,7 +1078,8 @@ pub fn eval_mesh(
         ));
     }
     extra.detail = Some(json!({"execution": {
-        "computemesh": {"job": job_id, "state": state, "shards": shards,
+        "computemesh": {"job": job_id, "state": state, "durable": submitted.durable,
+                        "shards": shards,
                         "worker_bin": format!("{worker_bin:?}").to_lowercase()},
         "shards": shard_info,
     }}));
