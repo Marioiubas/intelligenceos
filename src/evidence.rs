@@ -80,6 +80,7 @@ pub mod source {
     pub const NEURALSURGEON: &str = "neuralsurgeon";
     pub const COMPUTEMESH: &str = "computemesh";
     pub const AEGISQ: &str = "aegisq";
+    pub const SANDBOX: &str = "sandbox";
     pub const MANUAL: &str = "manual";
 }
 

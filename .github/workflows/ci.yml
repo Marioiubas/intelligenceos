@@ -33,7 +33,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      # Only on GitHub-hosted runners. A self-hosted runner keeps target/ in its
+      # work directory between runs, and the cache's paths there are the
+      # runner user's own ~/.cargo: restoring overwrites them, and saving
+      # hung on every pull_request run until the 45-minute limit cancelled it.
       - uses: Swatinem/rust-cache@v2
+        if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '["self-hosted"]'), 'self-hosted') }}
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked

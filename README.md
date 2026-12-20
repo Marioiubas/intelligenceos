@@ -234,6 +234,7 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos ingest envelope <FILE\|->` | Record evidence from any other tool (below) |
 | `intelos record --source … --subject … --kind … --status … --title …` | Record evidence by hand or from a script |
 | `intelos mesh [--subject S] -- <cmesh args>` | Run `cmesh` and record the job outcome; `cmesh`'s exit code is passed through |
+| `intelos sandbox [--limit N]` | Import the Sandbox broker's evidence (`broker evidence`, `broker capabilities --json`; `INTELOS_BROKER` names the binary): one `sandbox_host` record and one `sandbox_session` record per session. Ids, digests, decision counts, hosts, MCP tools, approvals and credential names only; never a credential value, a body or tool arguments. An exec that succeeded is `pass`, one that failed is `fail`, a refusal or an unverified audit chain is `inconclusive`, agent sessions are `info`. Re-importing is idempotent |
 | `intelos status [--format text\|json\|markdown] [--max-age 7d]` | Current posture |
 | `intelos gate [-r SOURCE[/SUBJECT]]...` | Exit 0 pass, 1 fail, 3 inconclusive |
 | `intelos log [--source] [--subject] [--status] [-n 20]` | Records, newest first |

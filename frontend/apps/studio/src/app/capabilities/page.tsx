@@ -6,7 +6,7 @@ import { MaturityBadge } from "@/components/ui/status";
 import { CAPABILITIES, ENGINE_LABEL, ENGINE_VERSION, MATURITY_HELP, MATURITY_LABEL, type Engine, type Maturity } from "@/lib/services/capabilities";
 
 const ORDER: Maturity[] = ["live", "bridge", "experimental", "design-only", "review-gated"];
-const ENGINES: Engine[] = ["intelos", "computemesh", "neuralsurgeon", "codeproof", "aegisq"];
+const ENGINES: Engine[] = ["intelos", "computemesh", "neuralsurgeon", "codeproof", "aegisq", "sandbox"];
 
 export default function Capabilities() {
   const counts = ORDER.map((m) => [m, CAPABILITIES.filter((c) => c.maturity === m).length] as const);
