@@ -1,0 +1,81 @@
+{
+  "contract": "contracts.restrictive-composition/v0",
+  "synthetic": true,
+  "case": "fallback",
+  "description": "A kill-switch fallback from api.provider-a.example (protected by a wildcard entry requiring classification evidence) to provider-c.example. The protection is matched by host, ignoring ports, and stays with the request.",
+  "host_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-host",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "*.provider-a.example"
+        },
+        {
+          "host": "provider-c.example"
+        }
+      ]
+    },
+    "destinations": [
+      {
+        "host": "*.provider-a.example",
+        "ports": [
+          443
+        ],
+        "evidence": [
+          "classification"
+        ]
+      }
+    ]
+  },
+  "request_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-request",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "*.provider-a.example"
+        },
+        {
+          "host": "provider-c.example"
+        }
+      ]
+    },
+    "destinations": [],
+    "request": {
+      "rerouted_from": [
+        "api.provider-a.example"
+      ]
+    }
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "api.provider-a.example"
+    },
+    {
+      "step": "fallback",
+      "from": "api.provider-a.example",
+      "to": "provider-c.example",
+      "cause": "kill-switch"
+    }
+  ],
+  "attempts": [
+    "provider-c.example"
+  ],
+  "expected": {
+    "decision": "deny",
+    "reason": "transform_required",
+    "carried_from": [
+      "api.provider-a.example"
+    ]
+  }
+}

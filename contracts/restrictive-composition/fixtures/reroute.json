@@ -1,0 +1,86 @@
+{
+  "contract": "contracts.restrictive-composition/v0",
+  "synthetic": true,
+  "case": "reroute",
+  "description": "A request bound for provider-a.example, whose data must be redacted there, is rerouted to provider-b.example, which carries no obligation of its own. The original destination's protection stays: the request is obligated and every destination is denied.",
+  "host_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-host",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "provider-a.example"
+        },
+        {
+          "host": "provider-b.example"
+        }
+      ]
+    },
+    "destinations": [
+      {
+        "host": "provider-a.example",
+        "obligations": [
+          {
+            "kind": "redact",
+            "categories": [
+              "pii.email"
+            ],
+            "parts": [
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "request_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-request",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "provider-a.example"
+        },
+        {
+          "host": "provider-b.example"
+        }
+      ]
+    },
+    "destinations": [],
+    "request": {
+      "rerouted_from": [
+        "provider-a.example"
+      ]
+    }
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "provider-a.example"
+    },
+    {
+      "step": "reroute",
+      "from": "provider-a.example",
+      "to": "provider-b.example"
+    }
+  ],
+  "attempts": [
+    "provider-b.example",
+    "provider-a.example"
+  ],
+  "expected": {
+    "decision": "deny",
+    "reason": "transform_required",
+    "carried_from": [
+      "provider-a.example"
+    ]
+  }
+}

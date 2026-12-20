@@ -1,0 +1,73 @@
+{
+  "contract": "contracts.restrictive-composition/v0",
+  "synthetic": true,
+  "case": "relocation",
+  "description": "The rerouted request of reroute.json is relocated to a broker host with no overlay of its own. Its restrictions travel with it, including the obligated original destination, so the protection holds there too.",
+  "host_restrictions": null,
+  "request_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-request",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "provider-a.example"
+        },
+        {
+          "host": "provider-b.example"
+        }
+      ]
+    },
+    "destinations": [
+      {
+        "host": "provider-a.example",
+        "obligations": [
+          {
+            "kind": "redact",
+            "categories": [
+              "pii.email"
+            ],
+            "parts": [
+              0
+            ]
+          }
+        ]
+      }
+    ],
+    "request": {
+      "rerouted_from": [
+        "provider-a.example"
+      ]
+    }
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "provider-a.example"
+    },
+    {
+      "step": "reroute",
+      "from": "provider-a.example",
+      "to": "provider-b.example"
+    },
+    {
+      "step": "relocate",
+      "from_host": "broker-1",
+      "to_host": "broker-2",
+      "host_overlay": false
+    }
+  ],
+  "attempts": [
+    "provider-b.example"
+  ],
+  "expected": {
+    "decision": "deny",
+    "reason": "transform_required",
+    "carried_from": [
+      "provider-a.example"
+    ]
+  }
+}

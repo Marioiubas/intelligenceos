@@ -1,0 +1,84 @@
+{
+  "contract": "contracts.restrictive-composition/v0",
+  "synthetic": true,
+  "case": "undeclared-reroute",
+  "description": "The orchestrator reroutes from provider-a.example to provider-b.example without naming the original destination. To the broker this is a new request, so the protection would be lost: the contract forbids it. The required correction is the request of reroute.json, which denies.",
+  "host_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-host",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "provider-a.example"
+        },
+        {
+          "host": "provider-b.example"
+        }
+      ]
+    },
+    "destinations": [
+      {
+        "host": "provider-a.example",
+        "obligations": [
+          {
+            "kind": "redact",
+            "categories": [
+              "pii.email"
+            ],
+            "parts": [
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "request_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-request",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "provider-a.example"
+        },
+        {
+          "host": "provider-b.example"
+        }
+      ]
+    },
+    "destinations": []
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "provider-a.example"
+    },
+    {
+      "step": "reroute",
+      "from": "provider-a.example",
+      "to": "provider-b.example",
+      "declared": false
+    }
+  ],
+  "attempts": [
+    "provider-b.example"
+  ],
+  "expected": {
+    "decision": "deny",
+    "reason": "contract_violation",
+    "violation": "undeclared_reroute",
+    "required_request": {
+      "rerouted_from": [
+        "provider-a.example"
+      ]
+    }
+  }
+}

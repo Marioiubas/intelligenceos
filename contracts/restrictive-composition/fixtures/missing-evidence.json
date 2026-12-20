@@ -1,0 +1,43 @@
+{
+  "contract": "contracts.restrictive-composition/v0",
+  "synthetic": true,
+  "case": "missing-evidence",
+  "description": "provider-a.example requires transformation evidence. No evidence format exists and none is presented; a required requirement is never presumed met.",
+  "host_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-host",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "provider-a.example"
+        }
+      ]
+    },
+    "destinations": [
+      {
+        "host": "provider-a.example",
+        "evidence": [
+          "transformation"
+        ]
+      }
+    ]
+  },
+  "request_restrictions": null,
+  "events": [
+    {
+      "step": "route",
+      "destination": "provider-a.example"
+    }
+  ],
+  "attempts": [
+    "provider-a.example"
+  ],
+  "expected": {
+    "decision": "deny",
+    "reason": "transform_required"
+  }
+}

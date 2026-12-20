@@ -1,0 +1,69 @@
+{
+  "contract": "contracts.restrictive-composition/v0",
+  "synthetic": true,
+  "case": "mismatched-payload",
+  "description": "The request carries a claim that its redact obligation was met, but the claim's output digest is not the payload's and its destination is not the final one. No evidence field is accepted today, so the restrictions are refused as malformed whatever the digests say; a future format must deny any mismatch (README section 6).",
+  "host_restrictions": null,
+  "request_restrictions": {
+    "version": "broker.restrictions/v2",
+    "issuer": "aegisq",
+    "id": "synthetic-request",
+    "source_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stage": "static",
+    "data": "synthetic",
+    "persistent": {
+      "allow": [
+        {
+          "host": "provider-a.example"
+        }
+      ]
+    },
+    "destinations": [],
+    "request": {
+      "obligations": [
+        {
+          "kind": "redact",
+          "categories": [
+            "pii.email"
+          ],
+          "parts": [
+            0
+          ]
+        }
+      ],
+      "fulfilment": {
+        "request_id": "synthetic-req-1",
+        "parts": [
+          "part-0"
+        ],
+        "input_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "output_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "policy_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "destination": "provider-b.example",
+        "obligations": [
+          "redact"
+        ]
+      }
+    }
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "provider-a.example"
+    }
+  ],
+  "payload": {
+    "part-0": {
+      "output_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    "final_destination": "provider-a.example"
+  },
+  "attempts": [
+    "provider-a.example"
+  ],
+  "expected": {
+    "decision": "deny",
+    "reason": "invalid_request",
+    "refused_field": "request.fulfilment"
+  }
+}
