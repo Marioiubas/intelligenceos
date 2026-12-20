@@ -1,0 +1,105 @@
+{
+  "schema": "intelligenceos.contracts/1",
+  "description": "Integration contracts IntelligenceOS consumes, each pinned by SHA-256. contracts/README.md explains ownership and compatibility. Acceptance contracts and authoritative release pins are not here: Noetform Assurance controls them separately.",
+  "contracts": [
+    {
+      "id": "chronos.simulation-evidence/1",
+      "owner": "chronos",
+      "owner_repository": "Marioiubas/chronos",
+      "semantics": [
+        "contracts/chronos/simulation-evidence/1/README.md",
+        "Chronos docs/05-decisions/0050-reliability-studio-and-envelopes.md and 0051-shared-simulation-evidence-contract.md"
+      ],
+      "schema": "contracts/chronos/simulation-evidence/1/envelope.schema.json",
+      "extends": {
+        "schemas/evidence-envelope.v1.schema.json": "c90bc67c1560f5e165746362727aa427326301ba4742613061271ea70501ab1c"
+      },
+      "consumer": "src/contracts.rs (CHRONOS_SIMULATION_EVIDENCE_V1_SCHEMA_SHA256)",
+      "posture_group": "simulation",
+      "producer": {
+        "command": "chronos envelope MANIFEST|DIR OUT",
+        "fixtures_from_revision": "7a81738a44b7017ea066c96a37be5973830f493c",
+        "exploration_bundles_from_revision": "5ed71c4b6b35b24a90136c257d0701867a4f905c"
+      },
+      "files": {
+        "contracts/chronos/simulation-evidence/1/envelope.schema.json": "e207f64bf9f094981e9e3906f1a519fef099279d774408c2d55d438e25328cfe",
+        "contracts/chronos/simulation-evidence/1/README.md": "5c48c720d18702d383e346a97576123912e83e88e4e68f353d59779dc52af134"
+      },
+      "fixtures": {
+        "valid": {
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/computemesh-partition-scenario-envelope.json": "a6a45460fac3ae54df5e4f57ed98de07c13ff9dc05c63c3818b5bd1baad44bc7",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/computemesh-power-normal-scenario-envelope.json": "654c51174bcca85d46ecfb7cc0582a7a0718b6cbd4135f0b49cf1b62f3b19d5c",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/computemesh-worker-crash-explore-envelope.json": "2ae15929ae8ae1822d8e2eb8212bd1f99ebf2252d12de2e38cf191476fc6be49",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/computemesh-worker-crash-r11-min-minimize-envelope.json": "67a7566059701a69e9233b0787c0363f8514a121939ba58bc7aa9ec680a9d640",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/computemesh-worker-crash-r11-min-scenario-envelope.json": "155a9cebdd72daea81da5f74a139fa7fa237e222f038cc79acc3d6510e3d59e1",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/computemesh-worker-crash-scenario-envelope.json": "ef60a73b9f4a38a433f73ee86340518cbd658ea24d2e2281d6d3eec8ee3e4133",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/power-later-torn-scenario-envelope.json": "fbe7da3bd18272b834504eb927a8f4addf45e0af0f794069db4d2ced5f2a45a6",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/prevote-lossy-scenario-envelope.json": "e19f84a44041ce6723c7f627c6deb4d2056abc8eec6bf5b8b2f4497fd45d9263",
+          "contracts/chronos/simulation-evidence/1/fixtures/valid/raft-power-loss-explore-envelope.json": "b03b2ece96273af763514da5fe7a477ecb4e807b05d1da7c90813ab7fce7d879"
+        },
+        "invalid": {
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/exploration-with-verdict.json": {
+            "sha256": "fb3bba6b08788d15ec35212dec3ca6cfcb4191b23866e433aaf402aed1ffef9d",
+            "outcome": "operational",
+            "reason": "is informational, but its status is pass"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/fail-without-failed-invariant.json": {
+            "sha256": "c310380bff302ee3a20405f30f24a1e7bd1a3704e69429d4433abded18c5326a",
+            "outcome": "operational",
+            "reason": "status is fail but no invariant failed"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/foreign-source.json": {
+            "sha256": "63e463353505ab36dbf1060dcce240103f36e9323cbf80e1509eb6121627a6a7",
+            "outcome": "operational",
+            "reason": "only source \"chronos\" may use this contract"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/missing-spec.json": {
+            "sha256": "b239fa72159bda654a5e7b44cf40a706c97749f3115b386e9ccaf82e70013d5d",
+            "outcome": "operational",
+            "reason": "detail.spec is not"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/observed-class.json": {
+            "sha256": "a45de5def3a86ed94b683a139e237034e9f7a9275703644eb54d325fb0d96650",
+            "outcome": "operational",
+            "reason": "detail.evidence_class is not"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/pass-from-unclean-build.json": {
+            "sha256": "93c32bbe88d7aba9b2d6b425aaf1ad0fa18520cd7f8911d326efe963c2bd7482",
+            "outcome": "operational",
+            "reason": "not built from a clean, known revision"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/pass-with-failed-invariant.json": {
+            "sha256": "599feae8927dff6ef7ee073cd3032844f80bb197cf7a83f15d5a1edc52f28138",
+            "outcome": "operational",
+            "reason": "status is pass but 1 invariant(s) failed"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/run-without-invariants.json": {
+            "sha256": "332d6844d8aa869a4dffce9305de355de3952aa86b3ed49639f70116a36f556a",
+            "outcome": "operational",
+            "reason": "detail.invariants is missing its counts"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/short-manifest-digest.json": {
+            "sha256": "4179108c49762e940a602e8ef5d4bbd1a738340b0f35e7bfff0f8bb5cae317fd",
+            "outcome": "operational",
+            "reason": "detail.bundle.manifest_sha256 is not a SHA-256 digest"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/subject-without-prefix.json": {
+            "sha256": "4642977547b269d592305ba833a2b1f9a9d961c75f3e29592e04b82cf41da69c",
+            "outcome": "operational",
+            "reason": "does not start with \"simulation:\""
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/unknown-kind.json": {
+            "sha256": "663b5e798928804348454841aa845ad10311997e93eb45bb9a8c62d40f18b90e",
+            "outcome": "operational",
+            "reason": "kind \"simulation_proof\" is not one of"
+          },
+          "contracts/chronos/simulation-evidence/1/fixtures/invalid/unknown-top-level-field.json": {
+            "sha256": "9b6781c3c0fddc1531857e4e31968e32085d916951d4332b2c14427037e23fee",
+            "outcome": "refused",
+            "reason": "unknown field"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "source": "chronos",
+  "subject": "simulation:raft/raft-power-loss",
+  "kind": "simulation_exploration",
+  "status": "info",
+  "title": "Chronos INFO · exploration of raft · raft-power-loss · invariants found in 116 of 300 runs · simulated, not observed",
+  "detail": {
+    "spec": "chronos.simulation-evidence/1",
+    "evidence_class": "simulated result",
+    "follows": "intelligenceos@cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7 (evidence envelope v1)",
+    "bundle": {
+      "command": "explore",
+      "manifest": "raft-power-loss-explore-evidence.json",
+      "manifest_sha256": "c03b49a874c0ccfc32ad0d6296e3508a42ca76948a49c1995d19665629b53296",
+      "identity_sha256": "dde316560af4e432c41ad2bb59de793238dfb951af35c4cce162bf6c1847f340",
+      "results_sha256": "cd19e6ad8cc35b99ceecfcdeb3c5293c1f8412dc75ccfaf16a8a6e8beacf4f23",
+      "verify": "chronos verify-evidence raft-power-loss-explore-evidence.json"
+    },
+    "build": {
+      "revision": "5ed71c4b6b35b24a90136c257d0701867a4f905c",
+      "tree": "clean",
+      "sources": "d27251b05a4499c07512975cb505bbafd7a00f0489360720ac32ad04a8e23230",
+      "rust": "1.97.0"
+    },
+    "time": "logical ticks; a tick is not a measured second unless a cited calibration maps it to one",
+    "model": "raft",
+    "space": {
+      "file": "raft-power-loss.json",
+      "sha256": "c37809523d3eb7f69664a68c2cfb8c386de79741633db2c4398b006525926d56",
+      "target": "invariants",
+      "seeds": {
+        "from": 1,
+        "to": 100
+      },
+      "order": "the first axis outermost, then each later axis, the seeds innermost (ADR-0049)"
+    },
+    "explored": {
+      "runs": 300,
+      "found": 116
+    },
+    "cells": [
+      {
+        "persist": "first",
+        "runs": "100",
+        "found": "0",
+        "found_share": "0.00",
+        "first_found_seed": "",
+        "runs_to_first_found": "",
+        "failing_checks": ""
+      },
+      {
+        "persist": "later",
+        "runs": "100",
+        "found": "99",
+        "found_share": "0.99",
+        "first_found_seed": "1",
+        "runs_to_first_found": "1",
+        "failing_checks": "election-safety:79;one-leadership-per-term:20"
+      },
+      {
+        "persist": "later-torn",
+        "runs": "100",
+        "found": "17",
+        "found_share": "0.17",
+        "first_found_seed": "1",
+        "runs_to_first_found": "1",
+        "failing_checks": "election-safety:13;one-leadership-per-term:4"
+      }
+    ],
+    "kept": [
+      {
+        "file": "raft-power-loss-r101.json",
+        "sha256": "b8761d2ebfb363470e5d31afaf4cf6782242050346a5acf5bab6b28ee5567399",
+        "failing_checks": "election-safety"
+      },
+      {
+        "file": "raft-power-loss-r201.json",
+        "sha256": "cff032fde6676818c1e4654a03e9059f5549219609926a37c5fa3b1e6bc4b288",
+        "failing_checks": "election-safety"
+      }
+    ],
+    "limitations": [
+      "Simulated result: a seeded run of a model in logical time, not an observation of a deployed system",
+      "Only the listed schedules and seeds were explored: a cell that found nothing is not a proof",
+      "Exploration is info: a failure that should gate is saved as a contract (ADR-0048)"
+    ]
+  }
+}
+

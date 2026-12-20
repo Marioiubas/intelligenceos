@@ -1,0 +1,61 @@
+{
+  "source": "codeproof",
+  "subject": "simulation:computemesh-1.2.1/computemesh-partition",
+  "kind": "simulation_run",
+  "status": "pass",
+  "title": "Chronos PASS · simulation of computemesh-1.2.1 · computemesh-partition · seed 1 · 9 invariants held, 2 not exercised · simulated, not observed",
+  "detail": {
+    "spec": "chronos.simulation-evidence/1",
+    "evidence_class": "simulated result",
+    "follows": "intelligenceos@cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7 (evidence envelope v1)",
+    "bundle": {
+      "command": "scenario",
+      "manifest": "computemesh-partition-scenario-evidence.json",
+      "manifest_sha256": "f3b1caf3e8fe6f3022212b2269df922c47507e4b23c60aeba62e6e177eb07151",
+      "identity_sha256": "11712530eba834c9f72abf3e35bae0ef5e33d27f98d787374c4a075c41449601",
+      "results_sha256": "c535c30a5e3cbd819b83a88e9e12fae9a95c2d81e95f9df96c5293f27c33e3be",
+      "verify": "chronos verify-evidence computemesh-partition-scenario-evidence.json"
+    },
+    "build": {
+      "revision": "7a81738a44b7017ea066c96a37be5973830f493c",
+      "tree": "clean",
+      "sources": "26ccc3c8d1ce298e63d39be6096f26a882f10e4051a22ebff588ebb1b7aed732",
+      "rust": "1.97.0"
+    },
+    "time": "logical ticks; a tick is not a measured second unless a cited calibration maps it to one",
+    "model": "computemesh-1.2.1",
+    "scenario": {
+      "name": "computemesh-partition",
+      "catalog": "worker-partition",
+      "file": "computemesh-partition.json",
+      "sha256": "b60bda031c3746eceb89562702e3497cfd5776f7b34358d1410aa4a64d717d68",
+      "seed": 1,
+      "model_source": "computemesh@4108eea9b005a4f7e371ad1a6b31079a436375e6 (v1.2.1)"
+    },
+    "threshold": {
+      "max_invariant_violations": 0,
+      "runs": 1,
+      "min_exercised": 1
+    },
+    "invariants": {
+      "verdict": "pass",
+      "passed": 9,
+      "failed": 0,
+      "not_exercised": 2,
+      "hypotheses_failed": 0,
+      "failing": []
+    },
+    "trace": {
+      "file": "computemesh-partition-trace.jsonl",
+      "sha256": "4f713a13b45462bf626cd9a2565617f36f3fdd3f8f45fbe800768d2e41d73707",
+      "events": 4868
+    },
+    "replay": "chronos scenario computemesh-partition.json DIR",
+    "limitations": [
+      "Simulated result: a seeded run of a model in logical time, not an observation of a deployed system",
+      "One seeded run: zero violations is not zero risk, and it says nothing about seeds or schedules not run",
+      "Hypotheses are reported and never change the status",
+      "The bundle is unsealed: anyone who can write its files can recompute its digests"
+    ]
+  }
+}

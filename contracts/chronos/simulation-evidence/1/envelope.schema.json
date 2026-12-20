@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Marioiubas/intelligenceos/contracts/chronos/simulation-evidence/1/envelope.schema.json",
+  "title": "Chronos simulation evidence, contract chronos.simulation-evidence/1",
+  "description": "An evidence envelope v1 (schemas/evidence-envelope.v1.schema.json) written by `chronos envelope`. Semantics: README.md beside this file. Owner: Chronos. Consumer: src/contracts.rs, which enforces every rule here and the status rules the README lists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "subject", "kind", "status", "title", "detail"],
+  "properties": {
+    "source": {"const": "chronos"},
+    "subject": {"type": "string", "pattern": "^simulation:[A-Za-z0-9_.-]{1,64}/[A-Za-z0-9_.-]{1,128}$"},
+    "kind": {"enum": ["simulation_run", "simulation_exploration", "simulation_minimization"]},
+    "status": {"enum": ["pass", "fail", "inconclusive", "info"]},
+    "title": {"type": "string", "pattern": "simulated, not observed$"},
+    "detail": {
+      "type": "object",
+      "required": ["spec", "evidence_class", "bundle", "build", "time", "model", "limitations"],
+      "properties": {
+        "spec": {"const": "chronos.simulation-evidence/1"},
+        "evidence_class": {"const": "simulated result"},
+        "follows": {"type": "string"},
+        "bundle": {
+          "type": "object",
+          "required": ["command", "manifest", "manifest_sha256", "identity_sha256", "results_sha256", "verify"],
+          "properties": {
+            "command": {"enum": ["scenario", "explore", "minimize"]},
+            "manifest": {"type": "string", "pattern": "^[^/\\\\]+-evidence\\.json$"},
+            "manifest_sha256": {"$ref": "#/$defs/sha256"},
+            "identity_sha256": {"$ref": "#/$defs/sha256"},
+            "results_sha256": {"$ref": "#/$defs/sha256"},
+            "verify": {"type": "string"}
+          }
+        },
+        "build": {
+          "type": "object",
+          "required": ["revision", "tree", "sources", "rust"],
+          "properties": {
+            "revision": {"type": "string"},
+            "tree": {"type": "string"},
+            "sources": {"type": "string"},
+            "rust": {"type": "string"},
+            "note": {"type": "string"}
+          }
+        },
+        "time": {"type": "string"},
+        "model": {"type": "string", "minLength": 1},
+        "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "binds": {"type": "object"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"kind": {"const": "simulation_run"}}},
+      "then": {
+        "properties": {
+          "status": {"enum": ["pass", "fail", "inconclusive"]},
+          "detail": {
+            "required": ["scenario", "threshold", "invariants", "trace", "replay"],
+            "properties": {
+              "bundle": {"properties": {"command": {"const": "scenario"}}},
+              "scenario": {
+                "type": "object",
+                "required": ["name", "file", "sha256", "seed"],
+                "properties": {"sha256": {"$ref": "#/$defs/sha256"}, "seed": {"type": "integer"}}
+              },
+              "invariants": {
+                "type": "object",
+                "required": ["verdict", "passed", "failed", "not_exercised", "hypotheses_failed", "failing"],
+                "properties": {
+                  "passed": {"$ref": "#/$defs/count"},
+                  "failed": {"$ref": "#/$defs/count"},
+                  "not_exercised": {"$ref": "#/$defs/count"},
+                  "hypotheses_failed": {"$ref": "#/$defs/count"},
+                  "failing": {"type": "array"}
+                }
+              },
+              "trace": {
+                "type": "object",
+                "required": ["file", "sha256", "events"],
+                "properties": {"sha256": {"$ref": "#/$defs/sha256"}, "events": {"$ref": "#/$defs/count"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"kind": {"const": "simulation_run"}, "detail": {"properties": {"invariants": {"properties": {"failed": {"minimum": 1}}}}}}},
+      "then": {"properties": {"status": {"const": "fail"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "simulation_run"}, "status": {"const": "fail"}}},
+      "then": {"properties": {"detail": {"properties": {"invariants": {"properties": {"failed": {"minimum": 1}}}}}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "simulation_run"}, "status": {"const": "pass"}}},
+      "then": {
+        "properties": {
+          "detail": {
+            "properties": {
+              "invariants": {"properties": {"passed": {"minimum": 1}, "failed": {"const": 0}}},
+              "build": {"properties": {"tree": {"const": "clean"}, "revision": {"pattern": "^[0-9a-f]{40}$"}}}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"kind": {"enum": ["simulation_exploration", "simulation_minimization"]}}},
+      "then": {"properties": {"status": {"const": "info"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "simulation_exploration"}}},
+      "then": {
+        "properties": {"detail": {"required": ["space", "explored", "cells", "kept"], "properties": {"bundle": {"properties": {"command": {"const": "explore"}}}}}}
+      }
+    },
+    {
+      "if": {"properties": {"kind": {"const": "simulation_minimization"}}},
+      "then": {
+        "properties": {"detail": {"required": ["from", "to", "target", "seed", "candidates", "kept"], "properties": {"bundle": {"properties": {"command": {"const": "minimize"}}}}}}
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "count": {"type": "integer", "minimum": 0}
+  }
+}
