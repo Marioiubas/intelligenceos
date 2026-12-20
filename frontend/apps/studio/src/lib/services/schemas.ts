@@ -45,13 +45,42 @@ export const PostureEntry = z.object({
   stale: z.string().nullable(),
   recorded_at: z.string(),
   title: z.string(),
+  /**
+   * Evidence group (intelos src/contracts.rs). "simulation" only for records
+   * that satisfy a registered contract (Chronos); everything else, including
+   * every record from an intelos that predates groups, is operational.
+   */
+  group: z.enum(["operational", "simulation"]).default("operational"),
+  /** Contract satisfied (simulation) or claimed without being satisfied. */
+  contract: z.string().nullish(),
+  /** Why a claimed contract failed; such an entry never counts as a pass. */
+  contract_error: z.string().nullish(),
 });
 export type PostureEntry = z.infer<typeof PostureEntry>;
 
-export const Posture = z.object({
+export const GroupPosture = z.object({
   verdict: Verdict,
+  subjects: z.number(),
+  pass: z.number(),
+  fail: z.number(),
+  inconclusive: z.number(),
+  contract_errors: z.number(),
+});
+export type GroupPosture = z.infer<typeof GroupPosture>;
+
+export const Posture = z.object({
+  /**
+   * With `verdict_scope: "operational"` this covers operational evidence
+   * only. Older intelos builds omit `verdict_scope` and `groups`; their
+   * verdict covered every entry.
+   */
+  verdict: Verdict,
+  verdict_scope: z.literal("operational").optional(),
+  groups: z.object({ operational: GroupPosture, simulation: GroupPosture }).optional(),
   generated_at: z.string(),
   entries: z.array(PostureEntry),
+  /** Display filter (`status --source`); never changes a verdict. */
+  shown: z.object({ source: z.string(), entries: z.number(), of: z.number() }).nullish(),
 });
 export type Posture = z.infer<typeof Posture>;
 

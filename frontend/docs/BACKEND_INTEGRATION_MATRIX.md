@@ -5,14 +5,14 @@ The tables in this file are generated from the capability register, `apps/studio
 ## Summary
 
 <!-- BEGIN:generated summary -->
-34 capabilities across five engines:
+48 capabilities across 7 engines:
 
 | Maturity | Count | Meaning |
 |---|---|---|
-| Live | 14 | Real engine output in live mode, through the control API (`intelos api`) or the CLI bridge. See below for what has been verified against a real workspace and what has not. |
-| Via bridge | 7 | The engine produces it only through its CLI or files. Where the Studio reads it, it does so through its server bridge; otherwise live mode shows *unavailable*. |
+| Live | 16 | Real engine output in live mode, through the control API (`intelos api`) or the CLI bridge. See below for what has been verified against a real workspace and what has not. |
+| Via bridge | 15 | The engine produces it only through its CLI or files. Where the Studio reads it, it does so through its server bridge; otherwise live mode shows *unavailable*. |
 | Experimental | 2 | Implemented in the engine and labelled experimental there. |
-| Design only | 8 | Designed in the Studio; nothing implements it. Demo mode shows labelled illustrative data; live mode shows *unavailable*. |
+| Design only | 12 | Designed in the Studio; nothing implements it. Demo mode shows labelled illustrative data; live mode shows *unavailable*. |
 | Review-gated | 3 | AegisQ gateway, signed ledger and vault. Designed and blocked on independent human review (P0a, P0b, G-CRYPTO). Not operational and never presented as a protection. |
 <!-- END:generated summary -->
 
@@ -134,4 +134,28 @@ The model server was a stand-in, not a real model. The Playwright suite in `apps
 | Privacy gateway (egress, DLP, pseudonymisation) | Review-gated | `/security/gateway` | Design only (privacy-architecture.md, pseudonymization-dlp.md); no code | P0a human review of the threat model and designs; P0b independent implementation review; G-CRYPTO for pseudonymisation |
 | Signed audit ledger | Review-gated | `/security/audit` | Design only (vault-and-ledger.md, part 2); no code | P0a design review, then G-CRYPTO independent cryptographic review of tags, chaining and signed checkpoints |
 | Vault and key management | Review-gated | `/vault` | Design only (vault-and-ledger.md, part 1); no code | P0a design review, P0b implementation review and G-CRYPTO for envelope encryption and key release |
+
+### Sandbox
+
+| Capability | Maturity | Route | Source in live mode | Blocked by |
+|---|---|---|---|---|
+| Sandboxed sessions, denials and tool calls | Via bridge | `/ledger?source=sandbox` | intelos sandbox imports broker evidence (broker.evidence/v1) into the ledger: per session, decision counts by reason, hosts, MCP tools, approvals and exec outcomes; unverified audit chains are inconclusive |  |
+| Credential metadata | Via bridge | `/ledger?source=sandbox` | Credential names and use counts per session from broker evidence; values stay in the broker and never reach the Studio |  |
+| Broker host, sandbox layers and enforced limits | Via bridge | `/ledger?source=sandbox` | broker capabilities --json via intelos sandbox; limits the broker does not enforce (for example GPUs, process counts, memory on macOS) are recorded as unsupported |  |
+| Approve a pending tool call | Design only | `/ledger?source=sandbox` | Per-call approvals are granted at the broker (its own approval flow); the Studio only shows requested and granted counts | No Studio write path to the broker; adding one needs its own security review |
+| Live session stream | Design only | `/ledger?source=sandbox` | Evidence is imported on demand by intelos sandbox; the broker has no push or HTTP API |  |
+
+### Chronos
+
+| Capability | Maturity | Route | Source in live mode | Blocked by |
+|---|---|---|---|---|
+| Simulation evidence and its own verdict | Live | `/ledger?source=chronos` | chronos envelope writes chronos.simulation-evidence/1 envelopes; intelos ingest envelope records them, and posture (GET /api/v1/status) reports them in groups.simulation, apart from the operational verdict |  |
+| Gate a release on simulation regressions | Live | `/ledger?source=chronos` | intelos gate -r chronos or -r chronos/simulation:MODEL/NAME; a gate without requirements uses operational evidence only |  |
+| Simulation run: invariants, violations and replay command | Via bridge | `/ledger?source=chronos` | Chronos scenario bundles (manifest, trace, invariant report) on disk; not read by the Studio yet, which shows the envelope's summary from the ledger | Reliability Studio views and a bundle store: their own reviewed milestone |
+| Simulation timeline in logical ticks | Via bridge | `/ledger?source=chronos` | The bundle's trace (JSON lines, logical ticks only, never wall time); not read by the Studio yet | Reliability Studio views and a bundle store: their own reviewed milestone |
+| Simulated topology and fault map | Via bridge | `/ledger?source=chronos` | Nodes, links and faults from the bundle's trace and scenario file; not read by the Studio yet | Reliability Studio views and a bundle store: their own reviewed milestone |
+| Fault-space exploration results | Via bridge | `/ledger?source=chronos` | chronos explore bundles (runs and cells tables); the info record and its cells are in the ledger, the tables are not read by the Studio yet | Reliability Studio views and a bundle store: their own reviewed milestone |
+| Counterexample minimization | Via bridge | `/ledger?source=chronos` | chronos minimize bundles (steps table, minimized scenario); the info record is in the ledger, the steps are not read by the Studio yet | Reliability Studio views and a bundle store: their own reviewed milestone |
+| Replay a run in the browser | Design only | `/ledger?source=chronos` | Replay is chronos replay on the command line; the Studio runs nothing and has no replay view |  |
+| Scenario editor | Design only | `/ledger?source=chronos` | Scenarios are chronos-scenario/1 files written by hand; no editor exists |  |
 <!-- END:generated by-engine -->

@@ -13,6 +13,8 @@
  *   POST /__reset                       restore the fixture workspace
  *   POST /__config {"writes_enabled"}   toggle writes
  *   GET  /__requests                    requests seen (method, path, actor, authorized)
+ *   POST /__simulation                  append a failing Chronos simulation record
+ *   POST /__legacy_posture              answer /status like an intelos without evidence groups
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -49,7 +51,7 @@ function append(rec) {
 }
 
 function reset() {
-  state = { records: [], current: {}, stacks: {}, writesEnabled: true, requests: [] };
+  state = { records: [], current: {}, stacks: {}, writesEnabled: true, requests: [], legacyPosture: false };
   // Evaluation detail in the nested shape real intelos records use (src/eval.rs).
   const evalDetail = (task, model, score, low, high, min) => ({
     task, model, metric: { name: task === "ticket-routing" ? "exact_match" : "json_fields" },
@@ -74,12 +76,27 @@ function deployRecord(alias, model, task, evalSeq, via, title) {
 }
 
 const RANK = { fail: 3, inconclusive: 2, pass: 1, info: 0 };
+/**
+ * The posture as `intelos api` returns it: operational and simulation groups,
+ * with `verdict` covering operational evidence only. The stub places chronos
+ * records in the simulation group by source; real intelos does it only for
+ * records that satisfy the contract (src/contracts.rs). With legacyPosture set
+ * it answers like an intelos from before evidence groups.
+ */
 function posture() {
   const latest = new Map();
   for (const r of state.records) if (r.kind !== "deployment") latest.set(`${r.source}|${r.subject}|${r.kind}|${r.detail?.task ?? ""}`, r);
   const entries = [...latest.values()].map((r) => ({ seq: r.seq, source: r.source, subject: r.subject, kind: r.kind, status: r.status, effective: r.status, stale: null, recorded_at: r.recorded_at, title: r.title }));
-  const verdict = entries.reduce((v, e) => (RANK[e.effective] > RANK[v] ? e.effective : v), "pass");
-  return { verdict, generated_at: at(100), entries };
+  const worst = (es) => (es.length ? es.reduce((v, e) => (RANK[e.effective] > RANK[v] ? e.effective : v), "pass") : "inconclusive");
+  if (state.legacyPosture) return { verdict: worst(entries), generated_at: at(100), entries };
+  for (const e of entries) e.group = e.source === "chronos" ? "simulation" : "operational";
+  const group = (g) => {
+    const es = entries.filter((e) => e.group === g);
+    const n = (v) => es.filter((e) => e.effective === v).length;
+    return { verdict: worst(es), subjects: es.length, pass: n("pass"), fail: n("fail"), inconclusive: n("inconclusive"), contract_errors: 0 };
+  };
+  const groups = { operational: group("operational"), simulation: group("simulation") };
+  return { verdict: groups.operational.verdict, verdict_scope: "operational", groups, generated_at: at(100), entries };
 }
 
 function models() {
@@ -172,6 +189,18 @@ createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     if (p === "/__requests") return send(res, 200, state.requests);
+    if (p === "/__legacy_posture" && req.method === "POST") {
+      state.legacyPosture = true;
+      return send(res, 200, { ok: true });
+    }
+    if (p === "/__simulation" && req.method === "POST") {
+      const r = append({
+        source: "chronos", subject: "simulation:raft/power-later-torn", kind: "simulation_run", status: "fail",
+        title: "Chronos FAIL · simulation of raft · power-later-torn · seed 188 · 1 invariant failed · simulated, not observed",
+        detail: { spec: "chronos.simulation-evidence/1", evidence_class: "simulated result" },
+      });
+      return send(res, 200, { seq: r.seq });
+    }
 
     const authorized = req.headers.authorization === `Bearer ${TOKEN}`;
     state.lastActor = req.headers["x-intelos-actor"] ?? null;

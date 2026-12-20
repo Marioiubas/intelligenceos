@@ -14,7 +14,7 @@
  */
 export type Maturity = "live" | "bridge" | "experimental" | "design-only" | "review-gated";
 
-export type Engine = "intelos" | "computemesh" | "neuralsurgeon" | "codeproof" | "aegisq" | "sandbox";
+export type Engine = "intelos" | "computemesh" | "neuralsurgeon" | "codeproof" | "aegisq" | "sandbox" | "chronos";
 
 export interface Capability {
   id: string;
@@ -35,6 +35,7 @@ export const ENGINE_LABEL: Record<Engine, string> = {
   codeproof: "CodeProof",
   aegisq: "AegisQ",
   sandbox: "Sandbox",
+  chronos: "Chronos",
 };
 
 export const ENGINE_VERSION: Record<Engine, string> = {
@@ -44,6 +45,7 @@ export const ENGINE_VERSION: Record<Engine, string> = {
   codeproof: "0.13.0",
   aegisq: "1.0.0-rc.1",
   sandbox: "0.1.0",
+  chronos: "0.1.0",
 };
 
 export const CAPABILITIES: Capability[] = [
@@ -91,6 +93,20 @@ export const CAPABILITIES: Capability[] = [
   { id: "sb-host", label: "Broker host, sandbox layers and enforced limits", engine: "sandbox", maturity: "bridge", route: "/ledger?source=sandbox", basis: "broker capabilities --json via intelos sandbox; limits the broker does not enforce (for example GPUs, process counts, memory on macOS) are recorded as unsupported" },
   { id: "sb-approve", label: "Approve a pending tool call", engine: "sandbox", maturity: "design-only", route: "/ledger?source=sandbox", basis: "Per-call approvals are granted at the broker (its own approval flow); the Studio only shows requested and granted counts", blockedBy: "No Studio write path to the broker; adding one needs its own security review" },
   { id: "sb-live", label: "Live session stream", engine: "sandbox", maturity: "design-only", route: "/ledger?source=sandbox", basis: "Evidence is imported on demand by intelos sandbox; the broker has no push or HTTP API" },
+
+  // Chronos (Rehearsal; research maturity). Deterministic simulations of a
+  // model in logical time: simulated results, never observations of a
+  // deployed system. They count in their own posture group and never decide
+  // the operational verdict (contracts/chronos/simulation-evidence/1).
+  { id: "rh-evidence", label: "Simulation evidence and its own verdict", engine: "chronos", maturity: "live", route: "/ledger?source=chronos", basis: "chronos envelope writes chronos.simulation-evidence/1 envelopes; intelos ingest envelope records them, and posture (GET /api/v1/status) reports them in groups.simulation, apart from the operational verdict" },
+  { id: "rh-gate", label: "Gate a release on simulation regressions", engine: "chronos", maturity: "live", route: "/ledger?source=chronos", basis: "intelos gate -r chronos or -r chronos/simulation:MODEL/NAME; a gate without requirements uses operational evidence only" },
+  { id: "rh-run", label: "Simulation run: invariants, violations and replay command", engine: "chronos", maturity: "bridge", route: "/ledger?source=chronos", basis: "Chronos scenario bundles (manifest, trace, invariant report) on disk; not read by the Studio yet, which shows the envelope's summary from the ledger", blockedBy: "Reliability Studio views and a bundle store: their own reviewed milestone" },
+  { id: "rh-timeline", label: "Simulation timeline in logical ticks", engine: "chronos", maturity: "bridge", route: "/ledger?source=chronos", basis: "The bundle's trace (JSON lines, logical ticks only, never wall time); not read by the Studio yet", blockedBy: "Reliability Studio views and a bundle store: their own reviewed milestone" },
+  { id: "rh-topology", label: "Simulated topology and fault map", engine: "chronos", maturity: "bridge", route: "/ledger?source=chronos", basis: "Nodes, links and faults from the bundle's trace and scenario file; not read by the Studio yet", blockedBy: "Reliability Studio views and a bundle store: their own reviewed milestone" },
+  { id: "rh-exploration", label: "Fault-space exploration results", engine: "chronos", maturity: "bridge", route: "/ledger?source=chronos", basis: "chronos explore bundles (runs and cells tables); the info record and its cells are in the ledger, the tables are not read by the Studio yet", blockedBy: "Reliability Studio views and a bundle store: their own reviewed milestone" },
+  { id: "rh-minimization", label: "Counterexample minimization", engine: "chronos", maturity: "bridge", route: "/ledger?source=chronos", basis: "chronos minimize bundles (steps table, minimized scenario); the info record is in the ledger, the steps are not read by the Studio yet", blockedBy: "Reliability Studio views and a bundle store: their own reviewed milestone" },
+  { id: "rh-replay", label: "Replay a run in the browser", engine: "chronos", maturity: "design-only", route: "/ledger?source=chronos", basis: "Replay is chronos replay on the command line; the Studio runs nothing and has no replay view" },
+  { id: "rh-editor", label: "Scenario editor", engine: "chronos", maturity: "design-only", route: "/ledger?source=chronos", basis: "Scenarios are chronos-scenario/1 files written by hand; no editor exists" },
 
   // AegisQ
   { id: "aq-inventory", label: "Cryptographic inventory (CBOM)", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq scan -f json, read from AEGISQ_REPORT; no API. Starting inventory to verify, not an audit" },
