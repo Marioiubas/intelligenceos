@@ -66,6 +66,7 @@ Adapters read artifacts. They never reimplement the tool.
 | Envelope | JSON: `source, subject, kind, status, title, detail` | as given | as given | as given |
 
 Details:
+- Upgrading from the adapter before ComputeMesh 1.3 (exit codes, ledger fields, upgrade order): [MIGRATION-computemesh-1.3.md](MIGRATION-computemesh-1.3.md).
 - `cmesh submit` without `--wait` is recorded as `info`. Other `cmesh` subcommands pass through unrecorded.
 - With `--json` (ComputeMesh 1.3+) stdout must hold exactly one document of the kind the command prints (`submitted` for `submit`, `job` for `wait`); a later document never replaces an earlier one, and there is no fallback to text or to the exit code. Unknown extra fields are ignored; missing or invalid values of the fields above are not.
 - Without `--json` (ComputeMesh 1.2.3 text) the job id comes from `submitted job N (M tasks)` and the outcome from the summary line `job N "name": … succeeded, … failed, … of T (finished in …)`. Failed or cancelled tasks are `fail`; a successful summary is `inconclusive`, because text cannot show that the outcome is durable and the exit codes of older releases are ambiguous (1.2.1 and earlier exited 0 for a cancelled job). Exit 2 without a summary is a usage error, not a failed job.
