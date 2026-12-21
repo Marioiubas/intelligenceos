@@ -334,61 +334,71 @@ fn real_neuralsurgeon_runs_newest_wins_by_creation_time() {
     );
 }
 
+/// ComputeMesh 1.2.3's text interface still works, within bounds
+/// (IOS-CM-06): the job summary line, not the exit code, decides; failed or
+/// cancelled tasks are a failure, but text cannot show that a success is
+/// durable, so it is never a pass; exit 2 without a summary is a usage
+/// error, not a failed job.
 #[cfg(unix)]
 #[test]
-fn mesh_records_outcomes_and_passes_exit_codes_through() {
+fn mesh_text_mode_reads_the_summary_and_never_passes_on_exit_codes() {
     let ws = Ws::new();
-    // Stand-in for cmesh: prints what `cmesh submit --wait` prints and exits with $CODE.
+    // Stand-in for cmesh 1.2.3: `submit --wait` prints the submitted line,
+    // a progress line and the summary for $FAILED failed tasks, then exits $CODE.
     let fake = ws.script(
         "fake-cmesh",
-        "[ \"$1\" = submit ] && echo \"submitted job 42 (3 tasks)\"; exit ${CODE:-0}",
+        r#"if [ "$1" = submit ]; then
+  echo "submitted job 42 (3 tasks)"
+  case " $* " in *" --wait "*|*" -w "*)
+    printf '\r[#####] 3/3 done, 0 running, %s failed, 1.0s   \n' "${FAILED:-0}"
+    echo "job 42 \"render\": $((3 - ${FAILED:-0})) succeeded, ${FAILED:-0} failed, 0 running, 0 pending of 3 (finished in 1.0s)";;
+  esac
+fi
+exit ${CODE:-0}"#,
     );
-    let mesh = |code: &str, args: &[&str]| {
+    let mesh = |code: &str, failed: &str, args: &[&str]| {
         ws.cmd()
             .env("INTELOS_CMESH", &fake)
             .env("CODE", code)
+            .env("FAILED", failed)
             .arg("mesh")
             .args(args)
             .output()
             .unwrap()
     };
-
-    let ok = mesh(
-        "0",
-        &[
-            "--subject",
-            "render",
-            "--",
-            "submit",
-            "-r",
-            "1:3",
-            "--wait",
-            "--",
-            "echo",
-            "{i}",
-        ],
-    );
-    assert_eq!(ok.status.code(), Some(0));
+    let wait: &[&str] = &[
+        "--subject",
+        "render",
+        "--",
+        "submit",
+        "-r",
+        "1:3",
+        "--wait",
+        "--",
+        "echo",
+        "{i}",
+    ];
+    let ok = mesh("0", "0", wait);
+    assert_eq!(ok.status.code(), Some(0), "cmesh's exit code is kept");
     assert!(
         stdout(&ok).contains("submitted job 42"),
-        "cmesh output is passed through"
+        "output is passed through"
     );
     assert!(
-        stderr(&ok).contains("ComputeMesh PASS · render (job 42, 3 tasks)"),
+        stderr(&ok).contains("ComputeMesh INCONCLUSIVE · render (job 42, 3 tasks)"),
         "{}",
         stderr(&ok)
     );
-
-    let failed = mesh(
-        "2",
-        &["--subject", "render", "--", "submit", "-w", "--", "false"],
-    );
+    let failed = mesh("2", "1", wait);
     assert_eq!(failed.status.code(), Some(2), "cmesh's exit code is kept");
-    let unreachable = mesh("1", &["--", "wait", "7"]);
+    // A usage error: exit 2, no summary.
+    let usage = mesh("2", "0", &["--", "wait"]);
+    assert_eq!(usage.status.code(), Some(2));
+    let unreachable = mesh("1", "0", &["--", "wait", "7"]);
     assert_eq!(unreachable.status.code(), Some(1));
-    let submitted = mesh("0", &["--", "submit", "--", "true"]);
+    let submitted = mesh("0", "0", &["--", "submit", "--", "true"]);
     assert_eq!(submitted.status.code(), Some(0));
-    let passthrough = mesh("0", &["--", "status"]);
+    let passthrough = mesh("0", "0", &["--", "status"]);
     assert_eq!(passthrough.status.code(), Some(0));
 
     let log = ws.json(&["log", "--source", "computemesh", "--format", "json"]);
@@ -400,10 +410,28 @@ fn mesh_records_outcomes_and_passes_exit_codes_through() {
         .collect();
     assert_eq!(
         statuses,
-        ["info", "inconclusive", "fail", "pass"],
+        [
+            "info",
+            "inconclusive",
+            "inconclusive",
+            "fail",
+            "inconclusive"
+        ],
         "status is not recorded"
     );
-    assert_eq!(log[2]["detail"]["job_id"], 42);
+    assert_eq!(log[4]["detail"]["interface"], "text");
+    assert!(
+        log[4]["title"].as_str().unwrap().contains("durable"),
+        "{}",
+        log[4]
+    );
+    assert!(
+        log[2]["title"].as_str().unwrap().contains("usage error"),
+        "{}",
+        log[2]
+    );
+    assert_eq!(log[3]["detail"]["job_id"], 42);
+    assert_eq!(log[3]["detail"]["job_state"], "failed");
     assert_eq!(log[1]["subject"], "job-7");
 
     let p = ws.json(&["status", "--format", "json"]);
@@ -414,19 +442,20 @@ fn mesh_records_outcomes_and_passes_exit_codes_through() {
     );
 }
 
-/// `intelos mesh` with ComputeMesh 1.3's `--json`: the `computemesh.cli/v1`
-/// document decides the job id and, with the exit code, the verdict. A
-/// cancelled job (before it ran, or partly) is a failure; an unknown state,
-/// an unknown kind or an error document is never a pass. Every record is
-/// read back by a new `intelos` process from the workspace ledger.
+/// `intelos mesh` with ComputeMesh 1.3's `--json` (`computemesh.cli/v1`):
+/// the adapter rows of the independent review's regression matrix
+/// (IOS-CM-01..04, 06), end to end through the `intelos` binary. Every
+/// record is read back by a new `intelos` process from the workspace ledger.
 #[cfg(unix)]
 #[test]
-fn mesh_json_cancelled_unknown_and_error_documents_never_pass() {
+fn mesh_json_regression_matrix() {
     let ws = Ws::new();
-    // Prints $OUT on stdout, noise on stderr, and exits with $CODE.
+    // Prints $OUT on stdout, noise on stderr, and exits with $CODE; with
+    // $KILL it kills itself instead (interrupted while waiting).
     let fake = ws.script(
         "fake-cmesh",
-        "echo 'warning: upload progress 50%' >&2; printf '%s\\n' \"$OUT\"; exit ${CODE:-0}",
+        "echo 'warning: upload progress 50%' >&2; [ -n \"$OUT\" ] && printf '%s\\n' \"$OUT\"; \
+         [ -n \"$KILL\" ] && kill -9 $$; exit ${CODE:-0}",
     );
     let mesh = |out: &str, code: &str, args: &[&str]| {
         ws.cmd()
@@ -439,17 +468,31 @@ fn mesh_json_cancelled_unknown_and_error_documents_never_pass() {
             .unwrap()
     };
     let submit_wait: &[&str] = &["submit", "--json", "--wait", "-r", "0:2", "--", "true"];
-    let doc = |job: serde_json::Value| {
-        serde_json::json!({"schema": "computemesh.cli/v1", "kind": "submitted",
-                           "job_id": 9, "tasks": 3, "job": job})
+    let doc = |job: Value| {
+        json!({"schema": "computemesh.cli/v1", "kind": "submitted",
+               "job_id": 9, "tasks": 3, "job": job})
         .to_string()
     };
-    let job = |state: &str, succeeded: u64, cancelled: u64, failed: u64| {
-        serde_json::json!({"id": 9, "name": "t", "state": state, "finished": true,
+    let job = |state: &str| {
+        let (s, f, c) = match state {
+            "succeeded" => (3, 0, 0),
+            "failed" => (2, 1, 0),
+            "cancelled" => (1, 0, 2),
+            _ => (0, 0, 0),
+        };
+        json!({"id": 9, "name": "t", "state": state, "finished": true,
             "durable": true, "service": false, "total": 3, "pending": 0, "running": 0,
-            "succeeded": succeeded, "failed": failed, "cancelled": cancelled,
+            "succeeded": s, "failed": f, "cancelled": c,
             "elapsed_ms": 5, "blocked_reasons": [], "depends_on": [],
             "cancel_reason": null, "endpoints": [], "restarts": 0})
+    };
+    let set = |mut j: Value, k: &str, v: Value| {
+        j[k] = v;
+        j
+    };
+    let unset = |mut j: Value, k: &str| {
+        j.as_object_mut().unwrap().remove(k);
+        j
     };
     let last = || {
         // Newest first.
@@ -464,83 +507,217 @@ fn mesh_json_cancelled_unknown_and_error_documents_never_pass() {
         ])[0]
             .clone()
     };
+    let wait_doc = |j: Value| {
+        json!({"schema": "computemesh.cli/v1", "kind": "job", "job": j,
+               "tasks": [], "tasks_truncated": false})
+        .to_string()
+    };
 
-    // Cancelled before any task ran (from submit --wait), and partly cancelled.
-    let o = mesh(&doc(job("cancelled", 0, 3, 0)), "2", submit_wait);
-    assert_eq!(o.status.code(), Some(2));
+    // (matrix row, stdout, exit code, command, expected status)
+    let rows: Vec<(&str, String, &str, &[&str], &str)> = vec![
+        ("valid succeeded durable job, exit 0", doc(job("succeeded")), "0", submit_wait, "pass"),
+        ("wait: valid succeeded durable job, exit 0", wait_doc(job("succeeded")), "0", &["wait", "--json", "9"], "pass"),
+        ("cancelled job, exit 0", doc(job("cancelled")), "0", submit_wait, "fail"),
+        ("cancelled job, exit 2", doc(job("cancelled")), "2", submit_wait, "fail"),
+        ("wait: cancelled job, exit 2", wait_doc(job("cancelled")), "2", &["wait", "--json", "9"], "fail"),
+        ("failed job, exit 2", doc(job("failed")), "2", submit_wait, "fail"),
+        ("succeeded job, exit 2", doc(job("succeeded")), "2", submit_wait, "inconclusive"),
+        ("succeeded job, exit 1", doc(job("succeeded")), "1", submit_wait, "inconclusive"),
+        ("succeeded job, durable false", doc(set(job("succeeded"), "durable", json!(false))), "0", submit_wait, "inconclusive"),
+        ("succeeded job, durability missing", doc(unset(job("succeeded"), "durable")), "0", submit_wait, "inconclusive"),
+        ("empty stdout, exit 0", String::new(), "0", submit_wait, "inconclusive"),
+        ("truncated JSON, exit 0", r#"{"schema":"computemesh.cli/v1","kind":"subm"#.into(), "0", submit_wait, "inconclusive"),
+        ("missing schema, exit 0", json!({"kind": "submitted", "job_id": 9, "tasks": 3, "job": job("succeeded")}).to_string(), "0", submit_wait, "inconclusive"),
+        ("missing job state, exit 0", doc(unset(job("succeeded"), "state")), "0", submit_wait, "inconclusive"),
+        ("missing job id, exit 0", json!({"schema": "computemesh.cli/v1", "kind": "submitted", "tasks": 3, "job": job("succeeded")}).to_string(), "0", submit_wait, "inconclusive"),
+        ("multiple conflicting documents", format!("{}\n{}", doc(job("cancelled")), doc(job("succeeded"))), "0", submit_wait, "inconclusive"),
+        ("incorrect document kind", wait_doc(job("succeeded")), "0", submit_wait, "inconclusive"),
+        ("mismatched job identities (submit)", doc(set(job("succeeded"), "id", json!(10))), "0", submit_wait, "inconclusive"),
+        ("mismatched job identities (wait)", wait_doc(job("succeeded")), "0", &["wait", "--json", "8"], "inconclusive"),
+        ("unknown terminal state", doc(job("paused")), "0", submit_wait, "inconclusive"),
+        ("unknown terminal state, exit 2", doc(job("paused")), "2", submit_wait, "inconclusive"),
+        ("another schema", json!({"schema": "computemesh.cli/v2", "kind": "submitted", "job_id": 9, "tasks": 3, "job": job("succeeded")}).to_string(), "0", submit_wait, "inconclusive"),
+        ("error document", json!({"schema": "computemesh.cli/v1", "kind": "error", "error": "connecting to 10.0.0.5:7878: refused"}).to_string(), "1", submit_wait, "inconclusive"),
+        ("usage error: exit 2, no document", String::new(), "2", submit_wait, "inconclusive"),
+    ];
+    for (row, out, code, args, want) in &rows {
+        let o = mesh(out, code, args);
+        assert_eq!(
+            o.status.code(),
+            Some(code.parse().unwrap()),
+            "{row}: cmesh's exit code is kept"
+        );
+        let r = last();
+        assert_eq!(r["status"], *want, "{row}: {r}");
+        assert_eq!(r["detail"]["interface"], "json", "{row}");
+        if *want != "pass" {
+            assert!(
+                !r["detail"]["reasons"].as_array().unwrap().is_empty(),
+                "{row}: says why"
+            );
+        }
+    }
+
+    // Details of particular rows, read back from the ledger.
+    mesh(&doc(job("cancelled")), "0", submit_wait);
     let r = last();
-    assert_eq!(r["status"], "fail", "{r}");
-    assert_eq!(r["detail"]["job_id"], 9);
-    assert_eq!(r["detail"]["job_state"], "cancelled");
-    assert_eq!(r["detail"]["job_durable"], true);
-    mesh(&doc(job("cancelled", 2, 1, 0)), "2", submit_wait);
-    assert_eq!(last()["status"], "fail");
-    // `cmesh wait --json` prints a `job` document.
-    let wait_doc = serde_json::json!({"schema": "computemesh.cli/v1", "kind": "job",
-        "job": job("cancelled", 1, 2, 0), "tasks": [], "tasks_truncated": false})
-    .to_string();
-    mesh(&wait_doc, "2", &["wait", "--json", "9"]);
-    let r = last();
-    assert_eq!(
-        (r["status"].clone(), r["detail"]["job_id"].clone()),
-        ("fail".into(), 9.into()),
+    assert!(
+        r["detail"]["protocol_inconsistency"]
+            .as_str()
+            .unwrap()
+            .contains("exited 0"),
         "{r}"
     );
-    // A cmesh that exits 0 for a cancelled job (ComputeMesh 1.2.0 did) is
-    // still recorded as a failure when its JSON says cancelled.
-    mesh(&doc(job("cancelled", 2, 1, 0)), "0", submit_wait);
-    assert_eq!(last()["status"], "fail");
-
-    // A state this intelos does not know: never a pass, and it says why.
-    let o = mesh(&doc(job("paused", 3, 0, 0)), "0", submit_wait);
-    assert_eq!(o.status.code(), Some(0), "cmesh's exit code is kept");
+    assert!(
+        r["title"]
+            .as_str()
+            .unwrap()
+            .contains("protocol inconsistency"),
+        "{r}"
+    );
+    mesh(
+        &doc(set(job("succeeded"), "durable", json!(false))),
+        "0",
+        submit_wait,
+    );
     let r = last();
-    assert_eq!(r["status"], "inconclusive", "{r}");
-    assert!(r["title"].as_str().unwrap().contains("not known"), "{r}");
-    // An unknown kind, another schema and an error document: never a pass.
-    let odd = serde_json::json!({"schema": "computemesh.cli/v1", "kind": "progress", "job_id": 9});
-    mesh(&odd.to_string(), "0", submit_wait);
-    assert_eq!(last()["status"], "inconclusive");
-    let v2 = serde_json::json!({"schema": "computemesh.cli/v2", "kind": "submitted",
-                                "job_id": 9, "tasks": 3, "job": job("succeeded", 3, 0, 0)});
-    let o = mesh(&v2.to_string(), "0", submit_wait);
+    assert_eq!(r["detail"]["job_durable"], false);
+    assert!(r["title"].as_str().unwrap().contains("not durable"), "{r}");
+    let o = mesh(
+        &json!({"schema": "computemesh.cli/v2", "kind": "submitted"}).to_string(),
+        "0",
+        submit_wait,
+    );
     assert!(stderr(&o).contains("computemesh.cli/v2"), "{}", stderr(&o));
-    let r = last();
-    assert_eq!(r["status"], "inconclusive", "{r}");
-    assert!(r["detail"]["json_problem"]
+    assert!(last()["detail"]["json_problem"]
         .as_str()
         .unwrap()
         .contains("schema"));
-    let err = serde_json::json!({"schema": "computemesh.cli/v1", "kind": "error",
-                                 "error": "connecting to 10.0.0.5:7878: refused"});
-    let o = mesh(&err.to_string(), "1", submit_wait);
-    assert_eq!(o.status.code(), Some(1));
-    let r = last();
-    assert_eq!(r["status"], "inconclusive");
-    assert!(r["title"].as_str().unwrap().contains("refused"), "{r}");
-    // Truncated JSON and a non-zero exit with nothing on stdout.
-    mesh(
-        r#"{"schema":"computemesh.cli/v1","kind":"subm"#,
-        "1",
-        submit_wait,
-    );
-    assert_eq!(last()["status"], "inconclusive");
     mesh("", "2", submit_wait);
+    assert!(last()["title"]
+        .as_str()
+        .unwrap()
+        .contains("nothing on stdout"));
+    assert!(last()["detail"]["reasons"]
+        .to_string()
+        .contains("usage error"));
+    mesh(&doc(job("succeeded")), "0", submit_wait);
+    let r = last();
     assert_eq!(
-        last()["status"],
-        "fail",
-        "exit 2 with no JSON keeps the 1.2 meaning"
+        (
+            r["detail"]["job_state"].clone(),
+            r["detail"]["job_finished"].clone(),
+            r["detail"]["job_durable"].clone()
+        ),
+        ("succeeded".into(), true.into(), true.into())
     );
 
-    // The success path still passes, with the state recorded.
-    mesh(&doc(job("succeeded", 3, 0, 0)), "0", submit_wait);
-    let r = last();
-    assert_eq!(r["status"], "pass", "{r}");
-    assert_eq!(r["detail"]["job_state"], "succeeded");
-    // Durable: a fresh process reads the same records back.
-    let all = ws.json(&["log", "--source", "computemesh", "--format", "json"]);
-    assert_eq!(all.as_array().unwrap().len(), 11, "{all}");
+    // Interrupted during wait: no successful evidence.
+    for args in [submit_wait, &["wait", "--json", "9"][..]] {
+        let o = ws
+            .cmd()
+            .env("INTELOS_CMESH", &fake)
+            .env("KILL", "1")
+            .args(["mesh", "--"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert_ne!(o.status.code(), Some(0), "{}", stderr(&o));
+        let r = last();
+        assert_eq!(r["status"], "inconclusive", "{r}");
+        assert_eq!(r["detail"]["exit_code"], Value::Null);
+        assert!(
+            r["detail"]["reasons"].to_string().contains("interrupted"),
+            "{r}"
+        );
+    }
+    // Even if a success document got out before the kill.
+    let o = ws
+        .cmd()
+        .env("INTELOS_CMESH", &fake)
+        .env("OUT", doc(job("succeeded")))
+        .env("KILL", "1")
+        .args(["mesh", "--"])
+        .args(submit_wait)
+        .output()
+        .unwrap();
+    assert_ne!(o.status.code(), Some(0));
+    assert_eq!(last()["status"], "inconclusive");
+
+    let all = ws.json(&[
+        "log",
+        "--source",
+        "computemesh",
+        "--format",
+        "json",
+        "-n",
+        "1000",
+    ]);
+    assert_eq!(all.as_array().unwrap().len(), rows.len() + 5 + 3, "{all}");
     assert!(ws.cmd().args(["verify"]).output().unwrap().status.success());
+}
+
+/// Failed persistence is an explicit error: nothing is reported as
+/// recorded, and intelos exits 2 instead of passing cmesh's 0 through. A
+/// corrupt ledger stops `intelos mesh` before cmesh runs.
+#[cfg(unix)]
+#[test]
+fn mesh_ledger_failures_are_explicit_errors() {
+    let ws = Ws::new();
+    let ran = ws.path().join("ran");
+    let fake = ws.script(
+        "fake-cmesh",
+        &format!("touch '{}'; printf '%s\\n' \"$OUT\"; exit 0", ran.display()),
+    );
+    let ok = json!({"schema": "computemesh.cli/v1", "kind": "submitted", "job_id": 9,
+        "tasks": 1, "job": {"id": 9, "state": "succeeded", "finished": true, "durable": true,
+        "total": 1, "succeeded": 1, "failed": 0, "cancelled": 0, "pending": 0, "running": 0}})
+    .to_string();
+    let mesh = || {
+        ws.cmd()
+            .env("INTELOS_CMESH", &fake)
+            .env("OUT", &ok)
+            .args(["mesh", "--", "submit", "--json", "--wait", "--", "true"])
+            .output()
+            .unwrap()
+    };
+    assert_eq!(mesh().status.code(), Some(0));
+    let db = ws.path().join(".intelos/ledger.db");
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch(
+            "CREATE TRIGGER refuse BEFORE INSERT ON records \
+             BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+        )
+        .unwrap();
+    }
+    let o = mesh();
+    assert_eq!(o.status.code(), Some(2), "{}", stderr(&o));
+    assert!(stderr(&o).contains("error:"), "{}", stderr(&o));
+    assert!(stderr(&o).contains("disk full"), "{}", stderr(&o));
+    assert!(!stderr(&o).contains("recorded #"), "{}", stderr(&o));
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch("DROP TRIGGER refuse;").unwrap();
+        let n: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM records WHERE source = 'computemesh'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(n, 1, "the failed run left no record");
+    }
+    // A corrupt ledger: an error before anything runs.
+    std::fs::remove_file(&ran).unwrap();
+    for f in ["ledger.db-wal", "ledger.db-shm"] {
+        let _ = std::fs::remove_file(ws.path().join(".intelos").join(f));
+    }
+    std::fs::write(&db, b"this is not a SQLite database, it was overwritten").unwrap();
+    let o = mesh();
+    assert_eq!(o.status.code(), Some(2), "{}", stderr(&o));
+    assert!(stderr(&o).contains("error:"), "{}", stderr(&o));
+    assert!(!ran.exists(), "cmesh did not run");
 }
 
 #[test]
