@@ -1,0 +1,133 @@
+{
+  "contract": "contracts.authority-composition/v0",
+  "synthetic": true,
+  "case": "reroute-decided-afresh",
+  "description": "AegisQ reroutes to the internal model and the orchestrator follows it, but Sandbox and the router answered only for the original destination. Every authority decides afresh for the new destination.",
+  "action": {
+    "kind": "data-egress",
+    "request": "req-synthetic-0001",
+    "destination": "openai-eu-gpt",
+    "parts": 1
+  },
+  "pinned_policies": {
+    "aegisq": "sha256:953b5e08992ab97d528c455c3993b85a5247219c35c05f40cc5eec2948639470",
+    "sandbox": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intelligenceos-route": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "openai-eu-gpt"
+    },
+    {
+      "step": "reroute",
+      "from": "openai-eu-gpt",
+      "to": "internal-llm"
+    }
+  ],
+  "answers": [
+    {
+      "authority": "aegisq",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "openai-eu-gpt",
+      "policy_digest": "sha256:953b5e08992ab97d528c455c3993b85a5247219c35c05f40cc5eec2948639470",
+      "native": {
+        "outcome": "reroute",
+        "would_be": "reroute",
+        "mode": "fail-closed",
+        "class": "restricted",
+        "effective_class": "restricted",
+        "categories": [
+          "uncategorised"
+        ],
+        "transform": "none",
+        "obligations": [],
+        "reroute_to": "internal-llm",
+        "rules": [
+          "restricted-stays-internal",
+          "anything-to-internal-model",
+          "uncategorised-to-internal-model"
+        ],
+        "waivers": []
+      },
+      "source": {
+        "repository": "Marioiubas/quantumencrypt",
+        "commit": "ed487e4950aeb5876611abb8b0e8586057a4542787835b3bfde186adb0f6aeeb",
+        "file": "examples/noetform/aegisq-answers.json",
+        "sha256": "sha256:1efc1ba71d841eee96b67cb65ba0d3998d74fd08359eec9d32a2860f56873eb6",
+        "case": "aegisq-reroute"
+      }
+    },
+    {
+      "authority": "sandbox",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "openai-eu-gpt",
+      "policy_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "native": {
+        "result": "Allow",
+        "mode": "Enforce"
+      }
+    },
+    {
+      "authority": "intelligenceos-route",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "openai-eu-gpt",
+      "policy_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "native": {
+        "routed": true
+      }
+    },
+    {
+      "authority": "aegisq",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "internal-llm",
+      "policy_digest": "sha256:953b5e08992ab97d528c455c3993b85a5247219c35c05f40cc5eec2948639470",
+      "native": {
+        "outcome": "allow",
+        "would_be": "allow",
+        "mode": "fail-closed",
+        "class": "confidential",
+        "effective_class": "confidential",
+        "categories": [
+          "uncategorised"
+        ],
+        "transform": "none",
+        "obligations": [],
+        "reroute_to": null,
+        "rules": [
+          "anything-to-internal-model",
+          "uncategorised-to-internal-model"
+        ],
+        "waivers": []
+      },
+      "source": {
+        "repository": "Marioiubas/quantumencrypt",
+        "commit": "ed487e4950aeb5876611abb8b0e8586057a4542787835b3bfde186adb0f6aeeb",
+        "file": "examples/noetform/aegisq-answers.json",
+        "sha256": "sha256:1efc1ba71d841eee96b67cb65ba0d3998d74fd08359eec9d32a2860f56873eb6",
+        "case": "aegisq-allow"
+      }
+    }
+  ],
+  "fulfilment": [],
+  "expected": {
+    "decision": "deny",
+    "executable": false,
+    "reasons": [
+      "missing:intelligenceos-route@internal-llm",
+      "missing:sandbox@internal-llm"
+    ],
+    "obligations": [
+      {
+        "kind": "reroute",
+        "to": "internal-llm",
+        "from": "aegisq",
+        "at": "openai-eu-gpt"
+      }
+    ]
+  }
+}

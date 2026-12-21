@@ -1,0 +1,68 @@
+{
+  "contract": "contracts.authority-composition/v0",
+  "synthetic": true,
+  "case": "evidence-is-not-authorization",
+  "description": "AegisQ gave no decision; an AegisQ scan evidence envelope that passed is present instead. Evidence is not authorization (N-10): AegisQ's decision is missing, so deny.",
+  "action": {
+    "kind": "data-egress",
+    "request": "req-synthetic-0001",
+    "destination": "internal-llm",
+    "parts": 1
+  },
+  "pinned_policies": {
+    "aegisq": "sha256:953b5e08992ab97d528c455c3993b85a5247219c35c05f40cc5eec2948639470",
+    "sandbox": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intelligenceos-route": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "internal-llm"
+    }
+  ],
+  "answers": [
+    {
+      "authority": "aegisq",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "internal-llm",
+      "policy_digest": "sha256:953b5e08992ab97d528c455c3993b85a5247219c35c05f40cc5eec2948639470",
+      "kind": "evidence-envelope",
+      "native": {
+        "source": "aegisq",
+        "kind": "pq_readiness",
+        "status": "pass"
+      }
+    },
+    {
+      "authority": "sandbox",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "internal-llm",
+      "policy_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "native": {
+        "result": "Allow",
+        "mode": "Enforce"
+      }
+    },
+    {
+      "authority": "intelligenceos-route",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "internal-llm",
+      "policy_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "native": {
+        "routed": true
+      }
+    }
+  ],
+  "fulfilment": [],
+  "expected": {
+    "decision": "deny",
+    "executable": false,
+    "reasons": [
+      "missing:aegisq@internal-llm"
+    ],
+    "obligations": []
+  }
+}

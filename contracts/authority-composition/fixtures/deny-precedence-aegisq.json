@@ -1,0 +1,98 @@
+{
+  "contract": "contracts.authority-composition/v0",
+  "synthetic": true,
+  "case": "deny-precedence-aegisq",
+  "description": "AegisQ denies; Sandbox and the router allow; CodeProof (advisory for egress) passes. The deny stands.",
+  "action": {
+    "kind": "data-egress",
+    "request": "req-synthetic-0001",
+    "destination": "anthropic-us",
+    "parts": 1
+  },
+  "pinned_policies": {
+    "aegisq": "sha256:953b5e08992ab97d528c455c3993b85a5247219c35c05f40cc5eec2948639470",
+    "sandbox": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intelligenceos-route": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "anthropic-us"
+    }
+  ],
+  "answers": [
+    {
+      "authority": "aegisq",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "anthropic-us",
+      "policy_digest": "sha256:953b5e08992ab97d528c455c3993b85a5247219c35c05f40cc5eec2948639470",
+      "native": {
+        "outcome": "deny",
+        "would_be": "deny",
+        "mode": "fail-closed",
+        "class": "confidential",
+        "effective_class": "confidential",
+        "categories": [
+          "customer-content",
+          "pii"
+        ],
+        "transform": "none",
+        "obligations": [],
+        "reroute_to": null,
+        "rules": [
+          "conf-to-anthropic-us-denied",
+          "pii-entities-per-hour"
+        ],
+        "waivers": []
+      },
+      "source": {
+        "repository": "Marioiubas/quantumencrypt",
+        "commit": "ed487e4950aeb5876611abb8b0e8586057a4542787835b3bfde186adb0f6aeeb",
+        "file": "examples/noetform/aegisq-answers.json",
+        "sha256": "sha256:1efc1ba71d841eee96b67cb65ba0d3998d74fd08359eec9d32a2860f56873eb6",
+        "case": "aegisq-deny"
+      }
+    },
+    {
+      "authority": "sandbox",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "anthropic-us",
+      "policy_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "native": {
+        "result": "Allow",
+        "mode": "Enforce"
+      }
+    },
+    {
+      "authority": "intelligenceos-route",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "anthropic-us",
+      "policy_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "native": {
+        "routed": true
+      }
+    },
+    {
+      "authority": "codeproof",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "anthropic-us",
+      "policy_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "native": {
+        "verdict": "Accept"
+      }
+    }
+  ],
+  "fulfilment": [],
+  "expected": {
+    "decision": "deny",
+    "executable": false,
+    "reasons": [
+      "denied:aegisq@anthropic-us"
+    ],
+    "obligations": []
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "contract": "contracts.authority-composition/v0",
+  "synthetic": true,
+  "case": "escalate-is-undecided",
+  "description": "Release acceptance: CodeProof escalates and the deployment policy allows. Undecided is treated as deny.",
+  "action": {
+    "kind": "release-acceptance",
+    "request": "release-synthetic-0001",
+    "destination": "release",
+    "parts": 0
+  },
+  "pinned_policies": {
+    "codeproof": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "intelligenceos-deployment": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "events": [
+    {
+      "step": "route",
+      "destination": "release"
+    }
+  ],
+  "answers": [
+    {
+      "authority": "codeproof",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "release",
+      "policy_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "native": {
+        "verdict": "Escalate"
+      }
+    },
+    {
+      "authority": "intelligenceos-deployment",
+      "contract": "contracts.authority-composition/v0",
+      "status": "answered",
+      "destination": "release",
+      "policy_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "native": {
+        "deployable": true
+      }
+    }
+  ],
+  "fulfilment": [],
+  "expected": {
+    "decision": "deny",
+    "executable": false,
+    "reasons": [
+      "undecided:codeproof@release"
+    ],
+    "obligations": []
+  }
+}
