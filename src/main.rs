@@ -93,10 +93,11 @@ enum Cmd {
     /// Run a ComputeMesh command and record the job outcome, e.g.
     /// `intelos mesh --subject render -- submit -r 1:300 --wait --json -- blender ...`.
     ///
-    /// Exit code: the recorded verdict, as for `eval` (0 pass or info, 1
-    /// fail, 3 inconclusive); cmesh's own exit code is kept in the record.
-    /// Commands that are not recorded (e.g. `status`) exit with cmesh's
-    /// code. 2: a usage or ledger error of intelos itself.
+    /// Exit code of a recorded command: the verdict, as for `eval` (0 pass
+    /// or info, 1 fail, 3 inconclusive), and 2 only for a usage or ledger
+    /// error of intelos itself; cmesh's own exit code is kept in the record.
+    /// Commands that are not recorded (e.g. `status`) return cmesh's exit
+    /// code unchanged, which can be any code, 2 included.
     Mesh {
         /// Subject to record under (default: job-<id>).
         #[arg(long)]
