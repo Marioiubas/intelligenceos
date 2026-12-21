@@ -1411,7 +1411,7 @@ fn evaluation_on_a_real_computemesh() {
         );
         // Plain `intelos mesh` (text output) keeps working on 1.2.
         let o = mesh(&["submit", "--wait", "-r", "0:1", "--", "exit {i}"]);
-        assert_eq!(o.status.code(), Some(2), "task 1 fails: {}", text(&o));
+        assert_eq!(o.status.code(), Some(1), "task 1 fails: {}", text(&o));
         let r = newest();
         assert_eq!(r["status"], "fail", "{r}");
         assert!(r["detail"]["job_id"].is_u64(), "{r}");
@@ -1420,7 +1420,7 @@ fn evaluation_on_a_real_computemesh() {
         assert_eq!(r["detail"]["job_state"], "failed", "from the summary: {r}");
         // Text output cannot show a durable outcome: never a pass (IOS-CM-06).
         let o = mesh(&["submit", "--wait", "-r", "0:1", "--", "true"]);
-        assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+        assert_eq!(o.status.code(), Some(3), "{}", text(&o));
         let r = newest();
         assert_eq!(r["status"], "inconclusive", "{r}");
         assert_eq!(r["detail"]["job_state"], "succeeded", "{r}");
@@ -1448,7 +1448,7 @@ fn evaluation_on_a_real_computemesh() {
 
     // `intelos mesh` with --json: the job id comes from the v1 document.
     let o = mesh(&["submit", "--json", "--wait", "-r", "0:1", "--", "exit {i}"]);
-    assert_eq!(o.status.code(), Some(2), "task 1 fails: {}", text(&o));
+    assert_eq!(o.status.code(), Some(1), "task 1 fails: {}", text(&o));
     let doc: Value = serde_json::from_str(
         String::from_utf8_lossy(&o.stdout)
             .lines()
@@ -1497,7 +1497,7 @@ fn evaluation_on_a_real_computemesh() {
     let c = cm(&["cancel", &id.to_string(), "--json"]);
     assert!(c.status.success(), "{}", text(&c));
     let o = child.wait_with_output().unwrap();
-    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
     let r = newest();
     assert_eq!(r["status"], "fail", "{r}");
     assert_eq!(r["detail"]["job_id"], id, "{r}");
@@ -1524,7 +1524,7 @@ fn evaluation_on_a_real_computemesh() {
     let id = doc["job_id"].as_u64().unwrap();
     assert!(cm(&["cancel", &id.to_string()]).status.success());
     let o = mesh(&["wait", "--json", &id.to_string()]);
-    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
     let r = newest();
     assert_eq!(r["status"], "fail", "{r}");
     assert_eq!(r["detail"]["job_id"], id, "{r}");
@@ -2037,6 +2037,11 @@ fn mesh_evaluation_regression_matrix() {
             ("FAKE_CMESH_STDOUT", r#"{"schema":"computemesh.cli/v1","kind":"submitted","tasks":2,"job":{"id":1,"state":"succeeded","finished":true,"durable":true}}"#),
             ("FAKE_CMESH_EXIT", "0"),
         ], "no job id"),
+        // A-1: a repeated key is not read as "the last one wins".
+        ("repeated key", &[
+            ("FAKE_CMESH_STDOUT", r#"{"schema":"computemesh.cli/v1","kind":"submitted","job_id":1,"tasks":2,"job":{"id":1,"state":"failed","state":"succeeded","finished":true,"durable":true,"total":2,"succeeded":2,"failed":0,"cancelled":0,"pending":0,"running":0}}"#),
+            ("FAKE_CMESH_EXIT", "0"),
+        ], "repeats a key"),
     ];
     for (row, env, want) in refused {
         let o = mesh_eval(env);

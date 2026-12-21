@@ -91,7 +91,12 @@ enum Cmd {
         detail: Option<String>,
     },
     /// Run a ComputeMesh command and record the job outcome, e.g.
-    /// `intelos mesh --subject render -- submit -r 1:300 --wait -- blender ...`.
+    /// `intelos mesh --subject render -- submit -r 1:300 --wait --json -- blender ...`.
+    ///
+    /// Exit code: the recorded verdict, as for `eval` (0 pass or info, 1
+    /// fail, 3 inconclusive); cmesh's own exit code is kept in the record.
+    /// Commands that are not recorded (e.g. `status`) exit with cmesh's
+    /// code. 2: a usage or ledger error of intelos itself.
     Mesh {
         /// Subject to record under (default: job-<id>).
         #[arg(long)]
@@ -492,15 +497,22 @@ fn run(cli: Cli) -> Result<i32> {
             let ws = workspace(&cli.workspace)?;
             let mut ledger = ws.open_ledger()?;
             let out = computemesh::run(&args, subject.as_deref())?;
-            if let Some(rec) = out.record {
-                let a = ledger.append(rec)?;
-                eprintln!(
-                    "intelos: recorded #{}: {}",
-                    a.record.seq, a.record.record.title
-                );
+            match out.record {
+                // Exit with the verdict, as `eval --mesh` does: a recorded
+                // fail or inconclusive never exits 0 (A-2). cmesh's own
+                // exit code stays in the record's `exit_code`.
+                Some(rec) => {
+                    let status = rec.status;
+                    let a = ledger.append(rec)?;
+                    eprintln!(
+                        "intelos: recorded #{}: {}",
+                        a.record.seq, a.record.record.title
+                    );
+                    Ok(status.exit_code())
+                }
+                // Not recorded (e.g. `status`): cmesh's own exit code.
+                None => Ok(out.exit_code.unwrap_or(1)),
             }
-            // Pass cmesh's own exit code through so scripts keep working.
-            Ok(out.exit_code.unwrap_or(1))
         }
         Cmd::Sandbox { limit } => {
             let ws = workspace(&cli.workspace)?;

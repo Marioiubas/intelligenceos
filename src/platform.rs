@@ -988,8 +988,8 @@ pub fn eval_mesh(
     use intelligenceos::adapters::computemesh as cm;
     let exit = out.status.code();
     let exit_text = exit.map_or("killed by a signal".to_string(), |c| format!("exit {c}"));
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let job_run = cm::assess_json(&stdout, exit, cm::Expect::Submitted { wait: true });
+    // Raw bytes: stdout that is not UTF-8 is not a document (A-3).
+    let job_run = cm::assess_json_bytes(&out.stdout, exit, cm::Expect::Submitted { wait: true });
     // Output that is not a usable document (an older cmesh, another schema,
     // an error document, truncated JSON, several documents, an interrupted
     // cmesh) is refused, and nothing is recorded.

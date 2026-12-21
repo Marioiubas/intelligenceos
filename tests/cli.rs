@@ -76,6 +76,16 @@ fn stderr(o: &Output) -> String {
     String::from_utf8_lossy(&o.stderr).into_owned()
 }
 
+/// The process exit code for a recorded verdict, as `Status::exit_code`.
+fn verdict_exit(status: &str) -> i32 {
+    match status {
+        "pass" | "info" => 0,
+        "fail" => 1,
+        "inconclusive" => 3,
+        other => panic!("unknown status {other:?}"),
+    }
+}
+
 #[test]
 fn empty_workspace_is_inconclusive_not_pass() {
     let ws = Ws::new();
@@ -379,7 +389,8 @@ exit ${CODE:-0}"#,
         "{i}",
     ];
     let ok = mesh("0", "0", wait);
-    assert_eq!(ok.status.code(), Some(0), "cmesh's exit code is kept");
+    // The exit code is the verdict (A-2): text success is inconclusive.
+    assert_eq!(ok.status.code(), Some(3), "the verdict's exit code");
     assert!(
         stdout(&ok).contains("submitted job 42"),
         "output is passed through"
@@ -390,16 +401,23 @@ exit ${CODE:-0}"#,
         stderr(&ok)
     );
     let failed = mesh("2", "1", wait);
-    assert_eq!(failed.status.code(), Some(2), "cmesh's exit code is kept");
+    assert_eq!(failed.status.code(), Some(1), "a FAIL exits 1");
     // A usage error: exit 2, no summary.
     let usage = mesh("2", "0", &["--", "wait"]);
-    assert_eq!(usage.status.code(), Some(2));
+    assert_eq!(
+        usage.status.code(),
+        Some(3),
+        "cmesh's usage error is recorded"
+    );
     let unreachable = mesh("1", "0", &["--", "wait", "7"]);
-    assert_eq!(unreachable.status.code(), Some(1));
+    assert_eq!(unreachable.status.code(), Some(3));
     let submitted = mesh("0", "0", &["--", "submit", "--", "true"]);
     assert_eq!(submitted.status.code(), Some(0));
+    // Not recorded: cmesh's own exit code.
     let passthrough = mesh("0", "0", &["--", "status"]);
     assert_eq!(passthrough.status.code(), Some(0));
+    let passthrough = mesh("4", "0", &["--", "status"]);
+    assert_eq!(passthrough.status.code(), Some(4));
 
     let log = ws.json(&["log", "--source", "computemesh", "--format", "json"]);
     let statuses: Vec<&str> = log
@@ -542,12 +560,18 @@ fn mesh_json_regression_matrix() {
     ];
     for (row, out, code, args, want) in &rows {
         let o = mesh(out, code, args);
+        // The exit code is the verdict, not cmesh's (A-2).
         assert_eq!(
             o.status.code(),
-            Some(code.parse().unwrap()),
-            "{row}: cmesh's exit code is kept"
+            Some(verdict_exit(want)),
+            "{row}: exits with its verdict (cmesh exited {code})"
         );
         let r = last();
+        assert_eq!(
+            r["detail"]["exit_code"],
+            code.parse::<i64>().unwrap(),
+            "{row}: cmesh's code is recorded"
+        );
         assert_eq!(r["status"], *want, "{row}: {r}");
         assert_eq!(r["detail"]["interface"], "json", "{row}");
         if *want != "pass" {
@@ -622,7 +646,7 @@ fn mesh_json_regression_matrix() {
             .args(args)
             .output()
             .unwrap();
-        assert_ne!(o.status.code(), Some(0), "{}", stderr(&o));
+        assert_eq!(o.status.code(), Some(3), "{}", stderr(&o));
         let r = last();
         assert_eq!(r["status"], "inconclusive", "{r}");
         assert_eq!(r["detail"]["exit_code"], Value::Null);
@@ -676,8 +700,7 @@ fn mesh_json_task_counts_regression() {
             .args(args)
             .output()
             .unwrap();
-        assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
-        ws.json(&[
+        let r = ws.json(&[
             "log",
             "--source",
             "computemesh",
@@ -686,7 +709,10 @@ fn mesh_json_task_counts_regression() {
             "-n",
             "1",
         ])[0]
-            .clone()
+            .clone();
+        let want = verdict_exit(r["status"].as_str().unwrap());
+        assert_eq!(o.status.code(), Some(want), "{}", stderr(&o));
+        r
     };
     let submit: &[&str] = &["submit", "--json", "--wait", "-r", "0:2", "--", "true"];
     let wait: &[&str] = &["wait", "--json", "9"];
@@ -807,6 +833,177 @@ fn mesh_json_task_counts_regression() {
             "{row}: {r}"
         );
     }
+    assert!(ws.cmd().args(["verify"]).output().unwrap().status.success());
+}
+
+/// The independent acceptance run's findings on a081229 (A-1..A-4),
+/// end to end through the `intelos` binary.
+#[cfg(unix)]
+#[test]
+fn mesh_acceptance_findings_regression() {
+    let ws = Ws::new();
+    let done = ws.path().join("cmesh-finished");
+    // $OUT is printed with printf's %b, so "\377" is a raw 0xff byte. With
+    // $SLOW the fake sleeps after printing and marks that it finished, to
+    // show intelos waited for it.
+    let fake = ws.script(
+        "fake-cmesh",
+        &format!(
+            "[ -n \"$OUT\" ] && printf '%b\\n' \"$OUT\"; [ -n \"$KILL\" ] && kill -9 $$; \
+             [ -n \"$SLOW\" ] && sleep 1 && touch '{}'; exit ${{CODE:-0}}",
+            done.display()
+        ),
+    );
+    let run = |out: &str, code: &str, extra: &[(&str, &str)], args: &[&str]| {
+        let mut c = ws.cmd();
+        c.env("INTELOS_CMESH", &fake)
+            .env("OUT", out)
+            .env("CODE", code);
+        for (k, v) in extra {
+            c.env(k, v);
+        }
+        let o = c.args(["mesh", "--"]).args(args).output().unwrap();
+        let r = ws.json(&[
+            "log",
+            "--source",
+            "computemesh",
+            "--format",
+            "json",
+            "-n",
+            "1",
+        ])[0]
+            .clone();
+        (o, r)
+    };
+    let submit: &[&str] = &["submit", "--json", "--wait", "-r", "0:2", "--", "true"];
+    let job = r#"{"id":9,"state":"succeeded","finished":true,"durable":true,"total":3,"succeeded":3,"failed":0,"cancelled":0,"pending":0,"running":0,"cancel_reason":null,"endpoints":[{"id":1},{"id":2}]}"#;
+    let doc = |job: &str| {
+        format!(
+            r#"{{"schema":"computemesh.cli/v1","kind":"submitted","job_id":9,"tasks":3,"job":{job}}}"#
+        )
+    };
+
+    // The control: a valid document passes and exits 0. The same key in
+    // different objects ("id" in job and in each endpoint) is not a repeat.
+    let (o, r) = run(&doc(job), "0", &[], submit);
+    assert_eq!(r["status"], "pass", "{r}");
+    assert_eq!(o.status.code(), Some(0));
+
+    // A-1: a repeated key, at any level, is not used.
+    let failed_then_ok = job.replace(
+        r#""state":"succeeded""#,
+        r#""state":"failed","state":"succeeded""#,
+    );
+    let durable_twice = job.replace(r#""durable":true"#, r#""durable":false,"durable":true"#);
+    let nested = job.replace(r#"{"id":2}"#, r#"{"id":2,"id":3}"#);
+    let top = doc(job).replace(r#""job_id":9"#, r#""job_id":8,"job_id":9"#);
+    for (row, out) in [
+        ("state failed then succeeded", doc(&failed_then_ok)),
+        ("durable false then true", doc(&durable_twice)),
+        ("nested in an array", doc(&nested)),
+        ("top level", top),
+    ] {
+        let (o, r) = run(&out, "0", &[], submit);
+        assert_eq!(r["status"], "inconclusive", "A-1 {row}: {r}");
+        assert_eq!(o.status.code(), Some(3), "A-1 {row}");
+        assert!(
+            r["detail"]["json_problem"]
+                .as_str()
+                .unwrap()
+                .contains("repeats a key"),
+            "A-1 {row}: {r}"
+        );
+    }
+
+    // A-2: the exit code is the verdict; cmesh's stays in the record.
+    let cancelled = job
+        .replace(r#""state":"succeeded""#, r#""state":"cancelled""#)
+        .replace(r#""succeeded":3"#, r#""succeeded":1"#)
+        .replace(r#""cancelled":0"#, r#""cancelled":2"#);
+    let not_durable = job.replace(r#""durable":true"#, r#""durable":false"#);
+    for (row, out, code, status, exit) in [
+        (
+            "M2: cancelled, cmesh exit 0",
+            doc(&cancelled),
+            "0",
+            "fail",
+            1,
+        ),
+        ("cancelled, cmesh exit 2", doc(&cancelled), "2", "fail", 1),
+        (
+            "M6: durable false, cmesh exit 0",
+            doc(&not_durable),
+            "0",
+            "inconclusive",
+            3,
+        ),
+        (
+            "error document, cmesh exit 1",
+            r#"{"schema":"computemesh.cli/v1","kind":"error","error":"refused"}"#.into(),
+            "1",
+            "inconclusive",
+            3,
+        ),
+    ] {
+        let (o, r) = run(&out, code, &[], submit);
+        assert_eq!(r["status"], status, "A-2 {row}: {r}");
+        assert_eq!(o.status.code(), Some(exit), "A-2 {row}");
+        assert_eq!(r["detail"]["exit_code"], code.parse::<i64>().unwrap());
+    }
+
+    // A-3: stdout that is not UTF-8. intelos records an inconclusive,
+    // passes the bytes through, and waits for cmesh to exit.
+    let bad = doc(job).replace(r#""t"#, "\\377\"t");
+    let _ = std::fs::remove_file(&done);
+    let (o, r) = run(&bad, "0", &[("SLOW", "1")], submit);
+    assert!(done.exists(), "intelos returned before cmesh exited");
+    assert_eq!(r["status"], "inconclusive", "A-3: {r}");
+    assert_eq!(o.status.code(), Some(3), "{}", stderr(&o));
+    assert!(!stderr(&o).contains("error:"), "{}", stderr(&o));
+    assert!(
+        r["detail"]["json_problem"]
+            .as_str()
+            .unwrap()
+            .contains("not valid UTF-8"),
+        "A-3: {r}"
+    );
+    assert!(o.stdout.contains(&0xff), "cmesh's bytes are passed through");
+    // Text mode reads it lossily and still finds the summary.
+    let (o, r) = run(
+        "submitted job 5 (3 tasks) \\377\njob 5 \"t\": 2 succeeded, 1 failed, 0 running, 0 pending of 3 (finished in 1s)",
+        "2",
+        &[],
+        &["submit", "--wait", "--", "true"],
+    );
+    assert_eq!(r["status"], "fail", "A-3 text: {r}");
+    assert_eq!(o.status.code(), Some(1));
+
+    // A-4 (1): killed before it printed anything: "interrupted" only.
+    let (o, r) = run("", "0", &[("KILL", "1")], submit);
+    assert_eq!(r["status"], "inconclusive", "{r}");
+    assert_eq!(o.status.code(), Some(3));
+    for text in [r.to_string(), stderr(&o)] {
+        assert!(text.contains("interrupted"), "A-4: {text}");
+        assert!(!text.contains("1.3 or later"), "A-4: {text}");
+    }
+    // A-4 (2): text mode, exit 2, a submitted job but no summary for it.
+    let (_, r) = run(
+        "submitted job 5 (3 tasks)\njob 6 \"t\": 2 succeeded, 1 failed, 0 running, 0 pending of 3 (finished in 1s)",
+        "2",
+        &[],
+        &["submit", "--wait", "--", "true"],
+    );
+    assert_eq!(r["status"], "inconclusive", "{r}");
+    let reasons = r["detail"]["reasons"].to_string();
+    assert!(reasons.contains("after submitting job 5"), "A-4: {r}");
+    assert!(!reasons.contains("usage error"), "A-4: {r}");
+    // Without a submitted line it is still a usage error.
+    let (_, r) = run("", "2", &[], &["submit", "--wait", "--", "true"]);
+    assert!(
+        r["detail"]["reasons"].to_string().contains("usage error"),
+        "{r}"
+    );
+
     assert!(ws.cmd().args(["verify"]).output().unwrap().status.success());
 }
 

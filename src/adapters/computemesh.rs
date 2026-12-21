@@ -124,6 +124,62 @@ pub fn check_json(doc: &Value, kind: &str) -> Result<()> {
     }
 }
 
+/// Walks a JSON text and fails on the first object that repeats a key, at
+/// any depth. `serde_json::Value` keeps the last of repeated keys, so
+/// `"state":"failed","state":"succeeded"` would read as success (A-1).
+struct NoDuplicateKeys;
+
+impl<'de> serde::Deserialize<'de> for NoDuplicateKeys {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        struct V;
+        impl<'de> serde::de::Visitor<'de> for V {
+            type Value = NoDuplicateKeys;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("any JSON value")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> std::result::Result<Self::Value, A::Error> {
+                let mut seen = std::collections::HashSet::new();
+                while let Some(key) = map.next_key::<String>()? {
+                    if !seen.insert(key.clone()) {
+                        return Err(serde::de::Error::custom(format!("duplicate key {key:?}")));
+                    }
+                    map.next_value::<NoDuplicateKeys>()?;
+                }
+                Ok(NoDuplicateKeys)
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> std::result::Result<Self::Value, A::Error> {
+                while seq.next_element::<NoDuplicateKeys>()?.is_some() {}
+                Ok(NoDuplicateKeys)
+            }
+            fn visit_bool<E>(self, _: bool) -> std::result::Result<Self::Value, E> {
+                Ok(NoDuplicateKeys)
+            }
+            fn visit_i64<E>(self, _: i64) -> std::result::Result<Self::Value, E> {
+                Ok(NoDuplicateKeys)
+            }
+            fn visit_u64<E>(self, _: u64) -> std::result::Result<Self::Value, E> {
+                Ok(NoDuplicateKeys)
+            }
+            fn visit_f64<E>(self, _: f64) -> std::result::Result<Self::Value, E> {
+                Ok(NoDuplicateKeys)
+            }
+            fn visit_str<E>(self, _: &str) -> std::result::Result<Self::Value, E> {
+                Ok(NoDuplicateKeys)
+            }
+            fn visit_unit<E>(self) -> std::result::Result<Self::Value, E> {
+                Ok(NoDuplicateKeys)
+            }
+        }
+        d.deserialize_any(V)
+    }
+}
+
 /// Read stdout of a `cmesh … --json` command: exactly one non-blank line,
 /// holding one `computemesh.cli/v1` document of `kind`. Empty stdout, text,
 /// truncated JSON, several documents, another schema or kind, and `error`
@@ -156,6 +212,12 @@ pub fn read_one_document(stdout: &str, kind: &str) -> Result<Value> {
     let doc: Value = serde_json::from_str(text).map_err(|e| {
         let shown: String = text.chars().take(200).collect();
         anyhow::anyhow!("cmesh printed something that is not one JSON document ({e}): {shown}")
+    })?;
+    serde_json::from_str::<NoDuplicateKeys>(text).map_err(|e| {
+        anyhow::anyhow!(
+            "cmesh printed a JSON document that repeats a key ({e}); a document with \
+             duplicate keys is ambiguous and is not used"
+        )
     })?;
     check_json(&doc, kind)?;
     Ok(doc)
@@ -460,9 +522,40 @@ pub enum Expect {
     Job { id: Option<u64> },
 }
 
+/// [`assess_json`] on raw stdout bytes. Output that is not valid UTF-8 is
+/// not a `computemesh.cli/v1` document (A-3).
+pub fn assess_json_bytes(stdout: &[u8], exit: Option<i32>, expect: Expect) -> Assessment {
+    match std::str::from_utf8(stdout) {
+        Ok(text) => assess_json(text, exit, expect),
+        Err(e) => {
+            let problem = format!(
+                "cmesh printed {} bytes on stdout that are not valid UTF-8 (first bad byte at \
+                 offset {}); that is not a computemesh.cli/v1 document",
+                stdout.len(),
+                e.valid_up_to()
+            );
+            let mut a = Assessment::new("json");
+            if exit.is_none() {
+                a = a.inconclusive(INTERRUPTED);
+            }
+            a = a.inconclusive(problem.clone());
+            a.document_problem = Some(problem);
+            a
+        }
+    }
+}
+
 /// The verdict for a `cmesh … --json` run (ComputeMesh 1.3+).
 pub fn assess_json(stdout: &str, exit: Option<i32>, expect: Expect) -> Assessment {
     let a = Assessment::new("json");
+    // Killed before it printed anything: say so, not that an older cmesh
+    // may have rejected --json (A-4).
+    if exit.is_none() && stdout.trim().is_empty() {
+        let mut a = a.inconclusive(INTERRUPTED);
+        a.document_problem =
+            Some("cmesh was interrupted (killed by a signal) before it printed a document".into());
+        return a;
+    }
     let kind = match expect {
         Expect::Submitted { .. } => "submitted",
         Expect::Job { .. } => "job",
@@ -645,9 +738,16 @@ pub fn assess_text(
             "cmesh's text output reports success, but text output cannot show the outcome is \
              durable; use --json (ComputeMesh 1.3+) for conclusive evidence",
         ),
-        (Some(2), None) => a.inconclusive(
-            "cmesh exited 2 without a job summary: a usage error, not a failed or cancelled job",
-        ),
+        (Some(2), None) => match submitted {
+            Some((id, _)) => a.inconclusive(format!(
+                "cmesh exited 2 after submitting job {id} but printed no summary for it; the \
+                 job's outcome is unknown (exit 2 alone is not evidence)"
+            )),
+            None => a.inconclusive(
+                "cmesh exited 2 without a job summary: a usage error, not a failed or cancelled \
+                 job",
+            ),
+        },
         (Some(c), None) => a.inconclusive(format!(
             "cmesh exited {c} without a job summary; an exit code alone is not evidence"
         )),
@@ -691,21 +791,49 @@ pub fn run(args: &[String], subject: Option<&str>) -> Result<MeshRun> {
             )
         })?;
 
-    let mut all = String::new();
-    let mut tail: Vec<String> = Vec::new();
-    let stdout = child.stdout.take().expect("stdout is piped");
-    let mut out = std::io::stdout();
-    for line in BufReader::new(stdout).lines() {
-        let line = line?;
-        writeln!(out, "{line}")?;
-        all.push_str(&line);
-        all.push('\n');
-        tail.push(line);
-        if tail.len() > 20 {
-            tail.remove(0);
+    // Read stdout as bytes and echo it unchanged. Nothing here returns
+    // early: the child is always reaped, and a read error or bytes that are
+    // not UTF-8 become part of the evidence instead of an error (A-3).
+    let mut raw: Vec<u8> = Vec::new();
+    let mut read_error: Option<String> = None;
+    {
+        let stdout = child.stdout.take().expect("stdout is piped");
+        let mut reader = BufReader::new(stdout);
+        let mut out = std::io::stdout();
+        let mut echo = true;
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            match reader.read_until(b'\n', &mut buf) {
+                Ok(0) => break,
+                Ok(_) => {
+                    // A closed stdout (`intelos mesh … | head`) stops the
+                    // echo, not the run.
+                    if echo && out.write_all(&buf).is_err() {
+                        echo = false;
+                    }
+                    raw.extend_from_slice(&buf);
+                }
+                Err(e) => {
+                    read_error = Some(format!("reading cmesh's stdout failed: {e}"));
+                    // Stop reading; make sure the child cannot block on a
+                    // full pipe while we wait for it.
+                    let _ = child.kill();
+                    break;
+                }
+            }
         }
+        let _ = out.flush();
     }
     let exit = child.wait()?.code();
+    let all = String::from_utf8_lossy(&raw).into_owned();
+    let tail: Vec<String> = {
+        let lines: Vec<&str> = all.lines().collect();
+        lines[lines.len().saturating_sub(20)..]
+            .iter()
+            .map(|l| l.to_string())
+            .collect()
+    };
     let elapsed = started.elapsed().as_secs_f64();
 
     if mode == Mode::Passthrough {
@@ -720,9 +848,24 @@ pub fn run(args: &[String], subject: Option<&str>) -> Result<MeshRun> {
             (Mode::Outcome, _) => Expect::Submitted { wait: true },
             _ => Expect::Submitted { wait: false },
         };
-        assess_json(&all, exit, expect)
+        assess_json_bytes(&raw, exit, expect)
     } else {
         assess_text(&all, exit, &mode, wait_id)
+    };
+    let a = match read_error {
+        // Whatever was read, the output is incomplete: never a verdict.
+        Some(e) => {
+            let mut a = a;
+            if a.status != Status::Inconclusive {
+                a.status = Status::Inconclusive;
+                a.reasons.insert(0, e);
+            } else {
+                a.reasons.push(e);
+            }
+            a.protocol_inconsistency = None;
+            a
+        }
+        None => a,
     };
     for r in &a.reasons {
         if a.status != Status::Pass {
@@ -1349,5 +1492,88 @@ mod tests {
         assert!(
             read_one_document(&format!("{}\n", submitted(job(5, "failed"))), "submitted").is_ok()
         );
+    }
+
+    /// A-1: a document that repeats a key, at any depth, is not used.
+    #[test]
+    fn a1_repeated_keys_are_refused() {
+        let good = submitted(job(5, "succeeded")).to_string();
+        assert_eq!(verdict(&good, Some(0)).status, Status::Pass);
+        let st = r#""state":"succeeded""#;
+        assert!(good.contains(st));
+        for (row, bad) in [
+            (
+                "state",
+                good.replacen(st, r#""state":"failed","state":"succeeded""#, 1),
+            ),
+            (
+                "durable",
+                good.replacen(r#""durable":true"#, r#""durable":false,"durable":true"#, 1),
+            ),
+            (
+                "top level",
+                good.replacen(r#""job_id":5"#, r#""job_id":4,"job_id":5"#, 1),
+            ),
+            (
+                "in an array",
+                good.replacen(r#""job":{"#, r#""x":[{"a":1,"a":2}],"job":{"#, 1),
+            ),
+        ] {
+            assert_ne!(bad, good, "{row}");
+            let e = read_one_document(&bad, "submitted")
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("repeats a key"), "{row}: {e}");
+            let a = assess_json(&bad, Some(0), WAIT);
+            assert_eq!(a.status, Status::Inconclusive, "{row}");
+            assert!(a.document_problem.is_some(), "{row}");
+        }
+        // The same key in sibling objects is fine.
+        let siblings = good.replacen(r#""job":{"#, r#""x":[{"a":1},{"a":2}],"job":{"#, 1);
+        assert_eq!(verdict(&siblings, Some(0)).status, Status::Pass);
+    }
+
+    /// A-3: stdout that is not UTF-8 is not a document.
+    #[test]
+    fn a3_non_utf8_stdout_is_not_a_document() {
+        let mut bytes = submitted(job(5, "succeeded")).to_string().into_bytes();
+        assert_eq!(
+            assess_json_bytes(&bytes, Some(0), WAIT).status,
+            Status::Pass
+        );
+        bytes.insert(10, 0xff);
+        let a = assess_json_bytes(&bytes, Some(0), WAIT);
+        assert_eq!(a.status, Status::Inconclusive);
+        assert!(a.document_problem.unwrap().contains("not valid UTF-8"));
+        let a = assess_json_bytes(&bytes, None, WAIT);
+        assert_eq!(a.reasons[0], INTERRUPTED);
+    }
+
+    /// A-4: the messages say what happened.
+    #[test]
+    fn a4_messages() {
+        // Interrupted with nothing printed: no "ComputeMesh 1.3 or later".
+        for out in ["", "  \n"] {
+            let a = assess_json(out, None, WAIT);
+            assert_eq!(a.status, Status::Inconclusive);
+            let all = format!("{:?} {:?}", a.reasons, a.document_problem);
+            assert!(all.contains("interrupted"), "{all}");
+            assert!(!all.contains("1.3 or later"), "{all}");
+        }
+        // Not interrupted: the 1.3 hint stays.
+        let a = assess_json("", Some(2), WAIT);
+        assert!(a.reasons.iter().any(|r| r.contains("1.3 or later")));
+        // Text, exit 2, a submitted job but no summary for it.
+        let out = "submitted job 5 (3 tasks)\njob 6 \"t\": 3 succeeded, 0 failed, 0 running, 0 pending of 3 (finished in 1s)\n";
+        let a = assess_text(out, Some(2), &Mode::Outcome, None);
+        assert_eq!(a.status, Status::Inconclusive);
+        assert!(
+            a.reasons[0].contains("after submitting job 5"),
+            "{:?}",
+            a.reasons
+        );
+        assert!(!a.reasons[0].contains("usage error"));
+        let a = assess_text("", Some(2), &Mode::Outcome, None);
+        assert!(a.reasons[0].contains("usage error"));
     }
 }

@@ -70,7 +70,8 @@ Details:
 - With `--json` (ComputeMesh 1.3+) stdout must hold exactly one document of the kind the command prints (`submitted` for `submit`, `job` for `wait`); a later document never replaces an earlier one, and there is no fallback to text or to the exit code. Unknown extra fields are ignored; missing or invalid values of the fields above are not.
 - Without `--json` (ComputeMesh 1.2.3 text) the job id comes from `submitted job N (M tasks)` and the outcome from the summary line `job N "name": … succeeded, … failed, … of T (finished in …)`. Failed or cancelled tasks are `fail`; a successful summary is `inconclusive`, because text cannot show that the outcome is durable and the exit codes of older releases are ambiguous (1.2.1 and earlier exited 0 for a cancelled job). Exit 2 without a summary is a usage error, not a failed job.
 - The record keeps `interface` (`json` or `text`), `job_state`, `job_finished`, `job_durable`, `json_problem`, `protocol_inconsistency` and every `reasons` entry.
-- `cmesh`'s exit code is returned unchanged, so existing scripts keep working. If the ledger cannot be written, `intelos mesh` fails with exit 2 instead.
+- `intelos mesh` exits with its recorded verdict, as `eval --mesh` does: 0 for `pass` or `info`, 1 for `fail`, 3 for `inconclusive`. `cmesh`'s own exit code is kept in the record (`exit_code`), not returned, so a caller that gates on the exit code never takes a failed, cancelled or inconclusive job for success. Commands that are not recorded (for example `cmesh status`) return `cmesh`'s exit code. Exit 2 is reserved for intelos's own usage and ledger errors: if the ledger cannot be written, `intelos mesh` fails with exit 2 and reports nothing as recorded.
+- A document that repeats a key at any level (`"state":"failed","state":"succeeded"`) is not used: JSON parsers disagree on which value wins, so it is `inconclusive`. Stdout that is not valid UTF-8 is not a document either; `intelos mesh` passes the bytes through unchanged, waits for `cmesh` to exit, and records `inconclusive`.
 - NeuralSurgeon runs in a directory are ingested in `meta.json` `created` order, so the newest run of a name becomes the latest evidence.
 - `codeproof check-proof` runs by default. `--no-check-proof` skips it, and the record is then titled "integrity not checked".
 - `INTELOS_CODEPROOF` and `INTELOS_CMESH` override the binary paths.
@@ -117,10 +118,10 @@ Write tools are hidden and refused unless `--allow-write`. Paths for ingest tool
 
 | Code | Meaning |
 |---|---|
-| 0 | Success; `gate` passed; `verify` found the chain intact |
-| 1 | `gate` failed; `verify` found tampering |
-| 2 | Usage or runtime error. For `intelos mesh`: `cmesh`'s own exit code, passed through |
-| 3 | `gate` inconclusive |
+| 0 | Success; `gate` passed; `verify` found the chain intact; `intelos mesh` and `eval` recorded `pass` or `info` |
+| 1 | `gate` failed; `verify` found tampering; `intelos mesh` and `eval` recorded `fail` |
+| 2 | Usage or runtime error, including a ledger that cannot be written |
+| 3 | `gate` inconclusive; `intelos mesh` and `eval` recorded `inconclusive` |
 
 ## 8. Platform: evaluations, router, gateway
 
