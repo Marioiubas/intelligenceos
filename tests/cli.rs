@@ -657,6 +657,159 @@ fn mesh_json_regression_matrix() {
     assert!(ws.cmd().args(["verify"]).output().unwrap().status.success());
 }
 
+/// IOS-CM-07 through `intelos mesh`: a pass needs every task count,
+/// present and a non-negative integer, `succeeded == total`, no failed,
+/// cancelled, pending or running task, and (for `submit`) the document's
+/// `tasks` equal to the job's `total`. Otherwise: inconclusive.
+#[cfg(unix)]
+#[test]
+fn mesh_json_task_counts_regression() {
+    let ws = Ws::new();
+    let fake = ws.script("fake-cmesh", "printf '%s\\n' \"$OUT\"; exit ${CODE:-0}");
+    let mesh = |out: &str, args: &[&str]| {
+        let o = ws
+            .cmd()
+            .env("INTELOS_CMESH", &fake)
+            .env("OUT", out)
+            .env("CODE", "0")
+            .args(["mesh", "--"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+        ws.json(&[
+            "log",
+            "--source",
+            "computemesh",
+            "--format",
+            "json",
+            "-n",
+            "1",
+        ])[0]
+            .clone()
+    };
+    let submit: &[&str] = &["submit", "--json", "--wait", "-r", "0:2", "--", "true"];
+    let wait: &[&str] = &["wait", "--json", "9"];
+    let ok = json!({"id": 9, "name": "t", "state": "succeeded", "finished": true,
+        "durable": true, "service": false, "total": 3, "pending": 0, "running": 0,
+        "succeeded": 3, "failed": 0, "cancelled": 0, "elapsed_ms": 5,
+        "blocked_reasons": [], "depends_on": [], "cancel_reason": null,
+        "endpoints": [], "restarts": 0});
+    let submitted = |job: &Value, tasks: Option<Value>| {
+        let mut d = json!({"schema": "computemesh.cli/v1", "kind": "submitted",
+                           "job_id": 9, "job": job});
+        if let Some(t) = tasks {
+            d["tasks"] = t;
+        }
+        d.to_string()
+    };
+    let job_doc = |job: &Value| {
+        json!({"schema": "computemesh.cli/v1", "kind": "job", "job": job,
+               "tasks": [], "tasks_truncated": false})
+        .to_string()
+    };
+    let set = |k: &str, v: Value| {
+        let mut j = ok.clone();
+        j[k] = v;
+        j
+    };
+    let unset = |k: &str| {
+        let mut j = ok.clone();
+        j.as_object_mut().unwrap().remove(k);
+        j
+    };
+
+    // The control: complete counts pass, through submit and wait.
+    assert_eq!(
+        mesh(&submitted(&ok, Some(json!(3))), submit)["status"],
+        "pass"
+    );
+    assert_eq!(mesh(&job_doc(&ok), wait)["status"], "pass");
+
+    let counts = [
+        "total",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "pending",
+        "running",
+    ];
+    let mut cases: Vec<(String, Value, &str)> = Vec::new();
+    for (i, c) in counts.iter().enumerate() {
+        cases.push((format!("{c} missing"), unset(c), c));
+        cases.push((format!("{c} null"), set(c, Value::Null), c));
+        // One malformed value per count, rotating through the kinds.
+        let (what, v) = [
+            ("a string", json!("3")),
+            ("negative", json!(-1)),
+            ("a fraction", json!(1.5)),
+            ("a float", json!(3.0)),
+            ("a bool", json!(false)),
+            ("an object", json!({"n": 3})),
+        ][i]
+            .clone();
+        cases.push((format!("{c} {what}"), set(c, v), c));
+    }
+    let mut all_missing = ok.clone();
+    for c in counts {
+        all_missing.as_object_mut().unwrap().remove(c);
+    }
+    cases.push(("every count missing".into(), all_missing, "total"));
+    for (what, j) in [
+        ("succeeded short of total", set("succeeded", json!(2))),
+        ("succeeded above total", set("succeeded", json!(4))),
+        ("a failed task", set("failed", json!(1))),
+        ("a cancelled task", set("cancelled", json!(1))),
+        ("a pending task", set("pending", json!(1))),
+        ("a running task", set("running", json!(1))),
+    ] {
+        cases.push((what.into(), j, "conflicting"));
+    }
+    for (row, job, why) in &cases {
+        for (path, out, args) in [
+            ("submit", submitted(job, Some(json!(3))), submit),
+            ("wait", job_doc(job), wait),
+        ] {
+            let r = mesh(&out, args);
+            assert_eq!(r["status"], "inconclusive", "{path}, {row}: {r}");
+            assert!(
+                r["detail"]["reasons"].to_string().contains(why),
+                "{path}, {row}: {r}"
+            );
+        }
+    }
+    // The submitted document's own task count.
+    for (row, tasks, why) in [
+        ("tasks missing", None, "no \\\"tasks\\\" count"),
+        ("tasks null", Some(Value::Null), "is null"),
+        (
+            "tasks a string",
+            Some(json!("3")),
+            "not a non-negative integer",
+        ),
+        (
+            "tasks negative",
+            Some(json!(-3)),
+            "not a non-negative integer",
+        ),
+        (
+            "tasks a fraction",
+            Some(json!(2.5)),
+            "not a non-negative integer",
+        ),
+        ("tasks below total", Some(json!(2)), "reports 2 tasks"),
+        ("tasks above total", Some(json!(4)), "reports 4 tasks"),
+    ] {
+        let r = mesh(&submitted(&ok, tasks), submit);
+        assert_eq!(r["status"], "inconclusive", "{row}: {r}");
+        assert!(
+            r["detail"]["reasons"].to_string().contains(why),
+            "{row}: {r}"
+        );
+    }
+    assert!(ws.cmd().args(["verify"]).output().unwrap().status.success());
+}
+
 /// Failed persistence is an explicit error: nothing is reported as
 /// recorded, and intelos exits 2 instead of passing cmesh's 0 through. A
 /// corrupt ledger stops `intelos mesh` before cmesh runs.

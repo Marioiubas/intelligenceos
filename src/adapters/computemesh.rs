@@ -176,22 +176,62 @@ pub struct JobView {
     pub pending: Option<u64>,
     pub running: Option<u64>,
     pub cancel_reason: Option<String>,
+    /// Task counts that are missing, `null` or not a non-negative integer.
+    /// A success needs every count (IOS-CM-07).
+    pub count_problems: Vec<String>,
+}
+
+/// The task counts every v1 `Job` carries (docs/json-output.md, Job).
+pub const TASK_COUNTS: [&str; 6] = [
+    "total",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "pending",
+    "running",
+];
+
+/// `None` and a message unless `v` is a non-negative integer.
+fn count(v: &Value, what: &str) -> (Option<u64>, Option<String>) {
+    match v {
+        Value::Null => (None, Some(format!("{what} is null"))),
+        v => match v.as_u64() {
+            Some(n) => (Some(n), None),
+            None => (
+                None,
+                Some(format!("{what} is not a non-negative integer ({v})")),
+            ),
+        },
+    }
 }
 
 impl JobView {
     pub fn from_json(job: &Value) -> Self {
+        let mut counts = [None; 6];
+        let mut count_problems = Vec::new();
+        for (slot, name) in counts.iter_mut().zip(TASK_COUNTS) {
+            if job.get(name).is_none() {
+                count_problems.push(format!("the job document has no {name:?} task count"));
+                continue;
+            }
+            let (n, problem) = count(&job[name], &format!("job.{name}"));
+            *slot = n;
+            count_problems.extend(problem);
+        }
+        let [total, succeeded, failed, cancelled, pending, running] = counts;
         JobView {
             id: job["id"].as_u64(),
             state: job["state"].as_str().map(str::to_string),
             finished: job["finished"].as_bool(),
             durable: job["durable"].as_bool(),
-            total: job["total"].as_u64(),
-            succeeded: job["succeeded"].as_u64(),
-            failed: job["failed"].as_u64(),
-            cancelled: job["cancelled"].as_u64(),
-            pending: job["pending"].as_u64(),
-            running: job["running"].as_u64(),
+            total,
+            succeeded,
+            failed,
+            cancelled,
+            pending,
+            running,
             cancel_reason: job["cancel_reason"].as_str().map(str::to_string),
+            count_problems,
         }
     }
 }
@@ -254,6 +294,8 @@ const INTERRUPTED: &str =
 /// The verdict for a finished `job` as reported with `--json`, given the
 /// job id the command was about and `cmesh`'s exit code.
 fn judge_job(
+    // `submit`: the document's `tasks` (`Some(None)` when absent).
+    reported_tasks: Option<Option<&Value>>,
     mut a: Assessment,
     job: JobView,
     expected_id: Option<u64>,
@@ -309,6 +351,9 @@ fn judge_job(
                         .into(),
                 ),
             }
+            // IOS-CM-07: every task count must be there, well formed, and
+            // agree with the state; a count that is absent is not zero.
+            why.extend(job.count_problems.iter().cloned());
             for (name, v) in [
                 ("failed", job.failed),
                 ("cancelled", job.cancelled),
@@ -322,12 +367,28 @@ fn judge_job(
                     ));
                 }
             }
-            if let (Some(s), Some(t)) = (job.succeeded, job.total) {
-                if s != t {
-                    why.push(format!(
-                        "conflicting terminal state: \"succeeded\" with {s} of {t} tasks succeeded"
-                    ));
-                }
+            match (job.succeeded, job.total) {
+                (Some(_), Some(0)) => why.push(
+                    "conflicting terminal state: \"succeeded\" with a total of 0 tasks".into(),
+                ),
+                (Some(s), Some(t)) if s != t => why.push(format!(
+                    "conflicting terminal state: \"succeeded\" with {s} of {t} tasks succeeded"
+                )),
+                _ => {}
+            }
+            match reported_tasks {
+                None => {}
+                Some(None) => why.push("the submitted document has no \"tasks\" count".into()),
+                Some(Some(reported)) => match (
+                    count(reported, "the submitted document's \"tasks\""),
+                    job.total,
+                ) {
+                    ((_, Some(problem)), _) => why.push(problem),
+                    ((Some(t), _), Some(total)) if t != total => why.push(format!(
+                        "the submitted document reports {t} tasks but the job's total is {total}"
+                    )),
+                    _ => {}
+                },
             }
             if let Some(r) = &job.cancel_reason {
                 why.push(format!(
@@ -447,7 +508,13 @@ pub fn assess_json(stdout: &str, exit: Option<i32>, expect: Expect) -> Assessmen
                     "submit --wait printed no finished job (\"job\" is not an object)",
                 );
             }
-            judge_job(a, JobView::from_json(&doc["job"]), Some(job_id), exit)
+            judge_job(
+                Some(doc.get("tasks")),
+                a,
+                JobView::from_json(&doc["job"]),
+                Some(job_id),
+                exit,
+            )
         }
         Expect::Job { id } => {
             let mut a = a;
@@ -458,7 +525,7 @@ pub fn assess_json(stdout: &str, exit: Option<i32>, expect: Expect) -> Assessmen
             let job = JobView::from_json(&doc["job"]);
             a.job_id = id.or(job.id);
             a.tasks = job.total;
-            judge_job(a, job, id, exit)
+            judge_job(None, a, job, id, exit)
         }
     }
 }
@@ -979,6 +1046,112 @@ mod tests {
         assert!(a.reasons[0].contains("not durable"), "{a:?}");
         let a = verdict(&submitted(ok), Some(2));
         assert!(a.reasons[0].contains("exited 2"), "{a:?}");
+    }
+
+    /// IOS-CM-07: a pass needs every task count, present, a non-negative
+    /// integer, and consistent with "succeeded"; for `submit`, the
+    /// document's `tasks` must equal the job's `total`.
+    #[test]
+    fn ios_cm_07_task_counts_are_required_for_a_pass() {
+        let ok = job(5, "succeeded");
+        let doc_with_tasks = |tasks: Option<Value>, j: Value| {
+            let mut d: Value = serde_json::from_str(&submitted(j)).unwrap();
+            match tasks {
+                Some(t) => d["tasks"] = t,
+                None => {
+                    d.as_object_mut().unwrap().remove("tasks");
+                }
+            }
+            d.to_string()
+        };
+        let wait_doc = |j: Value| {
+            json!({"schema": JSON_SCHEMA, "kind": "job", "job": j, "tasks": [],
+                   "tasks_truncated": false})
+            .to_string()
+        };
+        let bad_values = [
+            ("null", Value::Null),
+            ("string", json!("3")),
+            ("negative", json!(-1)),
+            ("fraction", json!(2.5)),
+            ("float", json!(3.0)),
+            ("bool", json!(true)),
+            ("array", json!([3])),
+        ];
+        for name in TASK_COUNTS {
+            // Missing.
+            let j = without(ok.clone(), name);
+            let a = verdict(&submitted(j.clone()), Some(0));
+            assert_eq!(a.status, Status::Inconclusive, "missing {name}: {a:?}");
+            assert!(a.reasons.iter().any(|r| r.contains(name)), "{name}: {a:?}");
+            let a = assess_json(&wait_doc(j), Some(0), Expect::Job { id: Some(5) });
+            assert_eq!(a.status, Status::Inconclusive, "wait, missing {name}");
+            // Null or malformed.
+            for (what, v) in &bad_values {
+                let j = with(ok.clone(), name, v.clone());
+                let a = verdict(&submitted(j.clone()), Some(0));
+                assert_eq!(a.status, Status::Inconclusive, "{name} {what}: {a:?}");
+                assert!(
+                    a.reasons.iter().any(|r| r.contains(&format!("job.{name}"))),
+                    "{name} {what}: {a:?}"
+                );
+                let a = assess_json(&wait_doc(j), Some(0), Expect::Job { id: Some(5) });
+                assert_eq!(a.status, Status::Inconclusive, "wait, {name} {what}");
+            }
+        }
+        // Every count missing at once (the case the owner found).
+        let mut bare = ok.clone();
+        for name in TASK_COUNTS {
+            bare = without(bare, name);
+        }
+        let a = verdict(&submitted(bare), Some(0));
+        assert_eq!(a.status, Status::Inconclusive);
+        assert_eq!(a.reasons.len(), 6, "one reason per count: {a:?}");
+        // Contradictory counts.
+        for (what, j) in [
+            ("succeeded < total", with(ok.clone(), "succeeded", json!(2))),
+            ("succeeded > total", with(ok.clone(), "succeeded", json!(4))),
+            ("failed", with(ok.clone(), "failed", json!(1))),
+            ("cancelled", with(ok.clone(), "cancelled", json!(1))),
+            ("pending", with(ok.clone(), "pending", json!(1))),
+            ("running", with(ok.clone(), "running", json!(1))),
+            (
+                "no tasks at all",
+                with(with(ok.clone(), "total", json!(0)), "succeeded", json!(0)),
+            ),
+        ] {
+            let a = verdict(&submitted(j.clone()), Some(0));
+            assert_eq!(a.status, Status::Inconclusive, "{what}: {a:?}");
+            assert!(a.reasons[0].contains("conflicting"), "{what}: {a:?}");
+            let a = assess_json(&wait_doc(j), Some(0), Expect::Job { id: Some(5) });
+            assert_eq!(a.status, Status::Inconclusive, "wait, {what}");
+        }
+        // The submitted document's `tasks` must match the job's total.
+        for (what, tasks) in [
+            ("missing", None),
+            ("null", Some(Value::Null)),
+            ("string", Some(json!("3"))),
+            ("negative", Some(json!(-3))),
+            ("fraction", Some(json!(3.5))),
+            ("smaller", Some(json!(2))),
+            ("larger", Some(json!(4))),
+        ] {
+            let a = verdict(&doc_with_tasks(tasks, ok.clone()), Some(0));
+            assert_eq!(a.status, Status::Inconclusive, "tasks {what}: {a:?}");
+            assert!(
+                a.reasons
+                    .iter()
+                    .any(|r| r.contains("\"tasks\"") || r.contains("reports")),
+                "tasks {what}: {a:?}"
+            );
+        }
+        assert_eq!(
+            verdict(&doc_with_tasks(Some(json!(3)), ok.clone()), Some(0)).status,
+            Status::Pass
+        );
+        // Counts are not needed to record a failure: negative evidence.
+        let a = verdict(&submitted(without(job(5, "failed"), "total")), Some(2));
+        assert_eq!(a.status, Status::Fail);
     }
 
     #[test]

@@ -991,7 +991,9 @@ min_samples = 100
 /// `FAKE_CMESH_STATE` overrides the job state it reports;
 /// `FAKE_CMESH_STDOUT` (with `FAKE_CMESH_EXIT`) replaces its whole stdout;
 /// `FAKE_CMESH_JOB` (a JSON object) is merged into the job it reports and
-/// `FAKE_CMESH_JOB_DROP` removes one of its fields; `FAKE_CMESH_SUBMIT_EXIT`
+/// `FAKE_CMESH_JOB_DROP` removes one of its fields (comma-separated);
+/// `FAKE_CMESH_TASKS` replaces the document's `tasks` (JSON, or `drop`);
+/// `FAKE_CMESH_SUBMIT_EXIT`
 /// overrides submit's exit code; `FAKE_CMESH_KILL` kills submit while it
 /// waits; `FAKE_CMESH_FETCH_EXIT` makes fetch fail after copying every
 /// file; `FAKE_CMESH_SHORT=k` drops one result from shard k.
@@ -1046,9 +1048,13 @@ if args[0] == "submit":
            "cancel_reason": None,
            "state": os.environ.get("FAKE_CMESH_STATE") or ("failed" if failed else "succeeded")}
     job.update(json.loads(os.environ.get("FAKE_CMESH_JOB", "{}")))
-    job.pop(os.environ.get("FAKE_CMESH_JOB_DROP", ""), None)
-    print(json.dumps({"schema": "computemesh.cli/v1", "kind": "submitted",
-                      "job_id": 1, "tasks": n, "job": job}))
+    for k in os.environ.get("FAKE_CMESH_JOB_DROP", "").split(","):
+        job.pop(k, None)
+    doc = {"schema": "computemesh.cli/v1", "kind": "submitted", "job_id": 1, "tasks": n, "job": job}
+    tasks = os.environ.get("FAKE_CMESH_TASKS")
+    if tasks == "drop": del doc["tasks"]
+    elif tasks is not None: doc["tasks"] = json.loads(tasks)
+    print(json.dumps(doc))
     sys.exit(int(os.environ.get("FAKE_CMESH_SUBMIT_EXIT", 2 if failed else 0)))
 if args[0] == "fetch":
     out = args[args.index("--out") + 1]
@@ -1910,6 +1916,60 @@ fn mesh_evaluation_regression_matrix() {
             "partial shards: one missing",
             &[("FAKE_CMESH_DROP", "1")],
             "Shard 1 produced no results",
+        ),
+        // IOS-CM-07: task counts.
+        (
+            "task counts missing",
+            &[(
+                "FAKE_CMESH_JOB_DROP",
+                "total,succeeded,failed,cancelled,pending,running",
+            )],
+            "no \"total\" task count",
+        ),
+        (
+            "running count missing",
+            &[("FAKE_CMESH_JOB_DROP", "running")],
+            "no \"running\" task count",
+        ),
+        (
+            "failed count null",
+            &[("FAKE_CMESH_JOB", r#"{"failed": null}"#)],
+            "job.failed is null",
+        ),
+        (
+            "total a string",
+            &[("FAKE_CMESH_JOB", r#"{"total": "2"}"#)],
+            "job.total is not a non-negative integer",
+        ),
+        (
+            "pending negative",
+            &[("FAKE_CMESH_JOB", r#"{"pending": -1}"#)],
+            "job.pending is not a non-negative integer",
+        ),
+        (
+            "succeeded a fraction",
+            &[("FAKE_CMESH_JOB", r#"{"succeeded": 1.5}"#)],
+            "job.succeeded is not a non-negative integer",
+        ),
+        (
+            "succeeded short of total",
+            &[("FAKE_CMESH_JOB", r#"{"succeeded": 1}"#)],
+            "1 of 2 tasks succeeded",
+        ),
+        (
+            "pending task in a succeeded job",
+            &[("FAKE_CMESH_JOB", r#"{"pending": 1}"#)],
+            "1 pending task",
+        ),
+        (
+            "submitted tasks missing",
+            &[("FAKE_CMESH_TASKS", "drop")],
+            "no \"tasks\" count",
+        ),
+        (
+            "submitted tasks contradict the total",
+            &[("FAKE_CMESH_TASKS", "3")],
+            "reports 3 tasks but the job's total is 2",
         ),
         (
             "partial shards: one short",
