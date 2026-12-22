@@ -987,7 +987,17 @@ min_samples = 100
 
 /// A stand-in for `cmesh`: `submit` runs every task locally, each in its own
 /// workspace with the --input files, like a worker would; `fetch` copies the
-/// collected file back. `FAKE_CMESH_DROP=k` loses shard k.
+/// collected file back. `FAKE_CMESH_DROP=k` loses shard k;
+/// `FAKE_CMESH_STATE` overrides the job state it reports;
+/// `FAKE_CMESH_STDOUT` (with `FAKE_CMESH_EXIT`) replaces its whole stdout;
+/// `FAKE_CMESH_JOB` (a JSON object) is merged into the job it reports and
+/// `FAKE_CMESH_JOB_DROP` removes one of its fields (comma-separated);
+/// `FAKE_CMESH_TASKS` replaces the document's `tasks` (JSON, or `drop`);
+/// `FAKE_CMESH_SUBMIT_EXIT`
+/// overrides submit's exit code; `FAKE_CMESH_KILL` kills submit while it
+/// waits; `FAKE_CMESH_FETCH_EXIT` makes fetch fail after copying every
+/// file; `FAKE_CMESH_SHORT=k` drops one result from shard k.
+/// It always writes some noise to stderr, as a real cmesh may.
 #[cfg(unix)]
 fn fake_cmesh(dir: &Path) -> std::path::PathBuf {
     let script = dir.join("cmesh");
@@ -997,6 +1007,10 @@ fn fake_cmesh(dir: &Path) -> std::path::PathBuf {
 import json, os, shutil, subprocess, sys
 state = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jobs")
 args = sys.argv[1:]
+sys.stderr.write("uploading inputs: 100%\n")
+if args[0] == "submit" and "FAKE_CMESH_STDOUT" in os.environ:
+    sys.stdout.write(os.environ["FAKE_CMESH_STDOUT"])
+    sys.exit(int(os.environ.get("FAKE_CMESH_EXIT", "1")))
 if args[0] == "submit":
     rng, inputs, collect, cmd = None, [], [], None
     i = 1
@@ -1023,9 +1037,25 @@ if args[0] == "submit":
         r = subprocess.run(cmd.replace("{i}", str(t)), shell=True, cwd=w, env=env)
         failed += r.returncode != 0
     n = hi - lo + 1
-    print(json.dumps({"id": 1, "total": n, "succeeded": n - failed, "failed": failed, "finished": True,
-                      "state": "failed" if failed else "succeeded", "exit_code": 2 if failed else 0}))
-    sys.exit(2 if failed else 0)
+    short = os.environ.get("FAKE_CMESH_SHORT")
+    if short is not None:
+        p = os.path.join(state, "1", short, "intelos-shard.json")
+        d = json.load(open(p)); d["results"] = d["results"][:-1]; json.dump(d, open(p, "w"))
+    if "FAKE_CMESH_KILL" in os.environ:
+        os.kill(os.getpid(), 9)
+    job = {"id": 1, "name": "t", "total": n, "succeeded": n - failed, "failed": failed,
+           "cancelled": 0, "pending": 0, "running": 0, "finished": True, "durable": True,
+           "cancel_reason": None,
+           "state": os.environ.get("FAKE_CMESH_STATE") or ("failed" if failed else "succeeded")}
+    job.update(json.loads(os.environ.get("FAKE_CMESH_JOB", "{}")))
+    for k in os.environ.get("FAKE_CMESH_JOB_DROP", "").split(","):
+        job.pop(k, None)
+    doc = {"schema": "computemesh.cli/v1", "kind": "submitted", "job_id": 1, "tasks": n, "job": job}
+    tasks = os.environ.get("FAKE_CMESH_TASKS")
+    if tasks == "drop": del doc["tasks"]
+    elif tasks is not None: doc["tasks"] = json.loads(tasks)
+    print(json.dumps(doc))
+    sys.exit(int(os.environ.get("FAKE_CMESH_SUBMIT_EXIT", 2 if failed else 0)))
 if args[0] == "fetch":
     out = args[args.index("--out") + 1]
     root = os.path.join(state, args[1])
@@ -1034,7 +1064,7 @@ if args[0] == "fetch":
         if os.path.exists(src):
             os.makedirs(os.path.join(out, t), exist_ok=True)
             shutil.copy2(src, os.path.join(out, t, "intelos-shard.json"))
-    sys.exit(0)
+    sys.exit(int(os.environ.get("FAKE_CMESH_FETCH_EXIT", "0")))
 sys.exit(1)
 "#,
     )
@@ -1189,6 +1219,322 @@ fn evaluation_shards_across_a_mesh_and_merges_into_one_record() {
     assert_eq!(o.status.code(), Some(2), "{}", text(&o));
     assert!(text(&o).contains("different weights"), "{}", text(&o));
     assert_eq!(ws.json(&["log", "--format", "json", "-n", "1"]), before);
+}
+
+/// `eval --mesh` takes ComputeMesh's job state into account: only a job
+/// that ended `succeeded` can back a conclusive result, and output that is
+/// not one `computemesh.cli/v1` `submitted` document (an older cmesh, an
+/// error, truncated JSON) is refused with nothing recorded.
+#[cfg(unix)]
+#[test]
+fn mesh_evaluation_needs_a_succeeded_v1_job() {
+    if Command::new("python3").arg("--version").output().is_err() {
+        eprintln!("skipped: python3 is needed for the stand-in cmesh");
+        return;
+    }
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let bin = tempfile::tempdir().unwrap();
+    let cmesh = fake_cmesh(bin.path());
+    let mesh_eval = |extra_env: &[(&str, &str)]| {
+        let mut c = ws.cmd();
+        c.args([
+            "eval",
+            "--task",
+            "order-extraction",
+            "--model",
+            "small",
+            "--mesh",
+            "--shards",
+            "2",
+        ])
+        .env("INTELOS_CMESH", &cmesh);
+        for (k, v) in extra_env {
+            c.env(k, v);
+        }
+        c.output().unwrap()
+    };
+    let last = || ws.json(&["log", "--format", "json", "-n", "1"]);
+
+    // Every shard returned results, yet the job was cancelled (partly, or
+    // a later state this intelos does not know): inconclusive, never pass.
+    for state in ["cancelled", "failed", "suspended"] {
+        let o = mesh_eval(&[("FAKE_CMESH_STATE", state)]);
+        assert_eq!(o.status.code(), Some(3), "{state}: {}", text(&o));
+        assert!(
+            text(&o).contains(&format!("ended with state \"{state}\"")),
+            "{}",
+            text(&o)
+        );
+        let r = &last()[0];
+        assert_eq!(r["status"], "inconclusive", "{r}");
+        assert_eq!(r["detail"]["execution"]["computemesh"]["state"], state);
+        assert_eq!(r["detail"]["execution"]["computemesh"]["durable"], true);
+    }
+
+    // Output that cannot be read: refused, and nothing is recorded.
+    let before = last();
+    let cases: &[(&str, &str, &str)] = &[
+        ("", "2", "ComputeMesh 1.3 or later"),
+        (
+            r#"{"schema":"computemesh.cli/v1","kind":"submi"#,
+            "1",
+            "not one JSON document",
+        ),
+        ("Error: something odd", "1", "not one JSON document"),
+        (r#"{"id": 1, "state": "succeeded"}"#, "0", "schema"),
+        (
+            r#"{"schema":"computemesh.cli/v2","kind":"submitted","job_id":1,"tasks":2,"job":null}"#,
+            "0",
+            "computemesh.cli/v2",
+        ),
+        (
+            r#"{"schema":"computemesh.cli/v1","kind":"error","error":"connecting to 10.0.0.5:7878: refused"}"#,
+            "1",
+            "refused",
+        ),
+        (
+            r#"{"schema":"computemesh.cli/v1","kind":"cancelled","job_id":1}"#,
+            "0",
+            "\"cancelled\" document",
+        ),
+    ];
+    for (stdout, code, want) in cases {
+        let o = mesh_eval(&[("FAKE_CMESH_STDOUT", stdout), ("FAKE_CMESH_EXIT", code)]);
+        assert!(!o.status.success(), "{stdout}: {}", text(&o));
+        assert_ne!(o.status.code(), Some(0));
+        assert!(text(&o).contains(want), "{stdout}: {}", text(&o));
+        assert_eq!(last(), before, "nothing is recorded for {stdout}");
+    }
+
+    // And the success path, read back by a new process from the ledger.
+    let o = mesh_eval(&[]);
+    assert!(o.status.success(), "{}", text(&o));
+    let r = &last()[0];
+    assert_eq!(r["status"], "pass", "{r}");
+    assert_eq!(
+        r["detail"]["execution"]["computemesh"]["state"],
+        "succeeded"
+    );
+    assert_eq!(ws.run(&["verify"]).status.code(), Some(0));
+}
+
+/// The evaluation and `intelos mesh` against a real ComputeMesh. Runs only
+/// when `INTELOS_ITEST_CMESH` names a `cmesh` binary and `CMESH_COORDINATOR`,
+/// `CMESH_FINGERPRINT` and `CMESH_ADMIN_TOKEN` reach a coordinator of the
+/// same version with a worker on this machine (the shipped `intelos` calls
+/// the provider stub on 127.0.0.1).
+///
+/// * 1.3 or later (`computemesh.cli/v1`): the evaluation passes; a job
+///   cancelled while `submit --json --wait` waits on it (partly run), and
+///   one cancelled before any task ran (read with `wait --json`), are
+///   recorded as failures with their job ids.
+/// * 1.2.x (no `--json`): the evaluation is refused with a clear message
+///   and nothing is recorded; plain `intelos mesh` keeps working in text
+///   mode, where a failed job is a failure and a success is only
+///   inconclusive (text cannot show a durable outcome).
+#[cfg(unix)]
+#[test]
+fn evaluation_on_a_real_computemesh() {
+    let Some(cmesh) = std::env::var_os("INTELOS_ITEST_CMESH") else {
+        eprintln!("skipped: set INTELOS_ITEST_CMESH to run against a real cmesh");
+        return;
+    };
+    let version = String::from_utf8(
+        Command::new(&cmesh)
+            .arg("--version")
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    let mut v = version
+        .trim()
+        .trim_start_matches("cmesh ")
+        .split(['.', '-'])
+        .map(|p| p.parse::<u64>().unwrap_or(0));
+    let (major, minor) = (v.next().unwrap(), v.next().unwrap());
+    let has_json = (major, minor) >= (1, 3);
+    eprintln!("testing against {}", version.trim());
+
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let log_before = ws.json(&["log", "--format", "json"]);
+    let eval = ws
+        .cmd()
+        .args([
+            "eval",
+            "--task",
+            "order-extraction",
+            "--model",
+            "small",
+            "--mesh",
+            "--shards",
+            "3",
+        ])
+        .env("INTELOS_CMESH", &cmesh)
+        .output()
+        .unwrap();
+    let mesh = |args: &[&str]| {
+        ws.cmd()
+            .args(["mesh", "--"])
+            .args(args)
+            .env("INTELOS_CMESH", &cmesh)
+            .output()
+            .unwrap()
+    };
+    let newest = || {
+        ws.json(&[
+            "log",
+            "--source",
+            "computemesh",
+            "--format",
+            "json",
+            "-n",
+            "1",
+        ])[0]
+            .clone()
+    };
+    let cm = |args: &[&str]| Command::new(&cmesh).args(args).output().unwrap();
+
+    if !has_json {
+        assert_eq!(eval.status.code(), Some(2), "{}", text(&eval));
+        assert!(
+            text(&eval).contains("ComputeMesh 1.3 or later is needed"),
+            "{}",
+            text(&eval)
+        );
+        assert_eq!(
+            ws.json(&["log", "--format", "json"]),
+            log_before,
+            "nothing is recorded"
+        );
+        // Plain `intelos mesh` (text output) keeps working on 1.2.
+        let o = mesh(&["submit", "--wait", "-r", "0:1", "--", "exit {i}"]);
+        assert_eq!(o.status.code(), Some(1), "task 1 fails: {}", text(&o));
+        let r = newest();
+        assert_eq!(r["status"], "fail", "{r}");
+        assert!(r["detail"]["job_id"].is_u64(), "{r}");
+        assert_eq!(r["detail"]["tasks"], 2, "{r}");
+        assert_eq!(r["detail"]["interface"], "text", "{r}");
+        assert_eq!(r["detail"]["job_state"], "failed", "from the summary: {r}");
+        // Text output cannot show a durable outcome: never a pass (IOS-CM-06).
+        let o = mesh(&["submit", "--wait", "-r", "0:1", "--", "true"]);
+        assert_eq!(o.status.code(), Some(3), "{}", text(&o));
+        let r = newest();
+        assert_eq!(r["status"], "inconclusive", "{r}");
+        assert_eq!(r["detail"]["job_state"], "succeeded", "{r}");
+        return;
+    }
+
+    assert!(eval.status.success(), "{}", text(&eval));
+    let seq = text(&eval)
+        .lines()
+        .find_map(|l| l.strip_prefix("recorded #"))
+        .and_then(|l| l.split(':').next())
+        .unwrap()
+        .to_string();
+    let r = ws.json(&["show", &seq, "--format", "json"]);
+    assert_eq!(r["status"], "pass", "{r}");
+    assert_eq!(r["detail"]["result"]["n"], 200);
+    assert_eq!(
+        r["detail"]["execution"]["computemesh"]["state"],
+        "succeeded"
+    );
+    assert_eq!(r["detail"]["execution"]["computemesh"]["durable"], true);
+    let shards = r["detail"]["execution"]["shards"].as_array().unwrap();
+    let items: u64 = shards.iter().map(|s| s["items"].as_u64().unwrap()).sum();
+    assert_eq!(items, 200, "every item exactly once");
+
+    // `intelos mesh` with --json: the job id comes from the v1 document.
+    let o = mesh(&["submit", "--json", "--wait", "-r", "0:1", "--", "exit {i}"]);
+    assert_eq!(o.status.code(), Some(1), "task 1 fails: {}", text(&o));
+    let doc: Value = serde_json::from_str(
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .find(|l| l.starts_with('{'))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(doc["schema"], "computemesh.cli/v1");
+    assert_eq!(doc["job"]["state"], "failed");
+    let r = newest();
+    assert_eq!(r["status"], "fail", "{r}");
+    assert_eq!(r["detail"]["job_id"], doc["job_id"], "{r}");
+    assert_eq!(r["detail"]["tasks"], 2, "{r}");
+    assert_eq!(r["detail"]["job_state"], "failed", "{r}");
+    assert_eq!(r["detail"]["job_durable"], true, "{r}");
+
+    // Cancelled while `submit --json --wait` waits: task 0 has succeeded,
+    // task 1 is still running when the job is cancelled.
+    let name = format!("itest-partly-{}", std::process::id());
+    let child = ws
+        .cmd()
+        .args(["mesh", "--", "submit", "--json", "--wait", "--name", &name])
+        .args(["-r", "0:1", "--", "[ {i} = 0 ] || sleep 60"])
+        .env("INTELOS_CMESH", &cmesh)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let id = loop {
+        assert!(std::time::Instant::now() < deadline, "job never ran");
+        let st: Value = serde_json::from_slice(&cm(&["status", "--json"]).stdout).unwrap();
+        let job = st["jobs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["name"] == name.as_str())
+            .cloned();
+        if let Some(j) = job {
+            if j["succeeded"] == 1 && j["running"] == 1 {
+                break j["id"].as_u64().unwrap();
+            }
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    let c = cm(&["cancel", &id.to_string(), "--json"]);
+    assert!(c.status.success(), "{}", text(&c));
+    let o = child.wait_with_output().unwrap();
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    let r = newest();
+    assert_eq!(r["status"], "fail", "{r}");
+    assert_eq!(r["detail"]["job_id"], id, "{r}");
+    assert_eq!(r["detail"]["job_state"], "cancelled", "{r}");
+
+    // Cancelled before any task ran (no worker has the tag), read with
+    // `intelos mesh -- wait --json`.
+    let sub = cm(&[
+        "submit",
+        "--json",
+        "--require",
+        "no-such-tag",
+        "-r",
+        "0:2",
+        "--",
+        "true",
+    ]);
+    assert!(sub.status.success(), "{}", text(&sub));
+    let doc: Value = serde_json::from_slice(&sub.stdout).unwrap();
+    assert_eq!(
+        (doc["kind"].clone(), doc["job"].clone()),
+        ("submitted".into(), Value::Null)
+    );
+    let id = doc["job_id"].as_u64().unwrap();
+    assert!(cm(&["cancel", &id.to_string()]).status.success());
+    let o = mesh(&["wait", "--json", &id.to_string()]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    let r = newest();
+    assert_eq!(r["status"], "fail", "{r}");
+    assert_eq!(r["detail"]["job_id"], id, "{r}");
+    assert_eq!(r["detail"]["job_state"], "cancelled", "{r}");
+    assert_eq!(r["detail"]["tasks"], 3, "{r}");
+
+    // Every record survives into a fresh `intelos` process, and the ledger verifies.
+    let all = ws.json(&["log", "--source", "computemesh", "--format", "json"]);
+    assert_eq!(all.as_array().unwrap().len(), 3, "{all}");
+    assert_eq!(ws.run(&["verify"]).status.code(), Some(0));
 }
 
 // ───────────────────────── control-plane API (intelos api) ─────────────────────────
@@ -1467,4 +1813,282 @@ fn api_refuses_to_listen_publicly_without_a_token() {
         .unwrap();
     assert_eq!(o.status.code(), Some(2), "{}", text(&o));
     assert!(text(&o).contains("too short"), "{}", text(&o));
+}
+
+/// A matrix row: its name, the fake cmesh's settings, and what to look for.
+#[cfg(unix)]
+type EvalRow<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a str);
+
+/// `eval --mesh` against the independent review's regression matrix
+/// (IOS-CM-03, -04, -05): a conclusive evaluation needs exit 0, a durable,
+/// finished `succeeded` job about the job submitted, a successful fetch and
+/// every shard complete. Anything less is recorded as inconclusive, with
+/// the reason; output that is no usable document, an interrupted cmesh and
+/// a ledger that cannot be written are explicit errors with nothing
+/// recorded.
+#[cfg(unix)]
+#[test]
+fn mesh_evaluation_regression_matrix() {
+    if Command::new("python3").arg("--version").output().is_err() {
+        eprintln!("skipped: python3 is needed for the stand-in cmesh");
+        return;
+    }
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let bin = tempfile::tempdir().unwrap();
+    let cmesh = fake_cmesh(bin.path());
+    let mesh_eval = |extra_env: &[(&str, &str)]| {
+        let mut c = ws.cmd();
+        c.args([
+            "eval",
+            "--task",
+            "order-extraction",
+            "--model",
+            "small",
+            "--mesh",
+            "--shards",
+            "2",
+        ])
+        .env("INTELOS_CMESH", &cmesh);
+        for (k, v) in extra_env {
+            c.env(k, v);
+        }
+        c.output().unwrap()
+    };
+    let last = || ws.json(&["log", "--format", "json", "-n", "1"]);
+
+    // (matrix row, fake cmesh settings, a limitation the record must state)
+    let rows: &[EvalRow] = &[
+        (
+            "succeeded job, exit 2",
+            &[("FAKE_CMESH_SUBMIT_EXIT", "2")],
+            "exited 2 but reported job state \"succeeded\"",
+        ),
+        (
+            "succeeded job, exit 1",
+            &[("FAKE_CMESH_SUBMIT_EXIT", "1")],
+            "exited 1",
+        ),
+        (
+            "succeeded job, durable false",
+            &[("FAKE_CMESH_JOB", r#"{"durable": false}"#)],
+            "not durable",
+        ),
+        (
+            "succeeded job, durability missing",
+            &[("FAKE_CMESH_JOB_DROP", "durable")],
+            "no \"durable\" flag",
+        ),
+        (
+            "succeeded job, finished false",
+            &[("FAKE_CMESH_JOB", r#"{"finished": false}"#)],
+            "finished: false",
+        ),
+        (
+            "mismatched job identities",
+            &[("FAKE_CMESH_JOB", r#"{"id": 2}"#)],
+            "about job 2",
+        ),
+        (
+            "conflicting terminal state",
+            &[("FAKE_CMESH_JOB", r#"{"failed": 1}"#)],
+            "conflicting terminal state",
+        ),
+        (
+            "cancelled job, exit 0",
+            &[
+                ("FAKE_CMESH_STATE", "cancelled"),
+                ("FAKE_CMESH_JOB", r#"{"cancelled": 1}"#),
+            ],
+            "ended with state \"cancelled\"",
+        ),
+        (
+            "unknown terminal state",
+            &[("FAKE_CMESH_STATE", "paused")],
+            "not a terminal state known",
+        ),
+        (
+            "failed fetch",
+            &[("FAKE_CMESH_FETCH_EXIT", "1")],
+            "cmesh fetch of ComputeMesh job 1 failed (exit 1)",
+        ),
+        (
+            "partial shards: one missing",
+            &[("FAKE_CMESH_DROP", "1")],
+            "Shard 1 produced no results",
+        ),
+        // IOS-CM-07: task counts.
+        (
+            "task counts missing",
+            &[(
+                "FAKE_CMESH_JOB_DROP",
+                "total,succeeded,failed,cancelled,pending,running",
+            )],
+            "no \"total\" task count",
+        ),
+        (
+            "running count missing",
+            &[("FAKE_CMESH_JOB_DROP", "running")],
+            "no \"running\" task count",
+        ),
+        (
+            "failed count null",
+            &[("FAKE_CMESH_JOB", r#"{"failed": null}"#)],
+            "job.failed is null",
+        ),
+        (
+            "total a string",
+            &[("FAKE_CMESH_JOB", r#"{"total": "2"}"#)],
+            "job.total is not a non-negative integer",
+        ),
+        (
+            "pending negative",
+            &[("FAKE_CMESH_JOB", r#"{"pending": -1}"#)],
+            "job.pending is not a non-negative integer",
+        ),
+        (
+            "succeeded a fraction",
+            &[("FAKE_CMESH_JOB", r#"{"succeeded": 1.5}"#)],
+            "job.succeeded is not a non-negative integer",
+        ),
+        (
+            "succeeded short of total",
+            &[("FAKE_CMESH_JOB", r#"{"succeeded": 1}"#)],
+            "1 of 2 tasks succeeded",
+        ),
+        (
+            "pending task in a succeeded job",
+            &[("FAKE_CMESH_JOB", r#"{"pending": 1}"#)],
+            "1 pending task",
+        ),
+        (
+            "submitted tasks missing",
+            &[("FAKE_CMESH_TASKS", "drop")],
+            "no \"tasks\" count",
+        ),
+        (
+            "submitted tasks contradict the total",
+            &[("FAKE_CMESH_TASKS", "3")],
+            "reports 3 tasks but the job's total is 2",
+        ),
+        (
+            "partial shards: one short",
+            &[("FAKE_CMESH_SHORT", "0")],
+            "Shard 0 returned",
+        ),
+    ];
+    for (row, env, why) in rows {
+        let o = mesh_eval(env);
+        assert_eq!(o.status.code(), Some(3), "{row}: {}", text(&o));
+        let r = &last()[0];
+        assert_eq!(r["status"], "inconclusive", "{row}: {r}");
+        let notes: Vec<&str> = r["detail"]["limitations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(notes.iter().any(|n| n.contains(why)), "{row}: {notes:#?}");
+    }
+
+    // A failed fetch is recorded as such, although every file arrived.
+    mesh_eval(&[("FAKE_CMESH_FETCH_EXIT", "1")]);
+    let r = &last()[0];
+    let cm = &r["detail"]["execution"]["computemesh"];
+    assert_eq!(cm["fetch"], json!({"ok": false, "exit_code": 1}), "{r}");
+    assert!(r["detail"]["execution"]["shards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|s| s["ok"] == true));
+    // The process outcome is recorded next to the job's.
+    mesh_eval(&[("FAKE_CMESH_SUBMIT_EXIT", "2")]);
+    let cm = &last()[0]["detail"]["execution"]["computemesh"];
+    assert_eq!(
+        (
+            cm["exit_code"].clone(),
+            cm["state"].clone(),
+            cm["verdict"].clone()
+        ),
+        (json!(2), json!("succeeded"), json!("inconclusive"))
+    );
+    mesh_eval(&[
+        ("FAKE_CMESH_STATE", "cancelled"),
+        ("FAKE_CMESH_JOB", r#"{"cancelled": 1}"#),
+    ]);
+    let cm = &last()[0]["detail"]["execution"]["computemesh"];
+    assert!(
+        cm["protocol_inconsistency"]
+            .as_str()
+            .unwrap()
+            .contains("exited 0"),
+        "{cm}"
+    );
+
+    // No successful evidence: refused, nothing recorded.
+    let before = last();
+    let refused: &[EvalRow] = &[
+        ("interrupted during wait", &[("FAKE_CMESH_KILL", "1")], "killed by a signal"),
+        ("multiple conflicting documents", &[
+            ("FAKE_CMESH_STDOUT", "{\"schema\":\"computemesh.cli/v1\",\"kind\":\"submitted\",\"job_id\":1,\"tasks\":2,\"job\":{\"id\":1,\"state\":\"cancelled\"}}\n{\"schema\":\"computemesh.cli/v1\",\"kind\":\"submitted\",\"job_id\":1,\"tasks\":2,\"job\":{\"id\":1,\"state\":\"succeeded\",\"finished\":true,\"durable\":true}}\n"),
+            ("FAKE_CMESH_EXIT", "0"),
+        ], "exactly one"),
+        ("missing job id", &[
+            ("FAKE_CMESH_STDOUT", r#"{"schema":"computemesh.cli/v1","kind":"submitted","tasks":2,"job":{"id":1,"state":"succeeded","finished":true,"durable":true}}"#),
+            ("FAKE_CMESH_EXIT", "0"),
+        ], "no job id"),
+        // A-1: a repeated key is not read as "the last one wins".
+        ("repeated key", &[
+            ("FAKE_CMESH_STDOUT", r#"{"schema":"computemesh.cli/v1","kind":"submitted","job_id":1,"tasks":2,"job":{"id":1,"state":"failed","state":"succeeded","finished":true,"durable":true,"total":2,"succeeded":2,"failed":0,"cancelled":0,"pending":0,"running":0}}"#),
+            ("FAKE_CMESH_EXIT", "0"),
+        ], "repeats a key"),
+    ];
+    for (row, env, want) in refused {
+        let o = mesh_eval(env);
+        assert!(!o.status.success(), "{row}: {}", text(&o));
+        assert!(text(&o).contains(want), "{row}: {}", text(&o));
+        assert_eq!(last(), before, "{row}: nothing is recorded");
+    }
+
+    // Ledger that cannot be written: an explicit error, no result reported.
+    let db = ws.path().join(".intelos/ledger.db");
+    rusqlite::Connection::open(&db)
+        .unwrap()
+        .execute_batch("CREATE TRIGGER refuse BEFORE INSERT ON records BEGIN SELECT RAISE(ABORT, 'disk full'); END;")
+        .unwrap();
+    let o = mesh_eval(&[]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("disk full"), "{}", text(&o));
+    assert!(!text(&o).contains("recorded #"), "{}", text(&o));
+    rusqlite::Connection::open(&db)
+        .unwrap()
+        .execute_batch("DROP TRIGGER refuse;")
+        .unwrap();
+    assert_eq!(last(), before);
+
+    // Valid succeeded, durable job, exit 0, fetched, every shard complete: PASS.
+    let o = mesh_eval(&[]);
+    assert!(o.status.success(), "{}", text(&o));
+    let r = &last()[0];
+    assert_eq!(r["status"], "pass", "{r}");
+    let cm = &r["detail"]["execution"]["computemesh"];
+    assert_eq!(
+        (
+            cm["state"].clone(),
+            cm["finished"].clone(),
+            cm["durable"].clone(),
+            cm["exit_code"].clone(),
+            cm["fetch"]["ok"].clone(),
+            cm["verdict"].clone()
+        ),
+        (
+            json!("succeeded"),
+            json!(true),
+            json!(true),
+            json!(0),
+            json!(true),
+            json!("pass")
+        )
+    );
+    assert_eq!(ws.run(&["verify"]).status.code(), Some(0));
 }
