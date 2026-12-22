@@ -216,6 +216,8 @@ Behavioural contracts over recorded agent runs: tool calls, output formats, perm
 }
 ```
 
+**Implemented in `intelos agent check`** (source `intelos`). Contracts are declared under `[[agents]]` in `intelos.toml`, so they are part of the approved policy digest. Contract kinds: `forbidden_tool_call` (`tools`), `allowed_tools` (`tools`), `max_tool_calls` (`limit`), `requires_prior` (`tool`, `prior`: e.g. a human approval before a refund) and `output_json_fields` (`fields`). `output_schema` above is reserved for full JSON Schema checks. Each contract in the record carries `violations`, `max` and up to 20 `run_ids`; the record also has `errors` and `completed`, and binds the agent config and the traces file. Runs are JSONL, one per line: `{"id", "tool_calls": [{"name", ...}], "output", "error"}`. Tool arguments are read but never stored.
+
 - `pass` iff every contract has `violations ≤ max` and `trials ≥ min_trials` (the policy's value).
 - `fail` iff any contract exceeds its `max`.
 - `inconclusive` if trials were too few or the harness errored.

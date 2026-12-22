@@ -1,0 +1,50 @@
+[2026-12-17T21:59:27Z] identity: models --hash
+[2026-12-17T21:59:29Z] identity: ok
+[2026-12-17T21:59:32Z] evaluate: serving qwen05-base on :8081 ()
+[2026-12-17T22:00:40Z] evaluate: qwen05-base exit 1
+evaluating qwen05-base on logistics-extract (120 items, owned via srv-base) ...
+recorded #4: logistics-extract · qwen05-base · json_fields 0.708 [0.622, 0.782] vs ≥ 0.8 · n=120 · FAIL
+  p50 latency 1091 ms
+  fail: even the upper bound is below min_score
+[2026-12-17T22:00:40Z] evaluate: serving qwen05-prompted on :8082 (--jinja --chat-template-file prompted.jinja)
+[2026-12-17T22:01:50Z] evaluate: qwen05-prompted exit 1
+evaluating qwen05-prompted on logistics-extract (120 items, owned via srv-prompted) ...
+recorded #5: logistics-extract · qwen05-prompted · json_fields 0.675 [0.587, 0.752] vs ≥ 0.8 · n=120 · FAIL
+  p50 latency 1063 ms
+  fail: even the upper bound is below min_score
+[2026-12-17T22:01:50Z] evaluate: serving qwen05-lora on :8083 ()
+[2026-12-17T22:02:38Z] evaluate: qwen05-lora exit 0
+evaluating qwen05-lora on logistics-extract (120 items, owned via srv-lora) ...
+recorded #6: logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS
+  p50 latency 761 ms
+  pass: the lower bound clears min_score with n ≥ min_samples
+[2026-12-17T22:02:38Z] evaluate: serving qwen05-broken on :8084 (-n 8)
+[2026-12-17T22:03:46Z] evaluate: qwen05-broken exit 1
+evaluating qwen05-broken on logistics-extract (120 items, owned via srv-broken) ...
+recorded #7: logistics-extract · qwen05-broken · json_fields 0.708 [0.622, 0.782] vs ≥ 0.8 · n=120 · FAIL
+  p50 latency 1110 ms
+  fail: even the upper bound is below min_score
+[2026-12-17T22:04:29Z] evaluate: serving qwen05-broken-v2 on :8085 (--jinja --chat-template-file broken.jinja)
+[2026-12-17T22:05:18Z] evaluate: qwen05-broken-v2 exit 1
+evaluating qwen05-broken-v2 on logistics-extract (120 items, owned via srv-broken2) ...
+recorded #9: logistics-extract · qwen05-broken-v2 · json_fields 0.000 [0.000, 0.031] vs ≥ 0.8 · n=120 · FAIL
+  p50 latency 755 ms
+  fail: even the upper bound is below min_score
+[2026-12-17T22:05:22Z] deploy: refusing the failing controls
+refused: not deploying qwen05-broken for logistics-extract: evaluation #7 is fail
+refused: not deploying qwen05-broken-v2 for logistics-extract: evaluation #9 is fail
+[2026-12-17T22:05:22Z] deploy: qwen05-lora
+[2026-12-17T22:05:25Z] deploy: three holdout requests through the gateway (alias logistics)
+[2026-12-17T22:10:39Z] rollback: deploy the next eligible candidate, then roll back
+[2026-12-17T22:10:39Z] rollback: no second eligible candidate; rollback is exercised against the pre-deployment state
+[2026-12-17T22:15:10Z] evaluate: serving qwen05-lora-v2 on :8086 ()
+[2026-12-17T22:15:59Z] evaluate: qwen05-lora-v2 exit 0
+evaluating qwen05-lora-v2 on logistics-extract (120 items, owned via srv-lora-v2) ...
+recorded #23: logistics-extract · qwen05-lora-v2 · json_fields 0.917 [0.853, 0.954] vs ≥ 0.8 · n=120 · PASS
+  p50 latency 784 ms
+  pass: the lower bound clears min_score with n ≥ min_samples
+[2026-12-17T22:16:10Z] rollback: promote must refuse a candidate that is not significantly better
+qwen05-lora-v2 110/120 vs qwen05-lora 118/120 on the same items: 1 better, 9 worse, p = 9.99e-1
+refused: qwen05-lora-v2 is not significantly better than qwen05-lora (needs more wins than losses and p < 0.05)
+[2026-12-17T22:16:10Z] rollback: deploy qwen05-lora-v2 directly (it passes the bar), then roll back
+[2026-12-17T22:16:10Z] rollback: alias logistics → qwen05-lora again

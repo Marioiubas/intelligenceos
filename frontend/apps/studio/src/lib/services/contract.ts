@@ -6,6 +6,7 @@
  */
 import type { Engine } from "./capabilities";
 import type {
+  AgentContractEvidence,
   AgentDef,
   AqPolicyEntry,
   AqProbeResult,
@@ -173,6 +174,9 @@ export interface StudioApi {
   aqReport(): Promise<Sourced<AqReport>>;
   aqProbes(): Promise<Sourced<AqProbeResult[]>>;
   aqPolicy(): Promise<Sourced<{ pack: string; passed: boolean; entries: AqPolicyEntry[] }>>;
+
+  /** Newest agent_contract evidence per agent (intelos agent check), with staleness. */
+  agentContracts(): Promise<Sourced<AgentContractEvidence[]>>;
 
   // Platform objects that have no engine yet (design-only)
   agents(): Promise<Sourced<AgentDef[]>>;

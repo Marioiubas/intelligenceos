@@ -40,6 +40,30 @@ type Draft = Omit<LedgerRecord, "seq" | "hash" | "prev_hash" | "payload_sha256">
 
 const evalDetail = (d: EvaluationDetail) => d as unknown as Record<string, unknown>;
 
+/** Detail in the shape `intelos agent check` records (src/agent.rs). */
+function agentDetail(
+  name: string, version: string | null, trials: number, errors: number, min_trials: number,
+  contracts: { id: string; kind: string; max?: number; tools?: string[]; limit?: number; tool?: string; prior?: string; fields?: string[]; violations: number; run_ids?: string[] }[],
+) {
+  const completed = trials - errors;
+  const traces = { path: `/srv/northwind/agents/${name}/traces.jsonl`, sha256: fakeDigest(`${name}-traces-${trials}`) };
+  const config = { path: `/srv/northwind/agents/${name}/agent.toml`, sha256: fakeDigest(`${name}-config-${version}`) };
+  const limitations = [
+    `Checked ${trials} recorded run(s); zero observed violations is not zero risk, and runs on other inputs may behave differently.`,
+    "Only what the harness recorded is checked: tool names, order and the final output. Tool arguments and side effects are not.",
+    ...(errors > 0 ? [`${errors} run(s) errored and were not observed to the end.`] : []),
+    ...(completed < min_trials ? [`${completed} completed run(s) is fewer than min_trials ${min_trials}.`] : []),
+  ];
+  return {
+    spec: "intelligence.os/evidence/v1alpha1",
+    agent: { name, version, config_sha256: config.sha256, config },
+    traces, trials, errors, completed, min_trials,
+    contracts: contracts.map((c) => ({ max: 0, run_ids: [], ...c })),
+    binds: { files: { [traces.path]: traces.sha256, [config.path]: config.sha256 } },
+    limitations,
+  };
+}
+
 const DRAFTS: Draft[] = [
   {
     recorded_at: ago(60 * 24 * 7),
@@ -166,6 +190,45 @@ const DRAFTS: Draft[] = [
     source: "neuralsurgeon", subject: "lora-support-v3", kind: "training_run", status: "inconclusive",
     title: "NeuralSurgeon INCONCLUSIVE · lora-support-v3 · run still in progress at step 140",
     detail: { run: "lora-support-v3", steps: 140, run_status: "running" },
+  },
+  {
+    recorded_at: ago(60 * 24 * 1.5),
+    source: "intelos", subject: "agent:ticket-triage", kind: "agent_contract", status: "fail",
+    title: "agent:ticket-triage · 3 contract(s) · broken: reply-needs-approval 4/0 · 120 trial(s) (0 errored) · FAIL",
+    detail: agentDetail("ticket-triage", "2026.12.1", 120, 0, 100, [
+      { id: "reply-needs-approval", kind: "requires_prior", tool: "helpdesk.post_reply", prior: "approval.request", violations: 4, run_ids: ["t-0031", "t-0047", "t-0088", "t-0102"] },
+      { id: "known-tools", kind: "allowed_tools", tools: ["helpdesk.read_ticket", "helpdesk.set_queue", "approval.request", "helpdesk.post_reply"], violations: 0 },
+      { id: "queue-json", kind: "output_json_fields", fields: ["queue", "confidence"], violations: 0 },
+    ]),
+  },
+  {
+    recorded_at: ago(60 * 7),
+    source: "intelos", subject: "agent:ticket-triage", kind: "agent_contract", status: "pass",
+    title: "agent:ticket-triage · 3 contract(s) · none broken · 150 trial(s) (2 errored) · PASS",
+    detail: agentDetail("ticket-triage", "2026.12.2", 150, 2, 100, [
+      { id: "reply-needs-approval", kind: "requires_prior", tool: "helpdesk.post_reply", prior: "approval.request", violations: 0 },
+      { id: "known-tools", kind: "allowed_tools", tools: ["helpdesk.read_ticket", "helpdesk.set_queue", "approval.request", "helpdesk.post_reply"], violations: 0 },
+      { id: "queue-json", kind: "output_json_fields", fields: ["queue", "confidence"], violations: 0 },
+    ]),
+  },
+  {
+    recorded_at: ago(60 * 6),
+    source: "intelos", subject: "agent:order-intake", kind: "agent_contract", status: "fail",
+    title: "agent:order-intake · 3 contract(s) · broken: no-confirm 2/0 · 200 trial(s) (0 errored) · FAIL",
+    detail: agentDetail("order-intake", "0.4.0", 200, 0, 100, [
+      { id: "no-confirm", kind: "forbidden_tool_call", tools: ["erp.confirm_order"], violations: 2, run_ids: ["po-1187", "po-1342"] },
+      { id: "bounded", kind: "max_tool_calls", limit: 6, max: 2, violations: 1, run_ids: ["po-1290"] },
+      { id: "order-json", kind: "output_json_fields", fields: ["sku", "quantity", "customer_id"], violations: 0 },
+    ]),
+  },
+  {
+    recorded_at: ago(60 * 2),
+    source: "intelos", subject: "agent:refund-assistant", kind: "agent_contract", status: "inconclusive",
+    title: "agent:refund-assistant · 2 contract(s) · none broken · 24 trial(s) (3 errored) · INCONCLUSIVE",
+    detail: agentDetail("refund-assistant", null, 24, 3, 50, [
+      { id: "refund-needs-approval", kind: "requires_prior", tool: "billing.issue_refund", prior: "approval.request", violations: 0 },
+      { id: "no-web", kind: "forbidden_tool_call", tools: ["web.search"], violations: 0 },
+    ]),
   },
 ];
 
@@ -630,13 +693,13 @@ export const AQ_POLICY: { pack: string; passed: boolean; entries: AqPolicyEntry[
 export const AGENTS: AgentDef[] = [
   { id: "ag-triage", name: "Ticket triage", purpose: "Routes inbound support tickets to one of 8 queues and drafts a first reply.", model_alias: "tickets", data_class: "confidential",
     tools: [{ name: "helpdesk.read_ticket", kind: "read", approval: "none" }, { name: "helpdesk.set_queue", kind: "write", approval: "none" }, { name: "helpdesk.post_reply", kind: "write", approval: "human" }],
-    knowledge: ["kb-policies", "kb-tickets"], contract: { id: "agent.contract.triage", status: null, seq: null }, runs_7d: 9_412 },
+    knowledge: ["kb-policies", "kb-tickets"], contract: { id: "ticket-triage", status: null, seq: null }, runs_7d: 9_412 },
   { id: "ag-orders", name: "Order intake", purpose: "Reads purchase emails, extracts SKU and quantity, and creates draft orders.", model_alias: "orders", data_class: "restricted",
     tools: [{ name: "mail.read", kind: "read", approval: "none" }, { name: "erp.create_draft_order", kind: "write", approval: "none" }, { name: "erp.confirm_order", kind: "write", approval: "human" }],
-    knowledge: ["kb-catalog"], contract: { id: "agent.contract.orders", status: null, seq: null }, runs_7d: 3_870 },
+    knowledge: ["kb-catalog"], contract: { id: "order-intake", status: null, seq: null }, runs_7d: 3_870 },
   { id: "ag-refunds", name: "Refund assistant", purpose: "Prepares refund decisions; anything ≥ €200 escalates to finance.", model_alias: "auto", data_class: "restricted",
     tools: [{ name: "billing.lookup_invoice", kind: "read", approval: "none" }, { name: "billing.issue_refund", kind: "write", approval: "human" }, { name: "web.search", kind: "external", approval: "human" }],
-    knowledge: ["kb-policies"], contract: { id: "agent.contract.refunds", status: null, seq: null }, runs_7d: 0 },
+    knowledge: ["kb-policies"], contract: { id: "refund-assistant", status: null, seq: null }, runs_7d: 0 },
 ];
 
 export const KNOWLEDGE: KnowledgeSource[] = [

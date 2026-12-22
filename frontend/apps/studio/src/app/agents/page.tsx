@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ContractEvidenceDetail, ContractEvidenceList, verdictReason } from "@/components/agents/contract-evidence";
 import { FlowCanvas, type FlowBox } from "@/components/charts/flow";
 import { PageHeader } from "@/components/shell/page-header";
 import { Mono, Panel } from "@/components/ui/primitives";
@@ -8,7 +9,7 @@ import { Caveat, SourceStamp, VerdictBadge } from "@/components/ui/status";
 import { cn } from "@/lib/cn";
 import { num } from "@/lib/format";
 import { useStudio } from "@/lib/hooks/use-studio";
-import type { AgentDef } from "@/lib/services/schemas";
+import type { AgentContractEvidence, AgentDef } from "@/lib/services/schemas";
 
 function graph(a: AgentDef) {
   const boxes: FlowBox[] = [
@@ -32,8 +33,54 @@ function graph(a: AgentDef) {
   return { boxes, links };
 }
 
+function ContractEvidence() {
+  const q = useStudio("agentContracts");
+  const [sel, setSel] = useState<string | null>(null);
+  return (
+    <QueryView query={q} unavailableTitle="Agent contract evidence is not connected">
+      {(items, meta) => {
+        const e = items.find((x) => x.detail.agent.name === sel) ?? items[0];
+        return (
+          <div className="space-y-5">
+            <ContractEvidenceList items={items} selected={e?.detail.agent.name ?? null} onSelect={setSel} source={meta.source} note={meta.note} />
+            {e && <ContractEvidenceDetail e={e} source={meta.source} />}
+          </div>
+        );
+      }}
+    </QueryView>
+  );
+}
+
+function ContractSummary({ name, evidence }: { name: string; evidence: AgentContractEvidence[] | null }) {
+  const e = evidence?.find((x) => x.detail.agent.name === name);
+  if (!e) {
+    return (
+      <>
+        <div className="flex items-center gap-2">
+          <VerdictBadge verdict="inconclusive" label="No evidence" />
+          <Mono className="text-xs text-muted">agent:{name}</Mono>
+        </div>
+        <p className="mt-3 text-sm text-muted">
+          No <Mono className="text-xs">agent_contract</Mono> record for this agent, so it cannot pass. Run <Mono className="text-xs">intelos agent check {name} --traces runs.jsonl</Mono> to record one.
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <VerdictBadge verdict={e.effective} />
+        <Mono className="text-xs text-muted">agent:{name}</Mono>
+      </div>
+      <p className="mt-3 text-sm text-muted">{verdictReason(e)}</p>
+      <a href="#contract-evidence" className="mt-2 inline-block text-xs text-muted underline underline-offset-2 hover:text-ink">See the contract evidence above</a>
+    </>
+  );
+}
+
 export default function Agents() {
   const q = useStudio("agents");
+  const evidence = useStudio("agentContracts");
   const [sel, setSel] = useState<string | null>(null);
 
   return (
@@ -42,12 +89,16 @@ export default function Agents() {
         engine="intelos"
         title="Agents"
         description="An agent is a model with tools, knowledge and a contract: what it may read, what it may change, which actions need a person, and the tests its traces must pass before it is allowed to run."
-        capabilities={["agents", "cp-agent"]}
+        capabilities={["agent-contracts", "agents", "cp-agent"]}
       >
         <Caveat className="mt-4">
-          Design only. There is no agent runtime yet, and nothing here runs. The agent definitions are demonstration data that show how agents would be described and checked.
+          Contract evidence is real in live mode: <Mono className="text-xs">intelos agent check</Mono> checks recorded agent runs against contracts and records the result in the ledger. There is no agent runtime yet, so the agent definitions and graphs below are design only.
         </Caveat>
       </PageHeader>
+      <div className="mb-8">
+        <ContractEvidence />
+      </div>
+      <h2 className="mb-3 text-sm font-semibold text-ink">Agent definitions <span className="font-normal text-muted">(design only)</span></h2>
       <QueryView query={q} unavailableTitle="Agent Studio is not built yet">
         {(agents, meta) => {
           const a = agents.find((x) => x.id === sel) ?? agents[0];
@@ -77,13 +128,7 @@ export default function Agents() {
                 </Panel>
                 <div className="grid gap-5 lg:grid-cols-2">
                   <Panel title="Contract">
-                    <div className="flex items-center gap-2">
-                      <VerdictBadge verdict="inconclusive" label="No evidence" />
-                      <Mono className="text-xs text-muted">{a.contract.id}</Mono>
-                    </div>
-                    <p className="mt-3 text-sm text-muted">
-                      CodeProof can check agent traces against a contract (experimental). The <Mono className="text-xs">agent_contract</Mono> evidence kind is specified in the integration spec but nothing records it yet, so no agent can pass.
-                    </p>
+                    <ContractSummary name={a.contract.id} evidence={evidence.data?.data ?? null} />
                   </Panel>
                   <Panel title="Data and volume">
                     <dl className="grid grid-cols-2 gap-4 text-sm">

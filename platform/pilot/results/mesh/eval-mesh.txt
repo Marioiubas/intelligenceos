@@ -1,0 +1,9 @@
+evaluating qwen05-lora on logistics-extract: 120 items in 4 shards on ComputeMesh ...
+hashing inputs… 3 files, 9.7 MiB
+uploading 9.7 MiB / 9.7 MiB   
+inputs sha256:14d5f7a7bbaae78c2bca79500c05182a73c45a59470ad5fb1d831dd317504779: uploaded 9.7 MiB, skipped 0 B already on the coordinator (deduplicated per whole file)
+recorded #18: logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS
+  shard 0 vm: 30 items, 29 correct (http://127.0.0.1:8083/v1)
+  shard 1 vm: 30 items, 29 correct (http://127.0.0.1:8083/v1)
+  shard 2 vm: 30 items, 30 correct (http://127.0.0.1:8083/v1)
+  shard 3 vm: 30 items, 30 correct (http://127.0.0.1:8083/v1)

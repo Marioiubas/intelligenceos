@@ -1,0 +1,6 @@
+qwen05-base      rejected  acc=0.7083333333333334 lo=0.6215576494859814 p50=1091ms rss=767.2MiB cost/correct=$0.0000433 evaluation fail (lower bound 0.6215576494859814 vs 0.80, n=120)
+qwen05-prompted  rejected  acc=0.675 lo=0.5869018401419073 p50=1063ms rss=769.3MiB cost/correct=$0.0000470 evaluation fail (lower bound 0.5869018401419073 vs 0.80, n=120)
+qwen05-lora      ELIGIBLE  acc=0.9833333333333333 lo=0.9412640365282554 p50=761ms rss=1215.9MiB cost/correct=$0.0000221 
+qwen05-broken    rejected  acc=0.7083333333333334 lo=0.6215576494859814 p50=1110ms rss=768.3MiB cost/correct=$0.0000434 evaluation fail (lower bound 0.6215576494859814 vs 0.80, n=120)
+qwen05-broken-v2 rejected  acc=0.0 lo=0.0 p50=755ms rss=769.4MiB cost/correct=- evaluation fail (lower bound 0.0 vs 0.80, n=120)
+selected: qwen05-lora

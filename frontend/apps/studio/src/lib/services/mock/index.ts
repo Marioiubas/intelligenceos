@@ -2,6 +2,7 @@
  * Demo adapter. Every value it returns is DEMONSTRATION DATA (source: "demo")
  * and every panel that renders it shows a "Demo data" stamp.
  */
+import { latestAgentContracts } from "../agent-contracts";
 import type { Engine } from "../capabilities";
 import type { BackendInfo, LedgerQuery, MeshJobDetail, Sourced, StudioApi } from "../contract";
 import type { Posture, PostureEntry, Verdict } from "../schemas";
@@ -93,6 +94,7 @@ export const mockApi: StudioApi = {
   aqProbes: () => demo("aegisq", AQ_PROBES),
   aqPolicy: () => demo("aegisq", AQ_POLICY),
 
+  agentContracts: () => demo("intelos", latestAgentContracts(LEDGER, computePosture())),
   agents: () => demo("intelos", AGENTS),
   knowledge: () => demo("intelos", KNOWLEDGE),
   workflows: () => demo("intelos", WORKFLOWS),

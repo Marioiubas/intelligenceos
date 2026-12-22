@@ -1,0 +1,154 @@
+[
+  {
+    "seq": 18,
+    "hash": "bded4ec3aa9a6d45a9f67ddb7d633eff58648a33aaff03c394ac9f15d188d23b",
+    "prev_hash": "a1167d0fd71186ed8dd9b68e695f3a9b498dcf3c2f4cee1d2b21e842cd02a706",
+    "recorded_at": "2026-12-17T22:09:57Z",
+    "source": "intelos",
+    "subject": "logistics-extract/qwen05-lora",
+    "kind": "model_evaluation",
+    "status": "pass",
+    "title": "logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS",
+    "detail": {
+      "binds": {
+        "files": {
+          "/home/user/intelligenceos/platform/pilot/data/eval.jsonl": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+        }
+      },
+      "cost": {
+        "p50_latency_ms": 857,
+        "usd_per_request": 0.0
+      },
+      "dataset": {
+        "n": 120,
+        "path": "/home/user/intelligenceos/platform/pilot/data/eval.jsonl",
+        "sha256": "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+      },
+      "execution": {
+        "computemesh": {
+          "job": 1,
+          "shards": 4,
+          "state": "succeeded",
+          "worker_bin": "ship"
+        },
+        "shards": [
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 24.537288689,
+            "shard": 0,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 29,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 25.661833153,
+            "shard": 1,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 27.053639677,
+            "shard": 2,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          },
+          {
+            "build": {
+              "commit": "b8a0bc37cb5718f1368a0c2044a4498bfe5c345f3d0339713f97e116a6b73547",
+              "dirty": false,
+              "version": "0.1.0"
+            },
+            "correct": 30,
+            "host": "vm",
+            "items": 30,
+            "ok": true,
+            "platform": "linux/x86_64",
+            "provider_url": "http://127.0.0.1:8083/v1",
+            "seconds": 26.086756643,
+            "shard": 3,
+            "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+          }
+        ]
+      },
+      "generated_at": "2026-12-17T22:09:57.777219308Z",
+      "limitations": [
+        "Measured on 120 held-out item(s) from one dataset; it does not show behaviour on other inputs."
+      ],
+      "metric": {
+        "fields": [
+          "origin",
+          "destination",
+          "weight_kg",
+          "priority"
+        ],
+        "higher_is_better": true,
+        "name": "json_fields"
+      },
+      "model": {
+        "location": "owned",
+        "name": "qwen05-lora",
+        "provider": "srv-lora",
+        "sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3",
+        "upstream": "qwen05"
+      },
+      "policy": {
+        "approval_seq": 8,
+        "approved": true,
+        "sha256": "d1a76b0c085b58213804c94100cb04fcbbc8e923f9b431b671e54d928f5c234a",
+        "signed_by": null
+      },
+      "result": {
+        "ci": {
+          "confidence": 0.95,
+          "high": 0.9954174354752988,
+          "low": 0.9412640365282554,
+          "method": "wilson"
+        },
+        "errors": 0,
+        "failed_ids": [
+          "ev-076",
+          "ev-077"
+        ],
+        "first_error": null,
+        "n": 120,
+        "score": 0.9833333333333333,
+        "successes": 118
+      },
+      "spec": "intelligence.os/evidence/v1alpha1",
+      "task": "logistics-extract",
+      "threshold": {
+        "min_samples": 100,
+        "min_score": 0.8
+      }
+    },
+    "payload_sha256": "c4caeda596654f3273cac10a6405b5ea807f16332e2f918433355f1f85123abe"
+  }
+]

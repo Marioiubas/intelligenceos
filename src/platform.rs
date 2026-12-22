@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
+use intelligenceos::agent;
 pub use intelligenceos::control::Waiver;
 use intelligenceos::control::{
     self, approved_policy, check_deployable, deployment_record, full_eval, lineage, policy_detail,
@@ -115,6 +116,79 @@ pub fn eval(
             }
             Status::Fail => println!("  fail: even the upper bound is below min_score"),
             _ => println!("  inconclusive: too few samples, or the interval straddles min_score"),
+        }
+    }
+    Ok(r.record.status.exit_code())
+}
+
+pub fn agent_check(ws: &Workspace, name: &str, traces: &Path, as_json: bool) -> Result<i32> {
+    let a = ws
+        .config
+        .agent(name)
+        .with_context(|| format!("unknown agent {name:?} (declare it in [[agents]])"))?;
+    let config_path = a.config.as_ref().map(|p| ws.resolve(p));
+    let config = agent::config_digest(a, config_path.as_deref())?;
+    let t = agent::load_traces(traces)?;
+    let checked = agent::check(a, &t);
+    let mut record = agent::record(
+        a,
+        config_path.as_deref().zip(config.as_deref()),
+        &t,
+        &checked,
+    );
+    let mut ledger = ws.open_ledger()?;
+    record.detail["policy"] = policy_detail(&policy::check(
+        &ledger,
+        &ws.config,
+        &policy::trusted_keys(&[])?,
+    )?);
+    let appended = ledger.append(record)?;
+    let r = &appended.record;
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(r)?);
+    } else {
+        println!("recorded #{}: {}", r.seq, r.record.title);
+        for c in &checked.contracts {
+            let mark = if c.violations > c.spec.max {
+                "BROKEN"
+            } else {
+                "ok"
+            };
+            println!(
+                "  {:<6} {} ({}): {} violating run(s), max {}{}",
+                mark,
+                c.spec.id,
+                c.spec.kind.as_str(),
+                c.violations,
+                c.spec.max,
+                if c.run_ids.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        " e.g. {}",
+                        c.run_ids
+                            .iter()
+                            .take(5)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }
+            );
+        }
+        match r.record.status {
+            Status::Pass => {
+                println!("  pass: no contract exceeded its max, with enough completed runs")
+            }
+            Status::Fail => {
+                println!("  fail: a contract was broken more often than its max allows")
+            }
+            _ => println!(
+                "  inconclusive: {} completed of min_trials {}, {} errored",
+                checked.trials - checked.errors,
+                a.min_trials,
+                checked.errors
+            ),
         }
     }
     Ok(r.record.status.exit_code())
