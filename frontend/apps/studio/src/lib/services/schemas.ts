@@ -514,6 +514,7 @@ export interface AgentDef {
   data_class: "public" | "confidential" | "restricted";
   tools: { name: string; kind: "read" | "write" | "external"; approval: "none" | "human" }[];
   knowledge: string[];
+  /** contract.id is the agent's name under [[agents]] in intelos.toml; its agent_contract evidence is looked up by it. */
   contract: { id: string; status: Verdict | null; seq: number | null };
   runs_7d: number;
 }
@@ -535,4 +536,55 @@ export interface WorkflowDef {
   trigger: string;
   steps: { id: string; label: string; kind: "trigger" | "model" | "agent" | "gate" | "human" | "action"; ref?: string }[];
   edges: [string, string][];
+}
+
+/* ───── Agent contracts (intelos agent check → kind agent_contract) ───── */
+
+/** One contract as `intelos agent check` records it: its spec plus what was observed. */
+export const AgentContractResult = z.object({
+  id: z.string(),
+  kind: z.string(),
+  max: z.number().default(0),
+  tools: z.array(z.string()).nullish(),
+  limit: z.number().nullish(),
+  tool: z.string().nullish(),
+  prior: z.string().nullish(),
+  fields: z.array(z.string()).nullish(),
+  violations: z.number(),
+  /** Up to 20 ids of the runs that broke it. */
+  run_ids: z.array(z.string()).default([]),
+});
+export type AgentContractResult = z.infer<typeof AgentContractResult>;
+
+/** The `detail` of an agent_contract record (src/agent.rs `record`). */
+export const AgentContractDetail = z.object({
+  agent: z.object({
+    name: z.string(),
+    version: z.string().nullish(),
+    config_sha256: z.string().nullish(),
+    config: z.object({ path: z.string(), sha256: z.string() }).nullish(),
+  }),
+  traces: z.object({ path: z.string(), sha256: z.string() }),
+  trials: z.number(),
+  errors: z.number(),
+  completed: z.number(),
+  min_trials: z.number(),
+  contracts: z.array(AgentContractResult),
+  limitations: z.array(z.string()).default([]),
+  generated_at: z.string().nullish(),
+});
+export type AgentContractDetail = z.infer<typeof AgentContractDetail>;
+
+/** The newest agent_contract record for one agent, with staleness from the posture. */
+export interface AgentContractEvidence {
+  seq: number;
+  recorded_at: string;
+  title: string;
+  status: Verdict;
+  /** The posture's verdict: inconclusive when a bound file (traces, config) changed. */
+  effective: Verdict;
+  stale: string | null;
+  detail: AgentContractDetail;
+  /** How many agent_contract records exist for this agent, newest included. */
+  history: number;
 }

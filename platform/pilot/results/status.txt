@@ -1,0 +1,13 @@
+Intelligence OS posture: FAIL  (6 pass, 5 fail, 0 inconclusive)
+
+  ✘ computemesh/alpha001-cancel                 #19   2026-12-17T22:10:32Z  ComputeMesh FAIL · alpha001-cancel · a task failed or the job was cancelled
+  ✘ intelos/logistics-extract/qwen05-base       #4    2026-12-17T22:00:39Z  logistics-extract · qwen05-base · json_fields 0.708 [0.622, 0.782] vs ≥ 0.8 · n=120 · FAIL
+  ✘ intelos/logistics-extract/qwen05-broken     #7    2026-12-17T22:03:46Z  logistics-extract · qwen05-broken · json_fields 0.708 [0.622, 0.782] vs ≥ 0.8 · n=120 · FAIL
+  ✘ intelos/logistics-extract/qwen05-broken-v2  #9    2026-12-17T22:05:17Z  logistics-extract · qwen05-broken-v2 · json_fields 0.000 [0.000, 0.031] vs ≥ 0.8 · n=120 · FAIL
+  ✔ intelos/logistics-extract/qwen05-lora       #18   2026-12-17T22:09:57Z  logistics-extract · qwen05-lora · json_fields 0.983 [0.941, 0.995] vs ≥ 0.8 · n=120 · PASS
+  ✔ intelos/logistics-extract/qwen05-lora       #2    2026-12-17T21:58:33Z  train qwen05-lora from qwen05-base on logistics-extract (400 examples) · NeuralSurgeon #1 pass · PASS
+  ✔ intelos/logistics-extract/qwen05-lora-v2    #23   2026-12-17T22:15:59Z  logistics-extract · qwen05-lora-v2 · json_fields 0.917 [0.853, 0.954] vs ≥ 0.8 · n=120 · PASS
+  ✔ intelos/logistics-extract/qwen05-lora-v2    #21   2026-12-17T22:13:58Z  train qwen05-lora-v2 from qwen05-base on logistics-extract (400 examples) · NeuralSurgeon #20 pass · PASS
+  ✘ intelos/logistics-extract/qwen05-prompted   #5    2026-12-17T22:01:49Z  logistics-extract · qwen05-prompted · json_fields 0.675 [0.587, 0.752] vs ≥ 0.8 · n=120 · FAIL
+  ✔ neuralsurgeon/qwen05-lora                   #1    2026-12-17T21:58:33Z  NeuralSurgeon PASS · qwen05-lora · 46 steps · no findings at or above the threshold
+  ✔ neuralsurgeon/qwen05-lora-v2                #20   2026-12-17T22:13:58Z  NeuralSurgeon PASS · qwen05-lora-v2 · 24 steps · no findings at or above the threshold

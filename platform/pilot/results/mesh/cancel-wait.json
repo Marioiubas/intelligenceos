@@ -1,0 +1,1 @@
+{"schema":"computemesh.cli/v1","kind":"job","job":{"id":3,"name":"cancel-me","state":"cancelled","finished":true,"durable":true,"service":false,"total":4,"pending":0,"running":0,"succeeded":0,"failed":0,"cancelled":4,"elapsed_ms":2025,"blocked_reasons":[],"depends_on":[],"cancel_reason":null,"endpoints":[],"restarts":0},"tasks":[],"tasks_truncated":false}

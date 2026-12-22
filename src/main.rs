@@ -91,7 +91,13 @@ enum Cmd {
         detail: Option<String>,
     },
     /// Run a ComputeMesh command and record the job outcome, e.g.
-    /// `intelos mesh --subject render -- submit -r 1:300 --wait -- blender ...`.
+    /// `intelos mesh --subject render -- submit -r 1:300 --wait --json -- blender ...`.
+    ///
+    /// Exit code of a recorded command: the verdict, as for `eval` (0 pass
+    /// or info, 1 fail, 3 inconclusive), and 2 only for a usage or ledger
+    /// error of intelos itself; cmesh's own exit code is kept in the record.
+    /// Commands that are not recorded (e.g. `status`) return cmesh's exit
+    /// code unchanged, which can be any code, 2 included.
     Mesh {
         /// Subject to record under (default: job-<id>).
         #[arg(long)]
@@ -198,6 +204,12 @@ enum Cmd {
         worker_bin: platform::WorkerBin,
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
+    },
+    /// Check an agent's recorded runs against its contracts in intelos.toml
+    /// ([[agents]]) and record an `agent_contract` result.
+    Agent {
+        #[command(subcommand)]
+        action: AgentCmd,
     },
     /// Run on a ComputeMesh worker by `eval --mesh`: evaluate one shard.
     #[command(hide = true)]
@@ -323,6 +335,22 @@ enum Cmd {
         /// Allow ingesting files outside the workspace.
         #[arg(long)]
         allow_any_path: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum AgentCmd {
+    /// Check recorded runs (JSONL, one run per line:
+    /// {"id", "tool_calls": [{"name"}], "output", "error"}) against the agent's
+    /// contracts. Exits 0 (pass), 1 (fail) or 3 (inconclusive).
+    Check {
+        /// Agent name from [[agents]].
+        name: String,
+        /// Recorded runs.
+        #[arg(long)]
+        traces: PathBuf,
+        #[arg(long, value_enum, default_value = "text")]
+        format: Format,
     },
 }
 
@@ -497,15 +525,22 @@ fn run(cli: Cli) -> Result<i32> {
             let ws = workspace(&cli.workspace)?;
             let mut ledger = ws.open_ledger()?;
             let out = computemesh::run(&args, subject.as_deref())?;
-            if let Some(rec) = out.record {
-                let a = ledger.append(rec)?;
-                eprintln!(
-                    "intelos: recorded #{}: {}",
-                    a.record.seq, a.record.record.title
-                );
+            match out.record {
+                // Exit with the verdict, as `eval --mesh` does: a recorded
+                // fail or inconclusive never exits 0 (A-2). cmesh's own
+                // exit code stays in the record's `exit_code`.
+                Some(rec) => {
+                    let status = rec.status;
+                    let a = ledger.append(rec)?;
+                    eprintln!(
+                        "intelos: recorded #{}: {}",
+                        a.record.seq, a.record.record.title
+                    );
+                    Ok(status.exit_code())
+                }
+                // Not recorded (e.g. `status`): cmesh's own exit code.
+                None => Ok(out.exit_code.unwrap_or(1)),
             }
-            // Pass cmesh's own exit code through so scripts keep working.
-            Ok(out.exit_code.unwrap_or(1))
         }
         Cmd::Sandbox { limit } => {
             let ws = workspace(&cli.workspace)?;
@@ -735,6 +770,16 @@ fn run(cli: Cli) -> Result<i32> {
                 &waiver.into_waiver()?,
             )
         }
+        Cmd::Agent { action } => match action {
+            AgentCmd::Check {
+                name,
+                traces,
+                format,
+            } => {
+                let ws = workspace(&cli.workspace)?;
+                platform::agent_check(&ws, &name, &traces, matches!(format, Format::Json))
+            }
+        },
         Cmd::Rollback { alias } => {
             let ws = workspace(&cli.workspace)?;
             platform::rollback(&ws, &alias)

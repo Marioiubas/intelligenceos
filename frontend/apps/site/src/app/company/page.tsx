@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageIntro, Section } from "@/components/page-intro";
 import { PilotForm } from "@/components/pilot-form";
-import { Timeline } from "@/components/vendor/timeline";
+import { Timeline } from "@/components/timeline";
 import { SITE } from "@/lib/site";
 import { PageMotion } from "@/components/page-motion";
 
@@ -37,18 +37,19 @@ export default function Company() {
   const f = SITE.founder;
   return (
     <>
-      <PageIntro title="Companies should own their AI.">
+      <PageIntro title="Companies should own their AI." mark={[50, 50]}>
         <p>
           They should be able to run and improve it on hardware they control, without renting all of their intelligence from a frontier API, and with measurements that show whether it works. We build the engines and the control plane that make that practical.
         </p>
       </PageIntro>
 
       <Section tinted title="How we work.">
-        <dl data-anim="stagger" className="grid gap-x-12 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
+        <dl>
           {RULES.map(([r, t]) => (
-            <div key={r}>
-              <dt className="text-lg font-semibold text-ink">{r}</dt>
-              <dd className="mt-2 text-[15px] leading-relaxed text-muted">{t}</dd>
+            <div key={r} className="relative grid gap-x-12 gap-y-2 py-7 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-baseline">
+              <span data-anim="draw" aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
+              <dt data-anim="rise" className="text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-medium tracking-[-0.04em] text-ink">{r}</dt>
+              <dd data-anim="rise" data-delay="70" className="max-w-[34rem] text-[16px] leading-relaxed text-muted">{t}</dd>
             </div>
           ))}
         </dl>
@@ -107,7 +108,7 @@ export default function Company() {
       )}
 
       <section id="pilot" className={`scroll-mt-20 ${f ? "" : "border-t border-line bg-surface"}`}>
-        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div className="wrap grid gap-12 py-20 lg:py-28 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
             <h2 data-anim="words" className="headline">Start a pilot.</h2>
             <p className="lede mt-5">One workflow, evaluated on your data, deployed on your hardware if it passes, and a report of what changed. We are looking for a small number of first customers.</p>

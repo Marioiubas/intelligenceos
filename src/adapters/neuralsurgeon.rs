@@ -94,8 +94,8 @@ pub fn discover(path: &Path) -> Result<Vec<PathBuf>> {
 fn created(run_dir: &Path) -> String {
     std::fs::read(run_dir.join("meta.json"))
         .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .and_then(|m| m.get("created").and_then(Value::as_str).map(str::to_string))
+        .and_then(|b| parse_python_json(&b).ok())
+        .and_then(|(m, _)| m.get("created").and_then(Value::as_str).map(str::to_string))
         .unwrap_or_default()
 }
 
@@ -117,7 +117,8 @@ pub fn from_run_bytes(
     findings_raw: Option<&[u8]>,
     fail_on: FailOn,
 ) -> Result<NewRecord> {
-    let meta: Value = serde_json::from_slice(meta_raw).context("meta.json is not valid JSON")?;
+    let (meta, meta_non_finite) =
+        parse_python_json(meta_raw).context("meta.json is not valid JSON")?;
     let name = meta
         .get("name")
         .and_then(Value::as_str)
@@ -134,14 +135,17 @@ pub fn from_run_bytes(
         .unwrap_or("unknown");
     let steps = meta.get("steps").and_then(Value::as_u64);
 
+    let mut non_finite = meta_non_finite;
     let findings: Option<Vec<Value>> = match findings_raw {
-        Some(raw) => Some(
-            serde_json::from_slice::<Value>(raw)
-                .context("findings.json is not valid JSON")?
-                .as_array()
-                .cloned()
-                .context("findings.json is not a JSON array")?,
-        ),
+        Some(raw) => {
+            let (v, n) = parse_python_json(raw).context("findings.json is not valid JSON")?;
+            non_finite += n;
+            Some(
+                v.as_array()
+                    .cloned()
+                    .context("findings.json is not a JSON array")?,
+            )
+        }
         None => None,
     };
 
@@ -235,6 +239,9 @@ pub fn from_run_bytes(
         "finding_counts": counts,
         "findings": kept,
         "findings_omitted": findings.as_ref().map(|f| f.len().saturating_sub(MAX_FINDINGS)),
+        // Python's json writes NaN/Infinity, which JSON forbids. They are kept
+        // visible as a count (and null in place), never silently dropped.
+        "non_finite_values": (non_finite > 0).then_some(non_finite),
     });
 
     Ok(NewRecord {
@@ -246,6 +253,55 @@ pub fn from_run_bytes(
         detail: strip_nulls(detail),
         payload_sha256: sha256_hex(&payload),
     })
+}
+
+/// Parse JSON as written by Python's `json` module, which emits the bare
+/// tokens `NaN`, `Infinity` and `-Infinity` (not valid JSON) for non-finite
+/// floats: NeuralSurgeon writes them for diverged runs, exactly the runs that
+/// matter. Each such token outside a string becomes `null`; the count is
+/// returned so the caller can surface it. Anything else invalid still fails.
+pub fn parse_python_json(raw: &[u8]) -> Result<(Value, usize)> {
+    match serde_json::from_slice::<Value>(raw) {
+        Ok(v) => return Ok((v, 0)),
+        Err(e) if !raw.windows(3).any(|w| w == b"NaN" || w == b"Inf") => return Err(e.into()),
+        Err(_) => {}
+    }
+    let mut out = Vec::with_capacity(raw.len());
+    let (mut in_str, mut esc, mut count, mut i) = (false, false, 0usize, 0usize);
+    while i < raw.len() {
+        let b = raw[i];
+        if in_str {
+            out.push(b);
+            if esc {
+                esc = false;
+            } else if b == b'\\' {
+                esc = true;
+            } else if b == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_str = true;
+            out.push(b);
+            i += 1;
+            continue;
+        }
+        let rest = &raw[i..];
+        let token = [&b"-Infinity"[..], b"Infinity", b"NaN"]
+            .into_iter()
+            .find(|t| rest.starts_with(t));
+        if let Some(t) = token {
+            out.extend_from_slice(b"null");
+            count += 1;
+            i += t.len();
+        } else {
+            out.push(b);
+            i += 1;
+        }
+    }
+    Ok((serde_json::from_slice(&out)?, count))
 }
 
 #[cfg(test)]
@@ -266,6 +322,29 @@ mod tests {
             fail_on,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn python_non_finite_floats_are_counted_not_rejected() {
+        let meta =
+            r#"{"name":"div","status":"ok","steps":9,"loss":NaN,"note":"NaN in a string stays"}"#;
+        let findings =
+            r#"[{"severity":"error","title":"Loss became NaN","value":-Infinity,"max":Infinity}]"#;
+        let r = run(meta, Some(findings), FailOn::Warning);
+        assert_eq!(r.status, Status::Fail);
+        assert_eq!(r.detail["non_finite_values"], 3);
+        let (v, n) = parse_python_json(meta.as_bytes()).unwrap();
+        assert_eq!(n, 1);
+        assert_eq!(v["note"], "NaN in a string stays");
+        assert!(v["loss"].is_null());
+        // Other invalid JSON still fails loudly.
+        assert!(parse_python_json(b"{\"a\": NaNx}").is_err());
+        assert!(parse_python_json(b"{\"a\": nope}").is_err());
+        // Finite input carries no count.
+        assert!(run(META_OK, Some(FINDINGS), FailOn::Warning)
+            .detail
+            .get("non_finite_values")
+            .is_none());
     }
 
     #[test]

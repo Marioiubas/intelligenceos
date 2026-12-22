@@ -1,0 +1,1 @@
+Extract the shipment from the message. Reply with one JSON object and nothing else, with exactly these keys: "origin" (city), "destination" (city), "weight_kg" (number, in kilograms) and "priority" ("express" or "standard").

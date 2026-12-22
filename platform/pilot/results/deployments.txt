@@ -1,0 +1,1 @@
+logistics            → qwen05-lora for logistics-extract  (#10, 2026-12-17T22:05:22Z)

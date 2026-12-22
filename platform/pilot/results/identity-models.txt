@@ -1,0 +1,12 @@
+qwen05-base  qwen05 via srv-base (owned) · license apache-2.0
+    weights 74a4da8c9fdb… match the pin
+    ? logistics-extract        not evaluated
+qwen05-prompted  qwen05 via srv-prompted (owned) · license apache-2.0
+    weights 74a4da8c9fdb… match the pin
+    ? logistics-extract        not evaluated
+qwen05-broken  qwen05 via srv-broken (owned) · license apache-2.0
+    weights 74a4da8c9fdb… match the pin
+    ? logistics-extract        not evaluated
+qwen05-lora  qwen05 via srv-lora (owned) · license apache-2.0
+    weights e6c9c923ac7b… match the pin
+    ? logistics-extract        not evaluated

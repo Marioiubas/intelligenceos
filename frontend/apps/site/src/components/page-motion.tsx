@@ -11,6 +11,10 @@
  *                        data-prefix, data-grouped for thousands separators)
  *   data-anim="scramble" text resolves from scrambled characters
  *   data-anim="interval" score interval: bar, band and marker draw in
+ *   data-anim="read"     a passage inks in word by word as it is scrolled
+ *   data-anim="track"    a rule grows with the scroll (data-axis="y" for down)
+ *   data-anim="mark"     the mark opens from equal cells to its own split
+ *   data-anim="stop"     a request runs to a gate and is stopped there
  *
  * Inside [data-anim-hero] animations play on load (data-delay in ms);
  * everywhere else they play once when scrolled into view.
@@ -52,8 +56,10 @@ export function PageMotion() {
 
         if (kind === "words") {
           const split = splitText(el, { words: { wrap: "clip" } });
+          // Room for descenders: the clip is tighter than the letters at display sizes.
+          split.words.forEach((w) => Object.assign(w.parentElement!.style, { paddingBottom: "0.2em", marginBottom: "-0.2em" }));
           el.style.opacity = "1";
-          animate(split.words, { y: ["110%", "0%"], duration: 1100, delay: stagger(55, { start: delay }), ease: EASE, autoplay });
+          animate(split.words, { y: ["125%", "0%"], duration: 1100, delay: stagger(55, { start: delay }), ease: EASE, autoplay });
         } else if (kind === "rise") {
           animate(el, { opacity: [0, 1], y: [28, 0], duration: 900, delay, ease: "outQuart", autoplay });
         } else if (kind === "stagger") {
@@ -71,6 +77,29 @@ export function PageMotion() {
           animate(n, { v: to, duration: 1600, delay, ease: EASE, autoplay, onUpdate: () => (el.textContent = fmt(n.v)) });
         } else if (kind === "scramble") {
           animate(el, { innerHTML: scrambleText({ chars: "blocks", duration: 700 }), delay, autoplay });
+        } else if (kind === "read") {
+          const { words } = splitText(el, { words: true });
+          const lit = onScroll({ target: el, enter: "bottom-=12% top", leave: "center bottom", sync: 0.7 });
+          animate(words, { opacity: [0.2, 1], duration: 300, delay: stagger(60), ease: "linear", autoplay: lit });
+        } else if (kind === "track") {
+          const axis = el.dataset.axis === "y" ? "scaleY" : "scaleX";
+          const run = onScroll({ target: el.parentElement!, enter: "bottom-=25% top", leave: "center bottom", sync: 0.7 });
+          animate(el, { [axis]: [0, 1], ease: "linear", autoplay: run });
+        } else if (kind === "mark") {
+          const to = getComputedStyle(el);
+          const c = Number(to.getPropertyValue("--c"));
+          const r = Number(to.getPropertyValue("--r"));
+          createTimeline({ autoplay, delay: 250 })
+            .add(el.querySelectorAll("[data-cell]"), { scale: [0.4, 1], opacity: [0, 1], duration: 800, delay: stagger(70), ease: EASE })
+            .add(el, { "--c": [50, c], "--r": [50, r], duration: 1300, ease: "inOutQuart" }, "-=450")
+            .add(el.querySelectorAll("[data-cell=ledger] > span"), { scaleX: [0, 1], duration: 600, delay: stagger(110), ease: "outQuart" }, "-=900");
+        } else if (kind === "stop") {
+          const part = (name: string) => el.querySelector<HTMLElement>(`[data-part=${name}]`)!;
+          createTimeline({ autoplay, delay })
+            .add(part("gate"), { scaleY: [0, 1], duration: 450, ease: EASE })
+            .add(part("request"), { x: [-60, 0], opacity: [0, 1, 1], duration: 620, ease: "inQuad" }, "-=200")
+            .add(part("gate"), { x: [0, 3, 0], backgroundColor: "var(--fail)", duration: 420, ease: "outQuad" })
+            .add(part("request"), { x: [0, -9], duration: 520, ease: "outQuart" }, "<<");
         } else if (kind === "interval") {
           // One timeline per chart: a scroll observer drives a single animation.
           const width = el.getBoundingClientRect().width;

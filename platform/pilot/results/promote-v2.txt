@@ -1,0 +1,2 @@
+qwen05-lora-v2 110/120 vs qwen05-lora 118/120 on the same items: 1 better, 9 worse, p = 9.99e-1
+refused: qwen05-lora-v2 is not significantly better than qwen05-lora (needs more wins than losses and p < 0.05)

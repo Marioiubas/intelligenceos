@@ -1,0 +1,2 @@
+ledger TAMPERED: record 4 was modified after it was written (hash mismatch)
+head: b47def3705e6d9fef1562846408292529c3251eeac2ef7579aba0e75422705c8

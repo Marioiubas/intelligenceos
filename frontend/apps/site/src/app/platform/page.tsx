@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CodeBlock, PageIntro, Section } from "@/components/page-intro";
+import { Interval } from "@/components/interval";
 import { PageMotion } from "@/components/page-motion";
 
 export const metadata: Metadata = { title: "Platform" };
@@ -56,30 +57,31 @@ const LIMITS = [
 export default function Platform() {
   return (
     <>
-      <PageIntro title="A control plane for AI you own.">
+      <PageIntro title="A control plane for AI you own." mark={[58, 42]}>
         <p>
           One binary and one ledger file. It decides which model serves each request, from evidence you can check, and it keeps a record a regulator or a customer can verify.
         </p>
       </PageIntro>
 
       <Section tinted title="What it adds to the engines">
-        <dl data-anim="stagger" className="grid gap-x-12 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid gap-x-16 lg:grid-cols-2">
           {PARTS.map((p) => (
-            <div key={p.title}>
-              <dt className="text-lg font-semibold text-ink">{p.title}</dt>
-              <dd className="mt-2 text-[15px] leading-relaxed text-muted">{p.text}</dd>
+            <div key={p.title} className="relative py-8">
+              <span data-anim="draw" aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
+              <dt data-anim="rise" className="text-2xl font-medium tracking-tight text-ink">{p.title}</dt>
+              <dd data-anim="rise" data-delay="70" className="mt-3 max-w-[34rem] text-[16px] leading-relaxed text-muted">{p.text}</dd>
             </div>
           ))}
         </dl>
       </Section>
 
       <Section title="Three places a request can run." intro={<p>Your policy maps each class of data to the places it may go. The patterns here are the ones the product uses everywhere, including the logo.</p>}>
-        <ul data-anim="stagger" className="grid gap-6 md:grid-cols-3">
+        <ul data-anim="stagger" className="grid gap-5 md:grid-cols-[1.5fr_1fr_1fr]">
           {LOCATIONS.map((l) => (
-            <li key={l.loc} className="rounded-panel border border-line p-6">
-              <span className={`loc-${l.loc} block size-10 rounded-[6px] text-ink`} aria-hidden />
-              <h3 className="mt-5 text-lg font-semibold text-ink">{l.name}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">{l.text}</p>
+            <li key={l.loc}>
+              <div data-cell={l.loc} className={`h-44 rounded-[14px] md:h-72 ${l.loc === "owned" ? "on-ink" : ""}`} aria-hidden="true" />
+              <h3 className="mt-5 text-xl font-medium tracking-tight text-ink">{l.name}</h3>
+              <p className="mt-2 max-w-[26rem] text-[16px] leading-relaxed text-muted">{l.text}</p>
             </li>
           ))}
         </ul>
@@ -96,7 +98,7 @@ x-intelos-location: owned`}</CodeBlock>
       </Section>
 
       <Section title="Evidence goes where your work already is." intro={<p>The same evidence that gates deployments can gate a pull request, and coding agents can read it through MCP.</p>}>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div>
             <h3 className="mb-3 font-semibold text-ink">In CI</h3>
             <CodeBlock>{`- run: codeproof verify . --diff origin/main
@@ -125,12 +127,13 @@ x-intelos-location: owned`}</CodeBlock>
                 Metric: {r.metric}, n = 200. Bar: lower bound ≥ {r.bar}.
               </p>
               <div className="mt-4 overflow-x-auto rounded-panel border border-line">
-                <table className="w-full min-w-[560px] text-left text-[15px]">
+                <table className="w-full min-w-[820px] text-left text-[15px]">
                   <thead className="bg-sunken text-sm text-muted">
                     <tr>
                       <th scope="col" className="px-4 py-2.5 font-medium">Model</th>
                       <th scope="col" className="px-4 py-2.5 font-medium">Score</th>
                       <th scope="col" className="px-4 py-2.5 font-medium">95% interval</th>
+                      <th scope="col" className="w-[30%] px-4 py-2.5 font-medium">Against the bar, 0 to 1</th>
                       <th scope="col" className="px-4 py-2.5 font-medium">Verdict</th>
                     </tr>
                   </thead>
@@ -143,7 +146,10 @@ x-intelos-location: owned`}</CodeBlock>
                             {row.score}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-ink-2">{row.ci}</td>
+                        <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap text-ink-2">{row.ci}</td>
+                        <td className="px-4 py-3">
+                          <Interval verdict={row.verdict === "Pass" ? "pass" : "fail"} score={Number(row.score)} low={Number(row.ci.split(" to ")[0])} high={Number(row.ci.split(" to ")[1])} bar={r.bar} />
+                        </td>
                         <td className={`px-4 py-3 font-medium ${row.verdict === "Pass" ? "text-pass" : "text-fail"}`}>
                           <span data-anim="scramble" data-delay="900">{row.verdict}</span>
                         </td>

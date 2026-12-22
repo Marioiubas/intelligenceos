@@ -55,6 +55,20 @@ test("live mode never shows the demo organisation", async ({ page }) => {
   await expect(page.getByText("Northwind")).toHaveCount(0);
 });
 
+test("demo agents show recorded contract evidence, with broken contracts and their runs", async ({ page }) => {
+  await setMode(page, "demo");
+  await page.goto("/agents");
+  const list = page.locator("#contract-evidence");
+  await expect(list.getByRole("option")).toHaveCount(3);
+  await list.getByRole("option", { name: /order-intake/ }).click();
+  const detail = page.locator("#contract-detail");
+  await expect(detail.getByRole("heading", { name: "agent:order-intake" })).toBeVisible();
+  await expect(detail.getByTestId("contract-no-confirm")).toContainText("po-1342");
+  await expect(detail.getByTestId("contract-bounded")).toContainText("Held");
+  await list.getByRole("option", { name: /refund-assistant/ }).click();
+  await expect(detail.getByText(/21 completed is fewer than the 50 required/)).toBeVisible();
+});
+
 test("design-only pages are unavailable in live mode", async ({ page }) => {
   await setMode(page, "live");
   await page.goto("/agents");

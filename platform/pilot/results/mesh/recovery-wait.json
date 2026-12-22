@@ -1,0 +1,1 @@
+{"schema":"computemesh.cli/v1","kind":"job","job":{"id":2,"name":"recovery","state":"succeeded","finished":true,"durable":true,"service":false,"total":4,"pending":0,"running":0,"succeeded":4,"failed":0,"cancelled":0,"elapsed_ms":32022,"blocked_reasons":[],"depends_on":[],"cancel_reason":null,"endpoints":[],"restarts":0},"tasks":[],"tasks_truncated":false}

@@ -1,0 +1,134 @@
+# Alpha 001 pilot workspace (see PLAN.md). Every provider is a llama.cpp
+# llama-server on this host ("owned"); none is an external API.
+# run_pilot.sh starts the servers, with the flags recorded beside each one.
+
+[posture]
+max_age = "7d"
+
+# llama-server -m models/qwen2.5-0.5b-instruct-q4_k_m.gguf --port 8081
+[[providers]]
+name = "srv-base"
+base_url = "http://127.0.0.1:8081/v1"
+location = "owned"
+timeout = "120s"
+
+# llama-server -m models/qwen2.5-0.5b-instruct-q4_k_m.gguf --port 8082
+#   --jinja --chat-template-file prompted.jinja
+[[providers]]
+name = "srv-prompted"
+base_url = "http://127.0.0.1:8082/v1"
+location = "owned"
+timeout = "120s"
+
+# llama-server -m models/qwen05-lora-q8_0.gguf --port 8083
+[[providers]]
+name = "srv-lora"
+base_url = "http://127.0.0.1:8083/v1"
+location = "owned"
+timeout = "120s"
+
+# Deliberately failing control: llama-server ... --port 8084 -n 8
+[[providers]]
+name = "srv-broken"
+base_url = "http://127.0.0.1:8084/v1"
+location = "owned"
+timeout = "120s"
+
+[[models]]
+name = "qwen05-base"
+provider = "srv-base"
+upstream = "qwen05"
+weights = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+sha256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+license = "apache-2.0"
+
+# Same weights as qwen05-base. The served prompt is prompted.jinja, sha256
+# 0e2f7ab5fe2768577d4ad50797c42546823bdb9569f99840e9a2440e7a01a70d. intelos
+# has no field for a serving template, so run_pilot.sh checks that digest.
+[[models]]
+name = "qwen05-prompted"
+provider = "srv-prompted"
+upstream = "qwen05"
+weights = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+sha256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+license = "apache-2.0"
+base = "qwen05-base"
+
+[[models]]
+name = "qwen05-broken"
+provider = "srv-broken"
+upstream = "qwen05"
+weights = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+sha256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+license = "apache-2.0"
+
+# Replacement failing control, added after qwen05-broken turned out not to be
+# broken (llama-server lets the request's max_tokens override -n). The serving
+# template broken.jinja withholds the user's message. See results/DEVIATIONS.md.
+# llama-server ... --port 8085 --jinja --chat-template-file broken.jinja
+[[providers]]
+name = "srv-broken2"
+base_url = "http://127.0.0.1:8085/v1"
+location = "owned"
+timeout = "120s"
+
+[[models]]
+name = "qwen05-broken-v2"
+provider = "srv-broken2"
+upstream = "qwen05"
+weights = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+sha256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+license = "apache-2.0"
+
+# Personalized: LoRA trained by NeuralSurgeon through `intelos train` (ledger
+# records #1 and #2), merged and converted to GGUF Q8_0. Digest as reported by
+# intelos train.
+[[models]]
+name = "qwen05-lora"
+provider = "srv-lora"
+upstream = "qwen05"
+weights = "models/qwen05-lora-q8_0.gguf"
+sha256 = "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+license = "apache-2.0"   # inherited from Qwen2.5-0.5B-Instruct
+base = "qwen05-base"
+
+# Second personalized version (seed 1, half an epoch), trained after the
+# selection to exercise redeployment and rollback (ledger #20, #21).
+# llama-server -m models/qwen05-lora-v2-q8_0.gguf --port 8086
+[[providers]]
+name = "srv-lora-v2"
+base_url = "http://127.0.0.1:8086/v1"
+location = "owned"
+timeout = "120s"
+
+[[models]]
+name = "qwen05-lora-v2"
+provider = "srv-lora-v2"
+upstream = "qwen05"
+weights = "models/qwen05-lora-v2-q8_0.gguf"
+sha256 = "484b79fac1e565c5afaf2955fd18aa0f2282694e30a5eae690ce0790e187b15b"
+license = "apache-2.0"   # inherited from Qwen2.5-0.5B-Instruct
+base = "qwen05-base"
+
+[[tasks]]
+name = "logistics-extract"
+system = 'Extract the shipment from the message. Reply with one JSON object and nothing else, with exactly these keys: "origin" (city), "destination" (city), "weight_kg" (number, in kilograms) and "priority" ("express" or "standard").'
+dataset = "data/eval.jsonl"
+dataset_sha256 = "0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0"
+metric = "json_fields"
+fields = ["origin", "destination", "weight_kg", "priority"]
+min_score = 0.80
+min_samples = 100
+max_tokens = 96
+
+[policy]
+default_class = "confidential"
+prefer = "cost"
+require_evaluation = true
+allow_untasked = false
+
+[policy.classes]
+public = ["owned", "confidential", "external"]
+internal = ["owned", "confidential", "external"]
+confidential = ["owned", "confidential"]
+restricted = ["owned"]
