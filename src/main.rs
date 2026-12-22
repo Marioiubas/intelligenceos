@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 
-use intelligenceos::adapters::{codeproof, computemesh, neuralsurgeon};
+use intelligenceos::adapters::{codeproof, computemesh, neuralsurgeon, sandbox};
 use intelligenceos::evidence::{sha256_hex, validate_name, Envelope, NewRecord, Status};
 use intelligenceos::ledger::{Ledger, Query};
 use intelligenceos::mcp::{McpConfig, Server};
@@ -91,7 +91,13 @@ enum Cmd {
         detail: Option<String>,
     },
     /// Run a ComputeMesh command and record the job outcome, e.g.
-    /// `intelos mesh --subject render -- submit -r 1:300 --wait -- blender ...`.
+    /// `intelos mesh --subject render -- submit -r 1:300 --wait --json -- blender ...`.
+    ///
+    /// Exit code of a recorded command: the verdict, as for `eval` (0 pass
+    /// or info, 1 fail, 3 inconclusive), and 2 only for a usage or ledger
+    /// error of intelos itself; cmesh's own exit code is kept in the record.
+    /// Commands that are not recorded (e.g. `status`) return cmesh's exit
+    /// code unchanged, which can be any code, 2 included.
     Mesh {
         /// Subject to record under (default: job-<id>).
         #[arg(long)]
@@ -99,6 +105,14 @@ enum Cmd {
         /// Arguments for `cmesh`.
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         args: Vec<String>,
+    },
+    /// Import the Sandbox broker's evidence (`broker evidence`, `broker
+    /// capabilities --json`): one record for the host, one per session.
+    /// Never a credential value, a body or tool arguments.
+    Sandbox {
+        /// Most recent broker sessions to import.
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
     },
     /// Current verdict for every subject.
     Status {
@@ -506,15 +520,41 @@ fn run(cli: Cli) -> Result<i32> {
             let ws = workspace(&cli.workspace)?;
             let mut ledger = ws.open_ledger()?;
             let out = computemesh::run(&args, subject.as_deref())?;
-            if let Some(rec) = out.record {
-                let a = ledger.append(rec)?;
-                eprintln!(
-                    "intelos: recorded #{}: {}",
-                    a.record.seq, a.record.record.title
-                );
+            match out.record {
+                // Exit with the verdict, as `eval --mesh` does: a recorded
+                // fail or inconclusive never exits 0 (A-2). cmesh's own
+                // exit code stays in the record's `exit_code`.
+                Some(rec) => {
+                    let status = rec.status;
+                    let a = ledger.append(rec)?;
+                    eprintln!(
+                        "intelos: recorded #{}: {}",
+                        a.record.seq, a.record.record.title
+                    );
+                    Ok(status.exit_code())
+                }
+                // Not recorded (e.g. `status`): cmesh's own exit code.
+                None => Ok(out.exit_code.unwrap_or(1)),
             }
-            // Pass cmesh's own exit code through so scripts keep working.
-            Ok(out.exit_code.unwrap_or(1))
+        }
+        Cmd::Sandbox { limit } => {
+            let ws = workspace(&cli.workspace)?;
+            let mut ledger = ws.open_ledger()?;
+            let (mut added, mut seen) = (0, 0);
+            for rec in sandbox::import(limit)? {
+                let a = ledger.append(rec)?;
+                if a.duplicate {
+                    seen += 1;
+                } else {
+                    added += 1;
+                    eprintln!(
+                        "intelos: recorded #{}: {}",
+                        a.record.seq, a.record.record.title
+                    );
+                }
+            }
+            eprintln!("intelos: sandbox: {added} new, {seen} already recorded");
+            Ok(0)
         }
         Cmd::Status {
             format,

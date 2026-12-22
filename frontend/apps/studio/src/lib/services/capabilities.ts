@@ -14,7 +14,7 @@
  */
 export type Maturity = "live" | "bridge" | "experimental" | "design-only" | "review-gated";
 
-export type Engine = "intelos" | "computemesh" | "neuralsurgeon" | "codeproof" | "aegisq";
+export type Engine = "intelos" | "computemesh" | "neuralsurgeon" | "codeproof" | "aegisq" | "sandbox";
 
 export interface Capability {
   id: string;
@@ -34,6 +34,7 @@ export const ENGINE_LABEL: Record<Engine, string> = {
   neuralsurgeon: "NeuralSurgeon",
   codeproof: "CodeProof",
   aegisq: "AegisQ",
+  sandbox: "Sandbox",
 };
 
 export const ENGINE_VERSION: Record<Engine, string> = {
@@ -42,6 +43,7 @@ export const ENGINE_VERSION: Record<Engine, string> = {
   neuralsurgeon: "0.1.0.dev0",
   codeproof: "0.32.0",
   aegisq: "1.0.0-rc.1",
+  sandbox: "0.1.0",
 };
 
 export const CAPABILITIES: Capability[] = [
@@ -81,6 +83,15 @@ export const CAPABILITIES: Capability[] = [
   { id: "cp-reports", label: "Verification reports", engine: "codeproof", maturity: "live", route: "/evaluations", basis: "report.json via the ledger (intelos ingest codeproof) or CODEPROOF_REPORT" },
   { id: "cp-signatures", label: "Signed report checks", engine: "codeproof", maturity: "live", route: "/evaluations", basis: "check-proof result recorded with each ingest" },
   { id: "cp-agent", label: "Agent contract checks", engine: "codeproof", maturity: "experimental", route: "/agents", basis: "codeproof eval agent exists; its output is not ingested yet. intelos agent check implements the same contract kinds natively" },
+
+  // Sandbox (agent egress and credential broker). Evidence only: the Studio
+  // never sees a credential value, a request or response body, or tool
+  // arguments, and it cannot widen or approve anything.
+  { id: "sb-sessions", label: "Sandboxed sessions, denials and tool calls", engine: "sandbox", maturity: "bridge", route: "/ledger?source=sandbox", basis: "intelos sandbox imports broker evidence (broker.evidence/v1) into the ledger: per session, decision counts by reason, hosts, MCP tools, approvals and exec outcomes; unverified audit chains are inconclusive" },
+  { id: "sb-credentials", label: "Credential metadata", engine: "sandbox", maturity: "bridge", route: "/ledger?source=sandbox", basis: "Credential names and use counts per session from broker evidence; values stay in the broker and never reach the Studio" },
+  { id: "sb-host", label: "Broker host, sandbox layers and enforced limits", engine: "sandbox", maturity: "bridge", route: "/ledger?source=sandbox", basis: "broker capabilities --json via intelos sandbox; limits the broker does not enforce (for example GPUs, process counts, memory on macOS) are recorded as unsupported" },
+  { id: "sb-approve", label: "Approve a pending tool call", engine: "sandbox", maturity: "design-only", route: "/ledger?source=sandbox", basis: "Per-call approvals are granted at the broker (its own approval flow); the Studio only shows requested and granted counts", blockedBy: "No Studio write path to the broker; adding one needs its own security review" },
+  { id: "sb-live", label: "Live session stream", engine: "sandbox", maturity: "design-only", route: "/ledger?source=sandbox", basis: "Evidence is imported on demand by intelos sandbox; the broker has no push or HTTP API" },
 
   // AegisQ
   { id: "aq-inventory", label: "Cryptographic inventory (CBOM)", engine: "aegisq", maturity: "bridge", route: "/security", basis: "aegisq scan -f json, read from AEGISQ_REPORT; no API. Starting inventory to verify, not an audit" },
