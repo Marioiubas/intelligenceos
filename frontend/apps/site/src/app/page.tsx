@@ -1,18 +1,18 @@
 import { BRAND, CAPABILITIES, ENGINES } from "@intelos/brand";
 import Link from "next/link";
 import { DecisionReplay } from "@/components/decision-replay";
-import { GatewayField } from "@/components/gateway-field";
-import { EngineHub } from "@/components/engine-hub";
-import { Spotlight } from "@/components/spotlight";
-import { Interval } from "@/components/interval";
+import { EarnAPass } from "@/components/earn-a-pass";
+import { EngineGlyph } from "@/components/engine-glyph";
+import { MarkStage } from "@/components/mark-stage";
 import { SITE } from "@/lib/site";
 import { PageMotion } from "@/components/page-motion";
 
+// Cost, data, dependence, evidence: one sentence each.
 const PROBLEMS = [
-  { title: "Cost", text: "Every request is rented at frontier prices, even when a small open model would do the job." },
-  { title: "Data", text: "Restricted data either goes to an outside API, or the workflow does without AI." },
-  { title: "Dependence", text: "Prompts, evaluations and fine-tunes are tied to one vendor's model." },
-  { title: "Evidence", text: "Nobody can say, with measurements, whether the cheaper or private model is good enough." },
+  "Every request is rented at frontier prices, even when a small open model would do the job.",
+  "Restricted data either goes to an outside API, or the workflow does without AI.",
+  "Prompts, evaluations and fine-tunes are tied to one vendor's model.",
+  "And nobody can say, with measurements, whether the cheaper or private model is good enough.",
 ];
 
 const PILOT = [
@@ -33,44 +33,34 @@ const PROOF = [
 export default function Home() {
   return (
     <>
-      <section data-anim-hero className="relative isolate overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 [background-image:radial-gradient(var(--line-strong)_1px,transparent_1px)] [background-size:24px_24px] opacity-60 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_35%,black,transparent)]"
-        />
-        <div className="mx-auto max-w-[1200px] px-5 pt-14 sm:px-8 lg:pt-20">
-          <h1 data-anim="words" className="display-xl max-w-[20ch] text-ink">
-            Your AI, on your hardware, with evidence.
-          </h1>
-          <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <p data-anim="rise" data-delay="500" className="lede max-w-[36rem]">
-              {BRAND.name} runs open models on the computers you already own, measures them on your own tasks, and enforces where each class of data may go. When no model has earned a request, it is refused, not quietly sent somewhere else.
-            </p>
-            <div data-anim="stagger" data-delay="700" className="flex flex-wrap gap-3 lg:justify-end">
-              <Link href="/company#pilot" className="rounded-control bg-ink px-5 py-3 font-medium text-paper hover:bg-ink-2">
-                Start a pilot
-              </Link>
-              <Link href="/platform" className="rounded-control border border-line-strong bg-paper px-5 py-3 font-medium text-ink hover:border-ink">
-                How it works
-              </Link>
-            </div>
-          </div>
+      <section data-anim-hero className="px-3 pt-3 pb-20 sm:px-5 sm:pt-5 lg:pb-28">
+        <div className="mx-auto max-w-[1680px]">
+          <MarkStage
+            title="Your AI, on your hardware, with evidence."
+            lede={`${BRAND.name} runs open models on the computers you already own, measures them on your own tasks, and enforces where each class of data may go. When no model has earned a request, it is refused, not quietly sent somewhere else.`}
+          />
         </div>
-        <div className="mx-auto max-w-[1200px] px-5 pt-16 pb-20 sm:px-8 lg:pt-20">
-          <GatewayField />
+      </section>
+
+      <section className="border-t border-line bg-surface">
+        <div className="wrap py-24 lg:py-40">
+          <h2 className="text-[17px] text-muted">Most company AI is rented, and little of it is measured.</h2>
+          <div data-anim="read" className="mt-8 max-w-[34ch] text-[clamp(1.75rem,4.3vw,3.75rem)] leading-[1.12] font-medium tracking-[-0.045em] text-ink">
+            {PROBLEMS.join(" ")}
+          </div>
         </div>
       </section>
 
       <section className="border-t border-line">
-        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center">
+        <div className="wrap grid gap-12 py-24 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-20 lg:py-32">
           <div>
             <h2 data-anim="words" className="headline">Watch one real request get routed.</h2>
-            <p data-anim="rise" className="lede mt-5 max-w-[30rem]">
+            <p data-anim="rise" className="lede mt-6 max-w-[30rem]">
               A restricted order arrives. Policy closes the outside lanes, evidence decides the model, and your own machine answers. This is a replay of a recorded run, not an animation of one.
             </p>
             <dl data-anim="stagger" className="mt-10 grid max-w-[30rem] grid-cols-2 gap-x-8 gap-y-7">
               {PROOF.map((p) => (
-                <div key={p.label} className="flex flex-col-reverse justify-end border-t border-line pt-4">
+                <div key={p.label} className="flex flex-col-reverse justify-end border-t border-line-strong pt-4">
                   <dt className="mt-2 text-[14px] leading-snug text-muted">{p.label}</dt>
                   <dd className="font-mono text-[clamp(1.6rem,3vw,2.25rem)] leading-none tracking-tight text-ink">
                     <span data-anim="count" data-to={p.value} data-decimals={p.decimals}>
@@ -81,109 +71,109 @@ export default function Home() {
               ))}
             </dl>
             <p data-anim="rise" className="mt-8 max-w-[30rem] text-[15px] text-muted">
-              Or{" "}
-              <a href={SITE.demoUrl} className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-                try the Studio
-              </a>{" "}
-              on demonstration data, no sign-up.
+              Or <a href={SITE.demoUrl} className="link">try the Studio</a> on demonstration data, no sign-up.
             </p>
           </div>
-          <div data-anim="rise" data-replay>
-            <DecisionReplay />
+          <div className="dots -mx-5 px-5 py-8 sm:mx-0 sm:p-10">
+            <div data-anim="rise" data-replay>
+              <DecisionReplay />
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="border-y border-line bg-surface">
-        <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8">
-          <h2 data-anim="words" className="headline max-w-[22ch]">Most company AI is rented, and little of it is measured.</h2>
-          <dl data-anim="stagger" className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-            {PROBLEMS.map((p) => (
-              <div key={p.title} className="relative pt-5">
-                <span data-anim="draw" aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
-                <dt className="text-lg font-semibold text-ink">{p.title}</dt>
-                <dd className="mt-2 text-[15px] leading-relaxed text-muted">{p.text}</dd>
-              </div>
-            ))}
-          </dl>
+      <section className="border-t border-line">
+        <div className="wrap py-24 lg:py-32">
+          <h2 data-anim="words" className="headline max-w-[14ch]">A pass has to be earned.</h2>
+          <div className="mt-6 grid gap-x-12 gap-y-5 lg:grid-cols-2">
+            <p data-anim="rise" className="lede">
+              A model is allowed to serve a task only when the lower end of its confidence interval clears your bar, on enough of your own examples. Too few samples, stale evidence or an unverifiable report is inconclusive, never a pass.
+            </p>
+            <p data-anim="rise" className="max-w-[26rem] self-end text-[15px] text-muted lg:justify-self-end">
+              Move the sliders and try to earn one. It applies the same rule the engine does.{" "}
+              <Link href="/platform#recorded-runs" className="link">See the recorded runs</Link>
+            </p>
+          </div>
+          <div data-anim="rise" className="mt-12">
+            <EarnAPass />
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-[1200px] gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <div>
-          <h2 data-anim="words" className="headline">A pass has to be earned.</h2>
-          <p className="lede mt-5 max-w-[32rem]">
-            A model is allowed to serve a task only when the lower end of its confidence interval clears your bar, on enough of your own examples. Too few samples, stale evidence or an unverifiable report is inconclusive, never a pass.
-          </p>
-          <p className="mt-5 max-w-[32rem] text-[15px] text-muted">The three results below are illustrations of the rule. The one in the replay above is a recorded run; <Link href="/platform#recorded-runs" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">see how it was measured</Link>.</p>
-        </div>
-        <div data-anim="rise" className="space-y-7 rounded-panel border border-line bg-surface p-6 sm:p-8">
-          <Interval verdict="pass" score={0.91} low={0.87} high={0.94} n={400} label="Pass" text="The whole interval sits above the bar. Deployable." />
-          <Interval verdict="inconclusive" score={0.88} low={0.79} high={0.94} n={60} label="Inconclusive" text="Probably good enough, but the interval still crosses the bar. Measure more." />
-          <Interval verdict="fail" score={0.71} low={0.66} high={0.76} n={300} label="Fail" text="Even the optimistic end is below the bar. Not served for this task." />
-        </div>
-      </section>
-
-      <section className="border-y border-line bg-surface">
-        <div className="mx-auto max-w-[1200px] px-5 py-24 sm:px-8">
+      <section className="border-t border-line bg-surface">
+        <div className="wrap py-24 lg:py-32">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
             <h2 data-anim="words" className="headline">Independent engines, one workspace.</h2>
-            <p className="lede">Fabric, Forma, Evidence and Boundary are built on open-source engines that are useful on their own. Trust (AegisQ) stays private until it has been independently reviewed. Studio ties them together with a model registry, an evaluating gateway and one tamper-evident ledger.</p>
+            <p data-anim="rise" className="lede">Fabric, Forma, Evidence and Boundary are built on open-source engines that are useful on their own. Trust (AegisQ) stays private until it has been independently reviewed. Studio ties them together with a model registry, an evaluating gateway and one tamper-evident ledger.</p>
           </div>
-          <div className="mt-16 mb-14">
-            <EngineHub />
-          </div>
-          <div data-anim="stagger" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-16">
             {ENGINES.map((e) => (
-              <Spotlight key={e.id}>
-                <div className="flex items-baseline justify-between gap-4">
-                  <h3 className="text-xl font-semibold text-ink">{e.capability}</h3>
-                  <span className="text-sm text-faint">{e.name}</span>
+              <li key={e.id} className="relative grid items-center gap-x-10 gap-y-4 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_210px] lg:py-10">
+                <span data-anim="draw" aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
+                <div data-anim="rise">
+                  <h3 className={`text-[clamp(2.25rem,5vw,4rem)] leading-none font-medium tracking-[-0.055em] ${e.repo ? "text-ink" : "text-muted"}`}>{e.capability}</h3>
                 </div>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted">{e.job}.</p>
-                {e.repo ? (
-                  <a href={e.repo} className="mt-4 inline-block text-[15px] text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-                    Source on GitHub · {e.license}
-                  </a>
-                ) : (
-                  <p className="mt-4 text-[15px] text-faint">Source opens after independent review.</p>
-                )}
-              </Spotlight>
+                <div data-anim="rise" data-delay="80">
+                  <p className="max-w-[30rem] text-[17px] leading-relaxed text-ink-2">{e.job}.</p>
+                  <p className="mt-2 text-[15px] text-muted">
+                    {e.repo ? (
+                      <>
+                        <a href={e.repo} className="link">{e.name} on GitHub</a>, {e.license}
+                      </>
+                    ) : (
+                      <>{e.name}. Source opens after independent review.</>
+                    )}
+                  </p>
+                </div>
+                <div className="order-first md:order-none md:justify-self-end">
+                  <EngineGlyph id={e.id} />
+                </div>
+              </li>
             ))}
-          </div>
-          <p className="mt-10 max-w-[44rem] text-[15px] text-muted">
-            {BRAND.research} also works on{" "}
-            {CAPABILITIES.filter((c) => c.maturity === "research").map((c, k, all) => (
-              <span key={c.id}>
-                <span className="text-ink">{c.name}</span> ({c.outcome.charAt(0).toLowerCase() + c.outcome.slice(1)}){k < all.length - 1 ? " and " : ""}
-              </span>
-            ))}
-            . Neither is part of the product until it is validated.
+          </ul>
+          <p className="border-t border-line-strong pt-8 text-[15px] text-muted">
+            <span className="block max-w-[46rem]">
+              {BRAND.research} also works on{" "}
+              {CAPABILITIES.filter((c) => c.maturity === "research").map((c, k, all) => (
+                <span key={c.id}>
+                  <span className="text-ink">{c.name}</span> ({c.outcome.charAt(0).toLowerCase() + c.outcome.slice(1)}){k < all.length - 1 ? " and " : ""}
+                </span>
+              ))}
+              . Neither is part of the product until it is validated.
+            </span>
           </p>
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1200px] px-5 py-24 sm:px-8" aria-labelledby="pilot-h">
-        <h2 id="pilot-h" data-anim="words" className="headline max-w-[24ch]">
-          The first engagement is a pilot, done by hand.
-        </h2>
-        <ol data-anim="stagger" className="mt-12 grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-          {PILOT.map((s, i) => (
-            <li key={s.title} className="relative border-t-2 border-line pt-5">
-              <span data-anim="draw" data-delay={String(200 + i * 260)} aria-hidden="true" className="absolute inset-x-0 -top-0.5 h-0.5 bg-ink" />
-              <span className="font-mono text-sm text-muted">{i + 1}</span>
-              <h3 className="mt-2 text-lg font-semibold text-ink">{s.title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">{s.text}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Link href="/company#pilot" className="rounded-control bg-ink px-5 py-3 font-medium text-paper hover:bg-ink-2">
-            Start a pilot
-          </Link>
-          <Link href="/pricing" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-            What a pilot costs
-          </Link>
+      <section className="border-t border-line px-3 py-3 sm:px-5 sm:py-5" aria-labelledby="pilot-h">
+        <div className="on-ink mx-auto max-w-[1680px] rounded-[14px] px-5 py-16 sm:px-11 lg:py-24">
+          <h2 id="pilot-h" data-anim="words" className="display-xl max-w-[15ch]">
+            The first engagement is a pilot, done by hand.
+          </h2>
+          <div className="relative mt-16 lg:mt-24">
+            <div aria-hidden="true" className="absolute inset-x-0 top-0 hidden h-0.5 bg-paper/20 lg:block">
+              <span data-anim="track" className="block size-full bg-paper" />
+            </div>
+            <ol data-anim="stagger" className="grid gap-x-10 gap-y-10 md:grid-cols-2 lg:grid-cols-4 lg:pt-7">
+              {PILOT.map((s, i) => (
+                <li key={s.title} className="border-t border-paper/25 pt-5 lg:border-0 lg:pt-0">
+                  <h3 className="text-xl font-medium tracking-tight">
+                    <span className="mr-2 font-mono text-[15px] text-paper/60">{i + 1}</span>
+                    {s.title}
+                  </h3>
+                  <p className="mt-3 text-[16px] leading-relaxed text-paper/75">{s.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="mt-14 flex flex-wrap gap-3">
+            <Link href="/company#pilot" className="btn bg-paper text-ink hover:bg-paper/85">
+              Start a pilot
+            </Link>
+            <Link href="/pricing" className="btn border border-paper/35 text-paper hover:border-paper">
+              What a pilot costs
+            </Link>
+          </div>
         </div>
       </section>
       <PageMotion />

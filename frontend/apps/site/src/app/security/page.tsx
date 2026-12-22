@@ -24,25 +24,32 @@ const NOT = [
 export default function Security() {
   return (
     <>
-      <PageIntro title="What we enforce, and what we don't.">
+      <PageIntro title="What we enforce, and what we don't." mark={[80, 80]}>
         <p>Security claims are only useful if their limits are written down. This page lists both, from the threat model that ships with the code. Each item under Enforced today is covered by a test in the repository; tests show the behaviour, not the absence of every bypass.</p>
       </PageIntro>
 
       <Section tinted title="Enforced today">
-        <dl data-anim="stagger" className="divide-y divide-line border-y border-line">
+        <dl>
           {ENFORCED.map(([threat, how]) => (
-            <div key={threat} className="grid gap-2 py-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-10">
-              <dt className="font-semibold text-ink">{threat}</dt>
-              <dd className="text-[15px] leading-relaxed text-muted">{how}</dd>
+            <div key={threat} className="relative grid items-start gap-x-10 gap-y-3 py-8 md:grid-cols-[88px_minmax(0,0.9fr)_minmax(0,1.1fr)]">
+              <span data-anim="draw" aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
+              <span data-anim="stop" aria-hidden="true" className="gate-glyph">
+                <span data-part="wire" />
+                <span data-part="gate" />
+                <span data-part="request" />
+              </span>
+              <dt className="text-xl leading-snug font-medium tracking-tight text-ink">{threat}</dt>
+              <dd className="max-w-[36rem] text-[16px] leading-relaxed text-muted">{how}</dd>
             </div>
           ))}
         </dl>
       </Section>
 
       <Section title="Not guaranteed">
-        <ul data-anim="stagger" className="max-w-[46rem] space-y-4">
+        <ul data-anim="stagger" className="grid gap-x-16 gap-y-8 md:grid-cols-2">
           {NOT.map((n) => (
-            <li key={n} className="border-l-2 border-line-strong pl-5 text-[17px] leading-relaxed text-ink-2">
+            <li key={n} className="grid grid-cols-[14px_minmax(0,1fr)] gap-5 text-[17px] leading-relaxed text-ink-2">
+              <span aria-hidden="true" className="loc-external mt-1.5 size-3.5 rounded-[3px] text-ink" />
               {n}
             </li>
           ))}

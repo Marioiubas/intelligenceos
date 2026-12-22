@@ -84,7 +84,19 @@ Motion is built on anime.js (`apps/studio/src/lib/motion.ts`, `components/motion
 - **Charts.** ECharts series draw in once.
 - **Safety.** Entering elements are hidden only while `<html>` has `motion-ok`, which the layout script sets before first paint and removes after 3 s if the motion code never starts. `prefers-reduced-motion` gets the finished state everywhere, with no animation.
 
-The public site follows the same rules with its own motion layer (`components/page-motion.tsx`, opted into with `data-anim` attributes). Its one orchestrated moment is the hero's gateway illustration (`components/gateway-field.tsx`). The lines draw in, then requests flow from your applications to the gateway. Restricted ones (filled dots) only ever continue to your own hardware, others may go to any lane, and a request no model has earned is refused at the gateway. It is captioned as an illustration of the rule, not live traffic, and it carries no counts. The flow runs only while it is on screen and the tab is visible. Below it, the recorded-run replay and its figures count up from the real run. The engines diagram (`components/engine-hub.tsx`) draws the three open-source engines into the control plane, with work flowing along their lines. AegisQ's line is dashed and carries nothing while it stays private and unreviewed. With reduced motion both diagrams are shown still and fully drawn.
+### The public site
+
+The site follows the same rules with its own motion layer, `components/page-motion.tsx`. An element opts in with `data-anim`, and the file's header lists the kinds. Interactive pieces use anime.js directly and check `canMove()` (`lib/motion.ts`) first.
+
+The mark is the site's layout motif. Its four cells always mean the same thing: solid is your hardware, hatched is a confidential provider, outline is an external API, strokes are the ledger. `.mark-stage` and `.mark-figure` in `globals.css` lay the cells out from two numbers, `--c` and `--r`, which place the crossing in percent.
+
+- **Hero** (`components/mark-stage.tsx`). The one orchestrated moment. The mark opens out to fill the page and becomes the gateway diagram: requests run along the gutters to the crossing, then enter an open cell or are refused, and each decision is written to the ledger cell. Choosing a data class resizes the cells by the rules in `examples/order-extraction/intelos.toml`. It is captioned as an illustration and shows no counts or times. It runs only while on screen with the tab visible.
+- **Evidence instrument** (`components/earn-a-pass.tsx`). Sliders for sample count and correct answers. The interval and verdict come from `lib/evidence.ts`, a port of the rule in `src/eval.rs`; change both together. The first example is the recorded run, and the caption says the others are made up.
+- **Engine glyphs** (`components/engine-glyph.tsx`). One small cell animation per engine, showing what it does. AegisQ stays outlined and still while it is private and unreviewed.
+- **Pricing example** (`components/share-calculator.tsx`). A worked example with every assumption printed beside the result.
+- **Page titles** (`components/mark-figure.tsx`). The mark again, with proportions set per page. Decorative.
+
+With reduced motion the controls all still work, and every figure is shown still and complete.
 
 ## Accessibility
 
