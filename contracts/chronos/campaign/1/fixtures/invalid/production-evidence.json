@@ -1,0 +1,312 @@
+{
+  "schema": "chronos-campaign/1",
+  "name": "computemesh-1.3.0-services",
+  "title": "Service checks on the released ComputeMesh 1.3.0 (EXP-0069)",
+  "evidence_class": "production observation (ComputeMesh)",
+  "accepts": "nothing",
+  "pins": "research",
+  "written": {
+    "when": "afterwards",
+    "note": "Written on 2026-12-23 for the runs of EXP-0069, which were made on 2026-12-22. The predictions were committed before those runs (EXP-0068); this file was not."
+  },
+  "target": {
+    "system": "computemesh",
+    "repository": "Marioiubas/computemesh",
+    "version": "1.3.0",
+    "revision": "95f7339c7f9099fa372057793c5578b85b93ba39"
+  },
+  "harness": {
+    "repository": "Marioiubas/computemesh",
+    "name": "computemesh tests/differential-1.3.0",
+    "revision": "4aeee344e895a15e0e85ed10e9d7195a73b72416"
+  },
+  "platforms": [
+    {
+      "name": "linux-x86_64",
+      "observations": "linux/observations",
+      "binary_sha256": "1628cc346ac918b8427ff85e3eac9c0d043f54b2a5941f64c2b205ed8607024c",
+      "archive_sha256": "30ab149efbc6ba40959e2d34ffde42723eed52727553d381eaf92805161b364e"
+    },
+    {
+      "name": "macos-arm64",
+      "observations": "macos/observations",
+      "binary_sha256": "a395a37a9923a8e263194e154b8f000ad5aa510dbee55c19edce7c2fca88576d",
+      "archive_sha256": "e1f280896b605464460b9252c725b0fd3befb7c471246b5e76610c5dc5c4d66f"
+    }
+  ],
+  "runs_per_scenario": 10,
+  "scenarios": [
+    {
+      "name": "replica-coordinator-restart",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-coordinator-restart.json",
+        "sha256": "182184a3bd0547ac30c3f5303da5d1bdf25270b63edfb635c6b6247db621db1f"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-coordinator-restart-prediction.json",
+        "sha256": "4911b232105133fe9f8b0687993d16b4deebc37d6656c8096bf7fd5477d97668"
+      }
+    },
+    {
+      "name": "replica-crash",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-crash.json",
+        "sha256": "3b843f0bbfe87041aefab0a07a1ddd840759802e829dace841d3ff17ed6ed874"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-crash-prediction.json",
+        "sha256": "a37486679311cc2316f0de42fc3f5c5ea130de80bbb0442b7d79aaa1c39a19ad"
+      }
+    },
+    {
+      "name": "replica-crash-loop",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-crash-loop.json",
+        "sha256": "3f05717288b4600700e51351d216664c01d05d5ba8a0e4853c8c0824b46514e4"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-crash-loop-prediction.json",
+        "sha256": "a35a9e3a62985501a31f9aa75d12ec0eb4066b0c1477c9d6aefd3dc17df6ab09"
+      }
+    },
+    {
+      "name": "replica-stale-report",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-stale-report.json",
+        "sha256": "05e379cd0e74684d5fae115e68109c7d722e20b6c9d054c718f45401ec0bdd1c"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-stale-report-prediction.json",
+        "sha256": "b451f050678dd25dbeee0dfb36b3805bba7dafee80594d88af76b62c8e5d0856"
+      }
+    },
+    {
+      "name": "replica-unhealthy",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-unhealthy.json",
+        "sha256": "1ebe56f8474b86b74238d5ab2bfeb2f4f2ff04b112cb44c0311d35a80b395c2d"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-unhealthy-prediction.json",
+        "sha256": "0aa53bfe1136bf7aa3af52865fe14b119e20905c411546520f5c518ab3e4baf4"
+      }
+    },
+    {
+      "name": "replica-unhealthy-commit-held",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-unhealthy-commit-held.json",
+        "sha256": "e857bcb9ece78c61ea15831b83405691eb95aec4aa9799762f6000108cd0645d"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-unhealthy-commit-held-prediction.json",
+        "sha256": "4bbcf3b38baf6d43e79f2ff985bbe33bd70a70321888c51001be149509d69959"
+      }
+    },
+    {
+      "name": "replica-unhealthy-coordinator-restart",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-unhealthy-coordinator-restart.json",
+        "sha256": "979375ab542833a4787e6c234fe4feedd85a092ebcfcdc52220e7c8d8ea70a0f"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-unhealthy-coordinator-restart-prediction.json",
+        "sha256": "3e38a0f947e622948c5c88e75c31de18a05b6dd837f6d99f646051a5d2e0718d"
+      }
+    },
+    {
+      "name": "replica-worker-kill",
+      "scenario": {
+        "file": "../differential/1.3.0/replica-worker-kill.json",
+        "sha256": "c874f2c0a83a48482ef0b76e33e125e77af55028e140c9bfd38c3da822ea8451"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/replica-worker-kill-prediction.json",
+        "sha256": "e7ed60cc3d04a1945a4a7366d8765a7c6cdedfdd4c5b08eb8cdfe4bb7ed083a1"
+      }
+    },
+    {
+      "name": "service-commit-fails",
+      "scenario": {
+        "file": "../differential/1.3.0/service-commit-fails.json",
+        "sha256": "6f0a37e13f974651b43e331da9aa3de95e6a51fd901541f1a4ccd27b4f190c1c"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-commit-fails-prediction.json",
+        "sha256": "e225f87abf9ca20bd49086aaa8d76a57eaec480d86e938bdf1629f6c437caeb6"
+      }
+    },
+    {
+      "name": "service-coordinator-kill-after-commit",
+      "scenario": {
+        "file": "../differential/1.3.0/service-coordinator-kill-after-commit.json",
+        "sha256": "2516ee0b4405f31fd02a1c6719509626f76ede7dbf432fb6ece11252b35a1973"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-coordinator-kill-after-commit-prediction.json",
+        "sha256": "839377c9bc7ecb075cbdfd7a377ec28e2e03c4ed92f3c678c0542f744434f86b"
+      }
+    },
+    {
+      "name": "service-coordinator-kill-before-commit",
+      "scenario": {
+        "file": "../differential/1.3.0/service-coordinator-kill-before-commit.json",
+        "sha256": "cfa6f49a0836ad4909c6f5fdcd02091cf295bbdcd71cb6d3c2a3b9c2242f6fcb"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-coordinator-kill-before-commit-prediction.json",
+        "sha256": "41996cc6c7ec331f049621bb7bd8e28e50a9b13b9236a018b1feaee38fc59ba3"
+      }
+    },
+    {
+      "name": "service-coordinator-kill-before-start",
+      "scenario": {
+        "file": "../differential/1.3.0/service-coordinator-kill-before-start.json",
+        "sha256": "eb4e957595dc7a62e3e6a8dd93670574d553e820f0fa2e2c7dc7f98499eb5268"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-coordinator-kill-before-start-prediction.json",
+        "sha256": "738916cde30aec047db16410b84c067a58590715f7e94190a39ba28008afa8d1"
+      }
+    },
+    {
+      "name": "service-replica-exit",
+      "scenario": {
+        "file": "../differential/1.3.0/service-replica-exit.json",
+        "sha256": "a4cea222011cad25fcf0bb77f500196a038b96d752bb1d06ac85a067ff3146d2"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-replica-exit-prediction.json",
+        "sha256": "9fd31a966293a19ad5923e86a032398d83a6bb5f7e515df7108fc946dbee9ea6"
+      }
+    },
+    {
+      "name": "service-start-fails",
+      "scenario": {
+        "file": "../differential/1.3.0/service-start-fails.json",
+        "sha256": "a7c568225ddfd136dc1e16ccce2615d8850ded0e7697ef21a2cd17e922fcd30f"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-start-fails-prediction.json",
+        "sha256": "27b7837d69313db7e449796f731bf66229f6da95172344148b02004b916c7210"
+      }
+    },
+    {
+      "name": "service-stop",
+      "scenario": {
+        "file": "../differential/1.3.0/service-stop.json",
+        "sha256": "d8da11366b3821c4a269ccc4b3a1a2305d43a90c0b7995ac1ff460c44079584c"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-stop-prediction.json",
+        "sha256": "71b814c8da370e56a0bb8d3d27a9f0654702f883fb5edd67b736af2bacff96bd"
+      }
+    },
+    {
+      "name": "service-stop-during-backoff",
+      "scenario": {
+        "file": "../differential/1.3.0/service-stop-during-backoff.json",
+        "sha256": "80ef853b6d4fa01c8c05404875ab284e3404d10581c61b55c441cced19def57d"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-stop-during-backoff-prediction.json",
+        "sha256": "b866388e3076aaecf005fd1a2e1f8dd02b46f7785e165a80dafa5f406879cd58"
+      }
+    },
+    {
+      "name": "service-stop-not-saved",
+      "scenario": {
+        "file": "../differential/1.3.0/service-stop-not-saved.json",
+        "sha256": "34f7e971bfaa58e31c88f2e840562dde808677990a146bc4810069efa2262af6"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-stop-not-saved-prediction.json",
+        "sha256": "105eae27692bf7a437f22d671ee24f98c3d677583c7b41340ce3ed282ea75dcf"
+      }
+    },
+    {
+      "name": "service-stop-while-held",
+      "scenario": {
+        "file": "../differential/1.3.0/service-stop-while-held.json",
+        "sha256": "c797dce965ba162eee74987a96e6a8def6943321725e683f1c9f027499b97dfb"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-stop-while-held-prediction.json",
+        "sha256": "c9c18d2fc9a8387e1fd5ff794acbb806b761e67b7652a35aa02dc5d2e13c8bff"
+      }
+    },
+    {
+      "name": "service-stop-while-running",
+      "scenario": {
+        "file": "../differential/1.3.0/service-stop-while-running.json",
+        "sha256": "a2cb7c23c1759040d1f318ff49a79f1f79373ee296fca4d74d85d248ea5dc2e8"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-stop-while-running-prediction.json",
+        "sha256": "895f5151d250fb796b64a201a457a417c922c5617e8f5afec127e49fb678c482"
+      }
+    },
+    {
+      "name": "service-two-replicas-backoff",
+      "scenario": {
+        "file": "../differential/1.3.0/service-two-replicas-backoff.json",
+        "sha256": "1fd36739fa3f595eb1dfc0b9adbd2752079b348e589c50e0b8ac97e81485f2e0"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-two-replicas-backoff-prediction.json",
+        "sha256": "5ce224465f13d8b8fa74f97e84bb9a424499305aa7f91a82ba17faacce521ca0"
+      }
+    },
+    {
+      "name": "service-worker-kill",
+      "scenario": {
+        "file": "../differential/1.3.0/service-worker-kill.json",
+        "sha256": "9390afbd70a691795ce3817c099d020002b4f42b61ccbbddd1c6379098f2a030"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-worker-kill-prediction.json",
+        "sha256": "0dc1d98b74a4d8aa584c6a72db42d08b22953c1595e8e0927d0dddd7fc0c0f05"
+      }
+    },
+    {
+      "name": "service-worker-kill-before-start",
+      "scenario": {
+        "file": "../differential/1.3.0/service-worker-kill-before-start.json",
+        "sha256": "d056c29651350e15b9fb573feea9a19078c704ff62c4d8b9bb2dc58a398ee0de"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-worker-kill-before-start-prediction.json",
+        "sha256": "a7d21ed28f307dd772c8e7f5b8f74f2b543c4f43ccf64bc0f77e2117c5721d55"
+      }
+    },
+    {
+      "name": "service-worker-kill-while-committing",
+      "scenario": {
+        "file": "../differential/1.3.0/service-worker-kill-while-committing.json",
+        "sha256": "97e5472cb88df29c0d5f587b3f8a2984702225e65124d7fbb8d27e2b8db0399d"
+      },
+      "prediction": {
+        "file": "../../docs/06-experiments/data/exp-0068/predictions/service-worker-kill-while-committing-prediction.json",
+        "sha256": "71593366db5757e2e824fbb763b33c6932744738b839712dfcda99a0ba12029c"
+      }
+    }
+  ],
+  "evidence": {
+    "retention_days": 90,
+    "kept_in": "The Linux bundles are artifacts of the ComputeMesh workflow run 51143115769. The observations of both platforms are committed in docs/06-experiments/data/exp-0069."
+  },
+  "review": [
+    {
+      "who": "the ComputeMesh maintainer",
+      "what": "whether each predicted behaviour is the intended one, C1-1 above all"
+    },
+    {
+      "who": "CodeProof or another independent reviewer",
+      "what": "that the runs can be reproduced, that the evidence is intact, and that the harness detects the defects it claims to"
+    }
+  ],
+  "limitations": [
+    "Batch scenarios are not part of this campaign; they were run on 1.3.0-rc.9 (EXP-0063).",
+    "Windows was not run.",
+    "Checks the harness cannot see from outside the binary are not_observable."
+  ]
+}
