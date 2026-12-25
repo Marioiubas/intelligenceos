@@ -1,8 +1,10 @@
-//! CodeProof adapter: reads `.codeproof/report.json` (schema 0.4+).
+//! CodeProof adapter: reads `.codeproof/report.json` (schema 0.4 to 0.8).
 //!
-//! The adapter reads fields leniently by name so that newer report versions
-//! keep working. It does not recompute CodeProof's `proof_hash`; for
-//! cryptographic and freshness checks it calls `codeproof check-proof`.
+//! The adapter reads fields leniently by name, so a report with another
+//! `schema_version` is still recorded, but it cannot pass: a field that was
+//! renamed or changed its meaning would go unnoticed. The adapter does not
+//! recompute CodeProof's `proof_hash`; for cryptographic and freshness checks
+//! it calls `codeproof check-proof`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -14,6 +16,18 @@ use serde_json::{json, Map, Value};
 use crate::evidence::{sha256_hex, source, NewRecord, Status};
 
 pub const KIND: &str = "verification";
+
+/// Report schemas read here: 0.4 to 0.8, any patch version.
+const SCHEMA_MINORS: std::ops::RangeInclusive<u64> = 4..=8;
+
+/// Whether `schema_version` is one this adapter reads (`0.MINOR.PATCH`).
+fn known_schema(v: Option<&Value>) -> bool {
+    let Some(v) = v.and_then(Value::as_str) else {
+        return false;
+    };
+    let parts: Vec<Option<u64>> = v.split('.').map(|p| p.parse().ok()).collect();
+    matches!(parts[..], [Some(0), Some(minor), Some(_)] if SCHEMA_MINORS.contains(&minor))
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Options {
@@ -95,8 +109,9 @@ pub fn from_report_bytes(raw: &[u8], subject: Option<&str>) -> Result<NewRecord>
     }
 
     let verdict_raw = str_field(obj, "verdict").unwrap_or("inconclusive");
+    let schema_ok = known_schema(obj.get("schema_version"));
     let status = match verdict_raw {
-        "pass" => Status::Pass,
+        "pass" if schema_ok => Status::Pass,
         "fail" => Status::Fail,
         _ => Status::Inconclusive,
     };
@@ -160,7 +175,7 @@ pub fn from_report_bytes(raw: &[u8], subject: Option<&str>) -> Result<NewRecord>
     let findings_total: u64 = by_severity.values().sum();
 
     let title = format!(
-        "CodeProof {} · {} · {}/{} requirements verified · {} findings{}",
+        "CodeProof {} · {} · {}/{} requirements verified · {} findings{}{}",
         verdict_raw.to_ascii_uppercase(),
         project,
         verified,
@@ -169,6 +184,14 @@ pub fn from_report_bytes(raw: &[u8], subject: Option<&str>) -> Result<NewRecord>
         trust_score
             .map(|s| format!(" · score {s}"))
             .unwrap_or_default(),
+        if schema_ok {
+            String::new()
+        } else {
+            format!(
+                " · report schema {} is not known to this intelos",
+                str_field(obj, "schema_version").unwrap_or("(missing)")
+            )
+        },
     );
 
     let detail = json!({
@@ -337,6 +360,35 @@ mod tests {
             from_report_bytes(raw.as_bytes(), None).unwrap().status,
             Status::Inconclusive
         );
+    }
+
+    #[test]
+    fn unknown_report_schema_never_passes() {
+        let pass = REPORT.replace("\"verdict\": \"fail\"", "\"verdict\": \"pass\"");
+        let with = |raw: &str, v: &str| {
+            let raw = raw.replace("\"schema_version\": \"0.8.0\",", v);
+            from_report_bytes(raw.as_bytes(), None).unwrap()
+        };
+        for v in ["0.4.0", "0.8.0", "0.8.3"] {
+            let r = with(&pass, &format!("\"schema_version\": \"{v}\","));
+            assert_eq!(r.status, Status::Pass, "{v}");
+        }
+        for v in [
+            "",
+            "\"schema_version\": null,",
+            "\"schema_version\": 0.8,",
+            "\"schema_version\": \"0.3.0\",",
+            "\"schema_version\": \"0.9.0\",",
+            "\"schema_version\": \"1.0.0\",",
+            "\"schema_version\": \"0.8\",",
+            "\"schema_version\": \"acme-report/7\",",
+        ] {
+            let r = with(&pass, v);
+            assert_eq!(r.status, Status::Inconclusive, "{v}");
+            assert!(r.title.contains("is not known"), "{}", r.title);
+            // Only a pass is withheld; a failure still counts.
+            assert_eq!(with(REPORT, v).status, Status::Fail, "{v}");
+        }
     }
 
     #[test]
