@@ -33,6 +33,9 @@ getrandom = "0.2"
 
 [dev-dependencies]
 tempfile = "3"
+# An independent JSON Schema 2020-12 validator, used only by tests/contract_differential.rs
+# to check src/contracts.rs against the canonical contract schema. No network features.
+jsonschema = { version = "0.66", default-features = false }
 
 [profile.release]
 lto = "thin"

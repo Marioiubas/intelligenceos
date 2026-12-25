@@ -151,6 +151,44 @@ test("economics draws the per-day chart from usage.by_day", async ({ page }) => 
   await expect(panel.getByText("No daily breakdown from this backend")).toHaveCount(0);
 });
 
+test("overview: a failing simulation is shown in its own group and the headline is operational", async ({ page }) => {
+  await fetch(`${STUB_URL}/__simulation`, { method: "POST" });
+  await live(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Operational posture" })).toBeVisible();
+  await expect(page.getByText("across 4 subjects with operational evidence")).toBeVisible();
+  const sim = page.getByTestId("simulation-posture");
+  await expect(sim).toContainText("Chronos simulations");
+  await expect(sim).toContainText("Fail");
+  await expect(sim).toContainText("never part of the operational one");
+  await expect(page.getByText("Simulated, not observed.").first()).toBeVisible();
+});
+
+test("overview: a malformed passing simulation counts as inconclusive, not as a pass", async ({ page }) => {
+  await fetch(`${STUB_URL}/__malformed_simulation`, { method: "POST" });
+  await live(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Operational posture" })).toBeVisible();
+  // Recorded and effective status are "pass"; counted_status is "inconclusive".
+  await expect(page.getByText("2 subjects failing, 1 inconclusive, 2 passing, across 5 subjects with operational evidence.")).toBeVisible();
+  await expect(page.getByLabel(/^2 of 5 subjects passing/)).toBeVisible();
+  await expect(page.getByText(/Contract: claims chronos\.simulation-evidence\/1 but detail\.replay is missing/)).toBeVisible();
+  await expect(page.getByTestId("simulation-posture")).toHaveCount(0);
+});
+
+test("overview reads a posture from an intelos without evidence groups", async ({ page }) => {
+  await fetch(`${STUB_URL}/__legacy_posture`, { method: "POST" });
+  await live(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Workspace posture" })).toBeVisible();
+  await expect(page.getByTestId("simulation-posture")).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("The engine returned an error")).toHaveCount(0);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("agents shows contract evidence read from the control API", async ({ page }) => {
   await live(page);
   await page.goto("/agents");

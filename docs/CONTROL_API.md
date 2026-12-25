@@ -34,7 +34,7 @@ The token is compared in constant time. It is a single operator credential, not 
 | Method and path | Same shape as | Notes |
 |---|---|---|
 | `GET /api/v1/health` | — | `{"ok": true, "version", "workspace", "writes_enabled": bool, "records": n}` |
-| `GET /api/v1/status` | `intelos status --format json` | Posture. Query `max_age` (e.g. `7d`) optional |
+| `GET /api/v1/status` | `intelos status --format json` | Posture: `verdict` is operational (`verdict_scope`), `groups.operational` and `groups.simulation`, counted per entry by `counted_status` ([POSTURE_GROUPS.md](POSTURE_GROUPS.md)). Query `max_age` (e.g. `7d`) and `source` (display filter: entries only, verdicts unchanged; 400 for an invalid name) optional |
 | `GET /api/v1/records` | `intelos log --format json` | Query: `source`, `subject`, `kind`, `status`, `limit` (default 50, max 1000) |
 | `GET /api/v1/records/{seq}` | `intelos show <seq> --format json` | 404 if missing |
 | `GET /api/v1/verify` | `intelos verify --format json` | Recomputes the hash chain |

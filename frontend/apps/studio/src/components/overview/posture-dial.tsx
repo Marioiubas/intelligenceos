@@ -3,7 +3,7 @@ import { animate, createTimeline, stagger } from "animejs";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { motionOK } from "@/lib/motion";
-import type { PostureEntry, Verdict } from "@/lib/services/schemas";
+import { countedStatus, type PostureEntry, type Verdict } from "@/lib/services/schemas";
 
 const ORDER: Verdict[] = ["fail", "inconclusive", "pass", "info"];
 const STROKE: Record<Verdict, string> = { fail: "stroke-fail", inconclusive: "stroke-inconclusive", pass: "stroke-pass", info: "stroke-line-strong" };
@@ -14,18 +14,18 @@ const GRID = 11;
 
 /**
  * The workspace posture as a ring: one segment per subject with evidence,
- * failing first, coloured by its effective verdict. On first view anime.js
+ * failing first, coloured by the status it counts as (`counted_status`). On first view anime.js
  * ripples the dot field out from the centre, draws the segments in order,
  * sweeps once round the ring and pulses whatever is failing.
  */
 export function PostureDial({ entries, className }: { entries: PostureEntry[]; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const sorted = [...entries].sort((a, b) => ORDER.indexOf(a.effective) - ORDER.indexOf(b.effective));
+  const sorted = [...entries].sort((a, b) => ORDER.indexOf(countedStatus(a)) - ORDER.indexOf(countedStatus(b)));
   const n = sorted.length;
   const gap = n > 1 ? 3 : 0;
   const seg = n ? C / n : C;
   const len = Math.max(seg - gap, 0.5);
-  const passing = entries.filter((e) => e.effective === "pass").length;
+  const passing = entries.filter((e) => countedStatus(e) === "pass").length;
 
   // Layout effect: segments are reset before the browser paints them.
   useLayoutEffect(() => {
@@ -52,7 +52,7 @@ export function PostureDial({ entries, className }: { entries: PostureEntry[]; c
     };
   }, [n, len, passing]);
 
-  const counts = ORDER.map((v) => [v, entries.filter((e) => e.effective === v).length] as const).filter(([, c]) => c);
+  const counts = ORDER.map((v) => [v, entries.filter((e) => countedStatus(e) === v).length] as const).filter(([, c]) => c);
   return (
     <div
       ref={ref}
@@ -71,12 +71,12 @@ export function PostureDial({ entries, className }: { entries: PostureEntry[]; c
         {sorted.map((e, i) => (
           <circle
             key={e.seq}
-            data-seg={e.effective}
+            data-seg={countedStatus(e)}
             cx={SIZE / 2}
             cy={SIZE / 2}
             r={R}
             fill="none"
-            className={STROKE[e.effective]}
+            className={STROKE[countedStatus(e)]}
             strokeWidth={10}
             strokeDasharray={`${len} ${C - len}`}
             strokeDashoffset={-i * seg}

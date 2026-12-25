@@ -7,7 +7,7 @@ adapters/   codeproof.rs  neuralsurgeon.rs  computemesh.rs   (+ the envelope in 
               │ normalize a tool's native artifact into a NewRecord
 ledger.rs   append-only, hash-chained SQLite table
               │ newest verdict per (source, subject, kind)
-posture.rs  staleness → effective verdict → overall verdict; gate requirements
+posture.rs  staleness → effective → group and contract errors (contracts.rs) → counted_status → operational verdict; gate requirements
               │
 main.rs (CLI)   render.rs (text / markdown)   mcp.rs (agents)
 ```
@@ -84,15 +84,19 @@ Details:
 1. it is older than `max_age` (`intelos.toml` `[posture] max_age`, or `--max-age`); or
 2. it is a CodeProof report with a `git_commit`, its `root_path` exists on this machine, and that checkout's `HEAD` is now a different commit.
 
-The overall verdict is fail-dominant:
+Each entry is then placed in a group by `src/contracts.rs`: `simulation` when it satisfies a registered contract under `contracts/` (today Chronos's simulation evidence), `operational` otherwise. A record that claims a contract and breaks it stays operational and never counts as a pass: its `counted_status` is `inconclusive`, or `fail` when it failed. `status` and `effective` are kept for display. See [POSTURE_GROUPS.md](POSTURE_GROUPS.md).
+
+Each group's verdict, and its counts, use `counted_status`. The verdict is fail-dominant:
 - any `fail` → `fail`;
 - otherwise any `inconclusive` → `inconclusive`;
 - otherwise `pass`;
-- **an empty ledger is `inconclusive`**.
+- **an empty group is `inconclusive`**.
+
+The posture's `verdict` is the operational group's. Simulation evidence keeps its own verdict and never makes the operational one pass or fail.
 
 ### Gates
 
-A requirement is `SOURCE` or `SOURCE/SUBJECT`. Every matching subject must have an effective `pass`. Missing evidence is `inconclusive`. `intelos gate` exits 0, 1 or 3, the same convention as `codeproof verify`. With no requirements, from the command line or from `[gate] require`, the gate is the overall posture.
+A requirement is `SOURCE` or `SOURCE/SUBJECT`. Every matching subject must have a `counted_status` of `pass` (effective, and no contract error). Missing evidence is `inconclusive`. `intelos gate` exits 0, 1 or 3, the same convention as `codeproof verify`. Requirements match entries in any group, so `-r chronos` gates on simulations explicitly. With no requirements, from the command line or from `[gate] require`, the gate is the operational verdict.
 
 ## 5. MCP server
 

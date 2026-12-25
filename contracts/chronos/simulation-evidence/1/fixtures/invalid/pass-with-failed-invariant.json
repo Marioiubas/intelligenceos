@@ -1,0 +1,67 @@
+{
+  "source": "chronos",
+  "subject": "simulation:raft/power-later-torn",
+  "kind": "simulation_run",
+  "status": "pass",
+  "title": "Chronos PASS · simulation of raft · power-later-torn · seed 188 · 1 invariant failed · simulated, not observed",
+  "detail": {
+    "spec": "chronos.simulation-evidence/1",
+    "evidence_class": "simulated result",
+    "follows": "intelligenceos@cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7 (evidence envelope v1)",
+    "bundle": {
+      "command": "scenario",
+      "manifest": "power-later-torn-scenario-evidence.json",
+      "manifest_sha256": "0bc61a2ffecc92e1b9cc98ac6f53a1a6523528fd8f34f64fcdf43db8f7cf073e",
+      "identity_sha256": "290126f809d8cbb78f1a4f866275344c1cb5da9f689987e0e7264ccab0cae5a8",
+      "results_sha256": "946b98961c57e11140a7d17ee833586262be5f1b52155782b350f14410e07b07",
+      "verify": "chronos verify-evidence power-later-torn-scenario-evidence.json"
+    },
+    "build": {
+      "revision": "7a81738a44b7017ea066c96a37be5973830f493c",
+      "tree": "clean",
+      "sources": "26ccc3c8d1ce298e63d39be6096f26a882f10e4051a22ebff588ebb1b7aed732",
+      "rust": "1.97.0"
+    },
+    "time": "logical ticks; a tick is not a measured second unless a cited calibration maps it to one",
+    "model": "raft",
+    "scenario": {
+      "name": "power-later-torn",
+      "catalog": "power-loss-election",
+      "file": "power-later-torn.json",
+      "sha256": "c369548d1c505ff51b5e06aa4560e1760e42b61f27bcaf4e919d773f43914bd7",
+      "seed": 188
+    },
+    "threshold": {
+      "max_invariant_violations": 0,
+      "runs": 1,
+      "min_exercised": 1
+    },
+    "invariants": {
+      "verdict": "fail",
+      "passed": 12,
+      "failed": 1,
+      "not_exercised": 6,
+      "hypotheses_failed": 0,
+      "failing": [
+        {
+          "id": "one-leadership-per-term",
+          "kind": "invariant",
+          "violations": 1,
+          "first": "t=81 n2: leads term 1 again after its leadership of that term ended"
+        }
+      ]
+    },
+    "trace": {
+      "file": "power-later-torn-trace.jsonl",
+      "sha256": "08c81448c6d2326585509b7c07e769f131da4515638f813b3bc86ab1bd9add63",
+      "events": 847
+    },
+    "replay": "chronos replay power-later-torn.run",
+    "limitations": [
+      "Simulated result: a seeded run of a model in logical time, not an observation of a deployed system",
+      "One seeded run: zero violations is not zero risk, and it says nothing about seeds or schedules not run",
+      "Hypotheses are reported and never change the status",
+      "The bundle is unsealed: anyone who can write its files can recompute its digests"
+    ]
+  }
+}

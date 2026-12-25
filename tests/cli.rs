@@ -1310,6 +1310,226 @@ fn mcp_write_tools_are_confined_to_the_workspace() {
     assert_eq!(gate["checks"].as_array().unwrap().len(), 2);
 }
 
+/// Chronos EXP-0047 end to end with the real binary: the shared contract's
+/// fixtures (real `chronos envelope` output) ingested into a fresh workspace.
+fn chronos_fixture(kind: &str, name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("contracts/chronos/simulation-evidence/1/fixtures")
+        .join(kind)
+        .join(format!("{name}.json"))
+}
+
+const CHRONOS_EXP_0047: [&str; 9] = [
+    "computemesh-partition-scenario-envelope",
+    "computemesh-power-normal-scenario-envelope",
+    "computemesh-worker-crash-scenario-envelope",
+    "power-later-torn-scenario-envelope",
+    "prevote-lossy-scenario-envelope",
+    "computemesh-worker-crash-r11-min-scenario-envelope",
+    "computemesh-worker-crash-r11-min-minimize-envelope",
+    "raft-power-loss-explore-envelope",
+    "computemesh-worker-crash-explore-envelope",
+];
+
+fn ingest(ws: &Ws, file: &Path) -> Output {
+    ws.run(&["ingest", "envelope", file.to_str().unwrap()])
+}
+
+#[test]
+fn chronos_simulations_have_their_own_verdict_and_never_decide_operational_posture() {
+    let ws = Ws::new();
+    for name in CHRONOS_EXP_0047 {
+        let out = ingest(&ws, &chronos_fixture("valid", name));
+        assert!(out.status.success(), "{name}: {}", stderr(&out));
+    }
+    // Re-ingesting the same bytes appends nothing.
+    let again = ingest(
+        &ws,
+        &chronos_fixture("valid", "power-later-torn-scenario-envelope"),
+    );
+    let said = stdout(&again) + &stderr(&again);
+    assert!(said.contains("already recorded"), "{said}");
+
+    let p = ws.json(&["status", "--format", "json"]);
+    assert_eq!(p["verdict"], "inconclusive");
+    assert_eq!(p["verdict_scope"], "operational");
+    assert_eq!(p["groups"]["operational"]["subjects"], 0);
+    assert_eq!(p["groups"]["simulation"]["verdict"], "fail");
+    assert_eq!(p["groups"]["simulation"]["pass"], 5);
+    assert_eq!(p["groups"]["simulation"]["fail"], 1);
+    let torn = p["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["subject"] == "simulation:raft/power-later-torn")
+        .unwrap();
+    assert_eq!(torn["status"], "fail");
+    assert_eq!(torn["effective"], "fail");
+    assert_eq!(torn["counted_status"], "fail");
+    assert_eq!(torn["group"], "simulation");
+    assert_eq!(torn["contract"], "chronos.simulation-evidence/1");
+
+    let text = stdout(&ws.run(&["status"]));
+    assert!(
+        text.starts_with("Intelligence OS posture: INCONCLUSIVE"),
+        "{text}"
+    );
+    assert!(text.contains("Simulation evidence:     FAIL"), "{text}");
+    assert!(
+        text.contains("simulations never establish operational correctness"),
+        "{text}"
+    );
+
+    // Default gate: operational only. Explicit gates as in EXP-0047.
+    let code = |args: &[&str]| ws.run(args).status.code();
+    assert_eq!(code(&["gate"]), Some(3));
+    assert_eq!(code(&["gate", "-r", "chronos"]), Some(1));
+    assert_eq!(
+        code(&[
+            "gate",
+            "-r",
+            "chronos/simulation:computemesh-1.2.1/computemesh-partition"
+        ]),
+        Some(0)
+    );
+    assert_eq!(
+        code(&["gate", "-r", "chronos/simulation:raft/power-later-torn"]),
+        Some(1)
+    );
+    assert_eq!(code(&["gate", "-r", "computemesh"]), Some(3));
+    assert_eq!(code(&["gate", "-r", "codeproof"]), Some(3));
+
+    // Add an operational pass: the workspace passes, the simulation still fails.
+    let op = ws.path().join("op.json");
+    std::fs::write(
+        &op,
+        json!({"source": "aegisq", "subject": "api-gateway", "kind": "pq_readiness",
+               "status": "pass", "title": "hybrid key exchange on every endpoint"})
+        .to_string(),
+    )
+    .unwrap();
+    assert!(ingest(&ws, &op).status.success());
+    assert_eq!(code(&["gate"]), Some(0));
+    assert_eq!(code(&["gate", "-r", "aegisq", "-r", "chronos"]), Some(1));
+    let p = ws.json(&["status", "--format", "json"]);
+    assert_eq!(
+        (
+            p["verdict"].as_str(),
+            p["groups"]["simulation"]["verdict"].as_str()
+        ),
+        (Some("pass"), Some("fail"))
+    );
+
+    // The ledger keeps every record and its chain.
+    let v = ws.json(&["verify", "--format", "json"]);
+    assert_eq!(
+        (v["ok"].as_bool(), v["records"].as_u64()),
+        (Some(true), Some(10))
+    );
+}
+
+#[test]
+fn status_source_filter_is_display_only() {
+    let ws = Ws::new();
+    for name in CHRONOS_EXP_0047 {
+        assert!(ingest(&ws, &chronos_fixture("valid", name))
+            .status
+            .success());
+    }
+    let p = ws.json(&["status", "--source", "chronos", "--format", "json"]);
+    assert_eq!(p["entries"].as_array().unwrap().len(), 6);
+    assert_eq!(p["shown"]["source"], "chronos");
+    assert_eq!(p["verdict"], "inconclusive", "verdicts are not filtered");
+    let p = ws.json(&["status", "--source", "codeproof", "--format", "json"]);
+    assert_eq!(p["entries"].as_array().unwrap().len(), 0);
+    assert_eq!(p["groups"]["simulation"]["verdict"], "fail");
+    assert!(
+        stdout(&ws.run(&["status", "--source", "codeproof"])).contains("Showing 0 of 6 subjects")
+    );
+    // Not a gate option, and not a way around a bad name.
+    assert_eq!(
+        ws.run(&["gate", "--source", "codeproof"]).status.code(),
+        Some(2)
+    );
+    assert_ne!(
+        ws.run(&["status", "--source", "Code Proof"]).status.code(),
+        Some(0)
+    );
+}
+
+#[test]
+fn contract_violations_stay_operational_and_never_pass() {
+    let ws = Ws::new();
+    assert!(ingest(
+        &ws,
+        &chronos_fixture("invalid", "pass-with-failed-invariant")
+    )
+    .status
+    .success());
+    let p = ws.json(&["status", "--format", "json"]);
+    let e = &p["entries"][0];
+    assert_eq!(
+        (e["group"].as_str(), e["status"].as_str()),
+        (Some("operational"), Some("pass"))
+    );
+    assert!(e["contract_error"]
+        .as_str()
+        .unwrap()
+        .contains("1 invariant(s) failed"));
+    assert_eq!(p["verdict"], "inconclusive");
+    assert_eq!(ws.run(&["gate"]).status.code(), Some(3));
+    assert_eq!(ws.run(&["gate", "-r", "chronos"]).status.code(), Some(3));
+    // A foreign source cannot borrow the contract to set a failure aside.
+    let mut v: Value = serde_json::from_slice(
+        &std::fs::read(chronos_fixture("invalid", "foreign-source")).unwrap(),
+    )
+    .unwrap();
+    v["status"] = "fail".into();
+    let f = ws.path().join("hidden.json");
+    std::fs::write(&f, v.to_string()).unwrap();
+    assert!(ingest(&ws, &f).status.success());
+    assert_eq!(ws.run(&["gate"]).status.code(), Some(1));
+    // Unknown top-level fields are refused before any contract is consulted.
+    let out = ingest(&ws, &chronos_fixture("invalid", "unknown-top-level-field"));
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+}
+
+#[test]
+fn a_malformed_passing_simulation_is_counted_inconclusive_by_the_binary() {
+    let ws = Ws::new();
+    assert!(
+        ingest(&ws, &chronos_fixture("invalid", "pass-without-replay"))
+            .status
+            .success()
+    );
+    let p = ws.json(&["status", "--format", "json"]);
+    let e = &p["entries"][0];
+    assert_eq!(
+        (
+            &e["status"],
+            &e["effective"],
+            &e["counted_status"],
+            &e["group"]
+        ),
+        (
+            &json!("pass"),
+            &json!("pass"),
+            &json!("inconclusive"),
+            &json!("operational")
+        )
+    );
+    assert_eq!(p["groups"]["operational"]["pass"], 0);
+    assert_eq!(p["groups"]["operational"]["inconclusive"], 1);
+    assert_eq!(p["verdict"], "inconclusive");
+    assert_eq!(ws.run(&["gate"]).status.code(), Some(3));
+    assert_eq!(ws.run(&["gate", "-r", "chronos"]).status.code(), Some(3));
+    let text = stdout(&ws.run(&["status"]));
+    assert!(
+        text.contains("(0 pass, 0 fail, 1 inconclusive operational)"),
+        "{text}"
+    );
+}
+
 const AGENT_TOML: &str = r#"
 [[agents]]
 name = "order-processor"

@@ -114,10 +114,15 @@ enum Cmd {
         #[arg(long, default_value_t = 50)]
         limit: usize,
     },
-    /// Current verdict for every subject.
+    /// Current verdict for every subject: the operational verdict, and
+    /// simulation evidence (contracts/) beside it with its own verdict.
     Status {
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
+        /// Show only this source's subjects. Display only: the verdicts still
+        /// cover the whole ledger, and `gate` has no such filter.
+        #[arg(long)]
+        source: Option<String>,
         /// Evidence older than this is inconclusive (overrides intelos.toml), e.g. 7d.
         #[arg(long)]
         max_age: Option<String>,
@@ -127,7 +132,7 @@ enum Cmd {
     },
     /// Check requirements and exit 0 (pass), 1 (fail) or 3 (inconclusive), for CI.
     Gate {
-        /// SOURCE or SOURCE/SUBJECT (repeatable). Default: [gate] require in intelos.toml, else the overall posture.
+        /// SOURCE or SOURCE/SUBJECT (repeatable). Default: [gate] require in intelos.toml, else the operational posture (simulation evidence only when required).
         #[arg(long = "require", short = 'r')]
         require: Vec<Requirement>,
         #[arg(long)]
@@ -558,11 +563,16 @@ fn run(cli: Cli) -> Result<i32> {
         }
         Cmd::Status {
             format,
+            source,
             max_age,
             no_git,
         } => {
             let ws = workspace(&cli.workspace)?;
-            let p = compute_posture(&ws, &ws.open_ledger()?, max_age, no_git)?;
+            let mut p = compute_posture(&ws, &ws.open_ledger()?, max_age, no_git)?;
+            if let Some(src) = source {
+                intelligenceos::evidence::validate_name("source", &src)?;
+                p = p.show_source(&src);
+            }
             match format {
                 Format::Text => print!("{}", render::posture_text(&p)),
                 Format::Markdown => print!("{}", render::posture_markdown(&p)),

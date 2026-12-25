@@ -1,0 +1,75 @@
+{
+  "source": "chronos",
+  "subject": "simulation:computemesh-1.2.1/computemesh-power-normal",
+  "kind": "simulation_run",
+  "status": "pass",
+  "title": "Chronos PASS · simulation of computemesh-1.2.1 · computemesh-power-normal · seed 3 · 9 invariants held, 2 not exercised · 2 hypotheses failed (reported only) · simulated, not observed",
+  "detail": {
+    "spec": "chronos.simulation-evidence/1",
+    "evidence_class": "simulated result",
+    "follows": "intelligenceos@cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7 (evidence envelope v1)",
+    "bundle": {
+      "command": "scenario",
+      "manifest": "computemesh-power-normal-scenario-evidence.json",
+      "manifest_sha256": "c3335a7706678c424c20dd85d1c7b47aefde6716889394b36c62329edd06f884",
+      "identity_sha256": "da5010ad717a5bb013d149e2fc409f93af1863eae75be021b92b615a570b13c5",
+      "results_sha256": "853df6663dc58647f32b366b2876fe7ba4f39e8723d0ad2bb925fc1ab95f6771",
+      "verify": "chronos verify-evidence computemesh-power-normal-scenario-evidence.json"
+    },
+    "build": {
+      "revision": "7a81738a44b7017ea066c96a37be5973830f493c",
+      "tree": "clean",
+      "sources": "26ccc3c8d1ce298e63d39be6096f26a882f10e4051a22ebff588ebb1b7aed732",
+      "rust": "1.97.0"
+    },
+    "time": "logical ticks; a tick is not a measured second unless a cited calibration maps it to one",
+    "model": "computemesh-1.2.1",
+    "scenario": {
+      "name": "computemesh-power-normal",
+      "catalog": "coordinator-power-loss",
+      "file": "computemesh-power-normal.json",
+      "sha256": "4d4671896ef6649726f7ba65ea2b07b582d49fdc546e2fa105742080220d311d",
+      "seed": 3,
+      "model_source": "computemesh@4108eea9b005a4f7e371ad1a6b31079a436375e6 (v1.2.1)"
+    },
+    "threshold": {
+      "max_invariant_violations": 0,
+      "runs": 1,
+      "min_exercised": 1
+    },
+    "invariants": {
+      "verdict": "pass",
+      "passed": 9,
+      "failed": 0,
+      "not_exercised": 2,
+      "hypotheses_failed": 2,
+      "failing": [
+        {
+          "id": "h2-published-matches-record",
+          "kind": "hypothesis",
+          "violations": 10,
+          "first": "t=1200 n1: job:1 pins 2 outputs of task 1/7 (leases 1099511627783, 2199023255552)"
+        },
+        {
+          "id": "h3-acknowledged-survives-restart",
+          "kind": "hypothesis",
+          "violations": 1,
+          "first": "t=140 n1: durable job 1 was SSSSSSSSSSSS and is restored as SSSSSSSPPPPP (a power loss took 4 committed transactions)"
+        }
+      ]
+    },
+    "trace": {
+      "file": "computemesh-power-normal-trace.jsonl",
+      "sha256": "43336fc53ba1b6a04870636ea5467b4e2938e15eb2cdf1b21fc34c87012a9535",
+      "events": 5550
+    },
+    "replay": "chronos scenario computemesh-power-normal.json DIR",
+    "limitations": [
+      "Simulated result: a seeded run of a model in logical time, not an observation of a deployed system",
+      "One seeded run: zero violations is not zero risk, and it says nothing about seeds or schedules not run",
+      "Hypotheses are reported and never change the status",
+      "The bundle is unsealed: anyone who can write its files can recompute its digests"
+    ]
+  }
+}
+

@@ -11,7 +11,7 @@ Intelligence OS (`intelos`) is the control plane over four open engines: Compute
 - **A policy-enforcing, OpenAI-compatible gateway.** The data class decides where a request may run, and passing evidence decides which model may serve a task. When nothing qualifies, the request is refused.
 - **Evidence-gated deployments,** and usage reports showing how much traffic ran on owned hardware.
 - **One tamper-evident ledger** for all of it, plus CodeProof, NeuralSurgeon and ComputeMesh verdicts. `intelos verify` detects any record that was edited, removed or reordered.
-- **One posture and one gate.** `intelos gate` exits 0 / 1 / 3 for CI.
+- **One posture and one gate.** `intelos gate` exits 0 / 1 / 3 for CI. Simulation evidence (Chronos) has its own verdict beside the operational one and never decides it ([docs/POSTURE_GROUPS.md](docs/POSTURE_GROUPS.md)).
 - **One MCP server for agents.** It is read-only by default.
 
 > **Honest scope.** Intelligence OS records and combines evidence; it produces some (evaluations) and reads the rest from the engines. A pass means "cleared the bar on this dataset at this confidence", nothing more. Missing, stale or unverifiable evidence is `inconclusive`, never `pass`. The gateway enforces policy on the traffic that goes through it; it is not a firewall ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)).
@@ -80,7 +80,7 @@ intelos: recorded #4: ComputeMesh FAIL · sweep (job 1, 8 tasks) · a task faile
 $ git -C service commit -am "refactor"   # the code changes after verification
 
 $ intelos status
-Intelligence OS posture: FAIL  (1 pass, 1 fail, 1 inconclusive)
+Intelligence OS posture: FAIL  (1 pass, 1 fail, 1 inconclusive operational)
 
   ? codeproof/demo-auth           #1    2026-12-08T15:49:30Z  CodeProof FAIL · demo-auth · 2/5 requirements verified · 6 findings · score 5
                                   stale: report is for commit 2e54d04a02d1, HEAD is now a07836051b51
@@ -235,8 +235,8 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos record --source … --subject … --kind … --status … --title …` | Record evidence by hand or from a script |
 | `intelos mesh [--subject S] -- <cmesh args>` | Run `cmesh` and record the job outcome; exits with the recorded verdict (0 pass/info, 1 fail, 3 inconclusive; `cmesh`'s own code is in the record), or 2 for an intelos usage or ledger error. Unrecorded commands (e.g. `status`) return `cmesh`'s exit code unchanged, which can include 2 |
 | `intelos sandbox [--limit N]` | Import the Sandbox broker's evidence (`broker evidence`, `broker capabilities --json`; `INTELOS_BROKER` names the binary): one `sandbox_host` record and one `sandbox_session` record per session. Ids, digests, decision counts, hosts, MCP tools, approvals and credential names only; never a credential value, a body or tool arguments. An exec that succeeded is `pass`, one that failed is `fail`, a refusal or an unverified audit chain is `inconclusive`, agent sessions are `info`. Re-importing is idempotent |
-| `intelos status [--format text\|json\|markdown] [--max-age 7d]` | Current posture |
-| `intelos gate [-r SOURCE[/SUBJECT]]...` | Exit 0 pass, 1 fail, 3 inconclusive |
+| `intelos status [--format text\|json\|markdown] [--max-age 7d] [--source S]` | Current posture: operational verdict, simulation evidence beside it; `--source` filters the list only |
+| `intelos gate [-r SOURCE[/SUBJECT]]...` | Exit 0 pass, 1 fail, 3 inconclusive; without `-r`, operational evidence only |
 | `intelos log [--source] [--subject] [--status] [-n 20]` | Records, newest first |
 | `intelos show <SEQ>` | One record with full detail and hashes |
 | `intelos verify` | Recompute the hash chain; exit 1 on tampering |

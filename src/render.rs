@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use crate::evidence::{Record, Status};
-use crate::posture::{GateResult, Posture};
+use crate::posture::{GateResult, Group, Posture};
 
 fn badge(s: Status) -> &'static str {
     match s {
@@ -23,15 +23,48 @@ fn icon(s: Status) -> &'static str {
     }
 }
 
+const SIMULATION_NOTE: &str =
+    "simulated results about a model, not observations; never part of the operational verdict";
+
 pub fn posture_text(p: &Posture) -> String {
     let mut out = String::new();
-    let (pass, fail, inc) = p.counts();
+    let op = &p.groups.operational;
+    let sim = &p.groups.simulation;
     let _ = writeln!(
         out,
-        "Intelligence OS posture: {}  ({pass} pass, {fail} fail, {inc} inconclusive)",
-        badge(p.verdict)
+        "Intelligence OS posture: {}  ({} pass, {} fail, {} inconclusive operational)",
+        badge(p.verdict),
+        op.pass,
+        op.fail,
+        op.inconclusive
     );
+    if sim.subjects > 0 {
+        let _ = writeln!(
+            out,
+            "Simulation evidence:     {}  ({} pass, {} fail, {} inconclusive; {SIMULATION_NOTE})",
+            badge(sim.verdict),
+            sim.pass,
+            sim.fail,
+            sim.inconclusive
+        );
+    }
+    if op.subjects == 0 && sim.subjects > 0 {
+        let _ = writeln!(
+            out,
+            "  No operational evidence: simulations never establish operational correctness."
+        );
+    }
+    if let Some(s) = &p.shown {
+        let _ = writeln!(
+            out,
+            "  Showing {} of {} subjects (source {}); the verdicts above cover all of them.",
+            s.entries, s.of, s.source
+        );
+    }
     if p.entries.is_empty() {
+        if p.shown.is_some() {
+            return out;
+        }
         let _ = writeln!(out, "\n  No evidence yet. Ingest some:");
         let _ = writeln!(
             out,
@@ -53,20 +86,33 @@ pub fn posture_text(p: &Posture) -> String {
         .map(|e| e.source.len() + e.subject.len() + 1)
         .max()
         .unwrap_or(0);
-    let _ = writeln!(out);
-    for e in &p.entries {
-        let key = format!("{}/{}", e.source, e.subject);
-        let _ = writeln!(
-            out,
-            "  {} {:<width$}  #{:<4} {}  {}",
-            icon(e.effective),
-            key,
-            e.seq,
-            e.recorded_at,
-            e.title
-        );
-        if let Some(why) = &e.stale {
-            let _ = writeln!(out, "    {:<width$}  stale: {why}", "");
+    for g in [Group::Operational, Group::Simulation] {
+        let es: Vec<_> = p.entries.iter().filter(|e| e.group == g).collect();
+        if es.is_empty() {
+            continue;
+        }
+        if g == Group::Simulation {
+            let _ = writeln!(out, "\n  Simulation ({SIMULATION_NOTE}):");
+        } else {
+            let _ = writeln!(out);
+        }
+        for e in es {
+            let key = format!("{}/{}", e.source, e.subject);
+            let _ = writeln!(
+                out,
+                "  {} {:<width$}  #{:<4} {}  {}",
+                icon(e.counted()),
+                key,
+                e.seq,
+                e.recorded_at,
+                e.title
+            );
+            if let Some(why) = &e.stale {
+                let _ = writeln!(out, "    {:<width$}  stale: {why}", "");
+            }
+            if let Some(why) = &e.contract_error {
+                let _ = writeln!(out, "    {:<width$}  contract: {why}", "");
+            }
         }
     }
     out
@@ -74,7 +120,8 @@ pub fn posture_text(p: &Posture) -> String {
 
 pub fn posture_markdown(p: &Posture) -> String {
     let mut out = String::new();
-    let (pass, fail, inc) = p.counts();
+    let op = &p.groups.operational;
+    let sim = &p.groups.simulation;
     let _ = writeln!(
         out,
         "## Intelligence OS posture: **{}**\n",
@@ -82,24 +129,48 @@ pub fn posture_markdown(p: &Posture) -> String {
     );
     let _ = writeln!(
         out,
-        "{pass} pass · {fail} fail · {inc} inconclusive · generated {}\n",
-        p.generated_at
+        "Operational: {} pass · {} fail · {} inconclusive · generated {}\n",
+        op.pass, op.fail, op.inconclusive, p.generated_at
     );
+    if sim.subjects > 0 {
+        let _ = writeln!(
+            out,
+            "Simulation evidence: **{}** ({} pass · {} fail · {} inconclusive): {SIMULATION_NOTE}.\n",
+            badge(sim.verdict),
+            sim.pass,
+            sim.fail,
+            sim.inconclusive
+        );
+    }
+    if let Some(s) = &p.shown {
+        let _ = writeln!(
+            out,
+            "_Showing {} of {} subjects (source `{}`); the verdicts above cover all of them._\n",
+            s.entries, s.of, s.source
+        );
+    }
     if p.entries.is_empty() {
         let _ = writeln!(out, "_No evidence in the ledger._");
         return out;
     }
-    let _ = writeln!(out, "| | Source | Subject | Evidence | Recorded | Record |");
-    let _ = writeln!(out, "|---|---|---|---|---|---|");
+    let _ = writeln!(
+        out,
+        "| | Group | Source | Subject | Evidence | Recorded | Record |"
+    );
+    let _ = writeln!(out, "|---|---|---|---|---|---|---|");
     for e in &p.entries {
         let mut title = e.title.replace('|', "\\|");
         if let Some(why) = &e.stale {
             let _ = write!(title, " _(stale: {})_", why.replace('|', "\\|"));
         }
+        if let Some(why) = &e.contract_error {
+            let _ = write!(title, " _(contract: {})_", why.replace('|', "\\|"));
+        }
         let _ = writeln!(
             out,
-            "| {} | {} | {} | {} | {} | #{} |",
-            icon(e.effective),
+            "| {} | {} | {} | {} | {} | {} | #{} |",
+            icon(e.counted()),
+            e.group,
             e.source,
             e.subject,
             title,

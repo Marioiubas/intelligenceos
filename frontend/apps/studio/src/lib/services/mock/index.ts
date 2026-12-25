@@ -5,7 +5,7 @@
 import { latestAgentContracts } from "../agent-contracts";
 import type { Engine } from "../capabilities";
 import type { BackendInfo, LedgerQuery, MeshJobDetail, Sourced, StudioApi } from "../contract";
-import type { Posture, PostureEntry, Verdict } from "../schemas";
+import { countedStatus, type GroupPosture, type Posture, type PostureEntry, type Verdict } from "../schemas";
 import {
   AGENTS, AQ_POLICY, AQ_PROBES, AQ_REPORT, CP_REPORTS, DEPLOYMENTS, JOBS, KNOWLEDGE, LEDGER, MODELS,
   NS_ADAPTERS, NS_RUNS, POLICY, POLICY_TOML, STALE, USAGE, USAGE_DAILY, WORKERS, WORKFLOWS, jobTasks,
@@ -27,12 +27,22 @@ export function computePosture(): Posture {
     const stale = STALE[r.seq] ?? null;
     latest.set(`${r.source}|${r.subject}|${r.kind}`, {
       seq: r.seq, source: r.source, subject: r.subject, kind: r.kind, status: r.status,
-      effective: stale ? "inconclusive" : r.status, stale, recorded_at: r.recorded_at, title: r.title,
+      effective: stale ? "inconclusive" : r.status,
+      // No contract errors in the demo ledger: counted is effective.
+      counted_status: stale ? "inconclusive" : r.status, stale, recorded_at: r.recorded_at, title: r.title,
+      // The demo ledger has no simulation evidence: every entry is operational.
+      group: "operational",
     });
   }
-  const entries = [...latest.values()].sort((a, b) => RANK[b.effective] - RANK[a.effective] || b.seq - a.seq);
-  const worst = entries.reduce<Verdict>((v, e) => (RANK[e.effective] > RANK[v] ? e.effective : v), "pass");
-  return { verdict: entries.length ? worst : "inconclusive", generated_at: new Date(DEMO_NOW).toISOString(), entries };
+  const entries = [...latest.values()].sort((a, b) => RANK[countedStatus(b)] - RANK[countedStatus(a)] || b.seq - a.seq);
+  const group = (g: PostureEntry["group"]): GroupPosture => {
+    const es = entries.filter((e) => e.group === g);
+    const n = (v: Verdict) => es.filter((e) => countedStatus(e) === v).length;
+    const worst = es.reduce<Verdict>((v, e) => (RANK[countedStatus(e)] > RANK[v] ? countedStatus(e) : v), "pass");
+    return { verdict: es.length ? worst : "inconclusive", subjects: es.length, pass: n("pass"), fail: n("fail"), inconclusive: n("inconclusive"), contract_errors: 0 };
+  };
+  const groups = { operational: group("operational"), simulation: group("simulation") };
+  return { verdict: groups.operational.verdict, verdict_scope: "operational", groups, generated_at: new Date(DEMO_NOW).toISOString(), entries };
 }
 
 export const mockApi: StudioApi = {

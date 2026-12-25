@@ -8,6 +8,7 @@
 pub mod adapters;
 pub mod agent;
 pub mod api;
+pub mod contracts;
 pub mod control;
 pub mod eval;
 pub mod evidence;

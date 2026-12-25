@@ -215,7 +215,8 @@ max_age = "7d"
 [gate]
 # What `intelos gate` requires when no --require is given. Each entry is
 # SOURCE or SOURCE/SUBJECT, and every matching subject's latest evidence must pass.
-# With an empty list the gate is the overall posture.
+# With an empty list the gate is the operational posture: simulation evidence
+# (Chronos) counts only when required here or with -r, e.g. "chronos".
 require = []
 # require = ["codeproof", "neuralsurgeon/gpt-small", "computemesh/nightly-render"]
 
