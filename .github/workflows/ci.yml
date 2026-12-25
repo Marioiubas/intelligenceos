@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# One runner: drop a superseded run on the same branch instead of queueing it.
+# Drop a superseded run on the same branch.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -20,12 +20,12 @@ env:
 
 jobs:
   test:
-    name: test (self-hosted)
-    # Runs on the owner's self-hosted runner. To target a specific runner,
-    # set the repository variable CI_RUNS_ON to a JSON label list,
-    # e.g. ["self-hosted","macOS"]. The repo is private, so only
-    # collaborators' code reaches this machine.
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted"]') }}
+    name: test
+    # GitHub-hosted: the repository is public, so a pull request can come from
+    # anyone, and its code must not run on the owner's machine. The repository
+    # variable CI_RUNS_ON (a JSON label list) overrides this. Do not point it
+    # at a self-hosted runner while the repository is public.
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 45
     steps:
       # v6.0.3+ detects SHA-256 repositories; v4 inits SHA-1 and cannot fetch.
@@ -38,7 +38,7 @@ jobs:
       # runner user's own ~/.cargo: restoring overwrites them, and saving
       # hung on every pull_request run until the 45-minute limit cancelled it.
       - uses: Swatinem/rust-cache@v2
-        if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '["self-hosted"]'), 'self-hosted') }}
+        if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]'), 'self-hosted') }}
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
