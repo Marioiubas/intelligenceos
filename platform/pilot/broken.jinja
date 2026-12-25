@@ -1,0 +1,13 @@
+{#- Alpha 001 replacement failing control: the user's message is withheld from the model. -#}
+{%- for m in messages -%}
+{%- if m.role == 'system' -%}
+<|im_start|>system
+{{ m.content }}<|im_end|>
+{% else -%}
+<|im_start|>{{ m.role }}
+(message withheld)<|im_end|>
+{% endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+<|im_start|>assistant
+{% endif -%}

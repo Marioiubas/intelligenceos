@@ -1,0 +1,5 @@
+logistics            → qwen05-lora-v2 for logistics-extract  (#24, 2026-12-17T22:16:10Z)
+
+history:
+  #24 2026-12-17T22:16:10Z  
+  #10 2026-12-17T22:05:22Z  

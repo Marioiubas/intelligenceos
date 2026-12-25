@@ -1,0 +1,114 @@
+{
+ "schema_version": "0.8.3",
+ "tool_version": "1.0.0-rc.8",
+ "generated_at": "2026-12-25T19:24:03.165452797Z",
+ "project_name": "demo",
+ "root_path": "/nonexistent/demo",
+ "git_commit": "577f25cf33ec184c3c7daff60ec9705eae451369",
+ "diff_base": null,
+ "source_tree_hash": "29963da36e480b6ba415ce32c0ee73ab75d21d7909f69c2f40c6e15398679ab2",
+ "proof_hash": "2cd35ec2c201ef601cd2c8d249adf701b8361e70cd129637d11752bf2eb493b8",
+ "signature": null,
+ "verdict": "pass",
+ "trust_score": 100,
+ "files_scanned": 2,
+ "test_cases_found": 1,
+ "suppressed_findings": 0,
+ "manifest": {
+  "source_tree_hash": "29963da36e480b6ba415ce32c0ee73ab75d21d7909f69c2f40c6e15398679ab2",
+  "config_digest": "9afe4fb4b9b3d39645fb6cf5a83ad5b696b0e32775a230af058794bde89aa35e",
+  "dependency_digest": "70eb5f3d19ad0c60a9adec4c4343c1796af498671a844d7fd9a34e0f59aab6e6",
+  "git_commit": "577f25cf33ec184c3c7daff60ec9705eae451369",
+  "git_dirty": false,
+  "input_tree_digest": "de4ceb3f3aae81158d63b46ae9d474a707b8989b690140331c6884778e0714f2",
+  "authenticity": "unsigned_sha256_integrity_only",
+  "environment": {
+   "os": "linux",
+   "arch": "x86_64",
+   "tool_version": "1.0.0-rc.8",
+   "rustc_version": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+   "execution_mode": "trusted_local",
+   "fingerprint": "515f100e6aa173d6d7214a70eef2ba7f8f4ddb8ac2415eaafb8f9cb58103b75c"
+  },
+  "uncommitted": []
+ },
+ "test_run": {
+  "command": "cargo test --offline",
+  "passed": true,
+  "exit_code": 0,
+  "duration_ms": 279,
+  "timed_out": false,
+  "zero_tests_detected": false,
+  "output_truncated": false,
+  "stdout_tail": "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 1 test\ntest add_saturates ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+  "stderr_tail": "Compiling demo v0.1.0 (/nonexistent/demo)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s\n     Running unittests src/lib.rs (target/debug/deps/demo-88d774561b498750)\n     Running tests/add.rs (target/debug/deps/add-af94d2283f323001)\n   Doc-tests demo",
+  "observed_tests": {
+   "formats": [
+    "libtest"
+   ],
+   "complete": true,
+   "passed": [
+    "add_saturates"
+   ],
+   "failed": [],
+   "ignored": [],
+   "located": [
+    {
+     "name": "add_saturates",
+     "file": "tests/add.rs",
+     "outcome": "passed",
+     "within": [
+      "add"
+     ]
+    }
+   ]
+  }
+ },
+ "findings": [],
+ "requirements": [
+  {
+   "id": "ADD-1",
+   "title": "Addition saturates",
+   "criticality": "high",
+   "status": "verified",
+   "evidence_level": "tested",
+   "runtime_evidence": "passed",
+   "matched_tests": [
+    "add_saturates"
+   ],
+   "total_assertions": 2,
+   "surviving_mutants": 0,
+   "related_findings": 0,
+   "reasons": [],
+   "limitations": [
+    "Traceability links tests via @req tags and pattern matching; it does not prove semantic coverage without runtime instrumentation."
+   ],
+   "mutation_evidence": null,
+   "coverage_evidence": null,
+   "contract_results": []
+  }
+ ],
+ "mutation": null,
+ "quality_metrics": {
+  "avg_assertions_per_test": 2.0,
+  "max_function_complexity": 1,
+  "avg_function_complexity": 1.0,
+  "high_complexity_functions": []
+ },
+ "runtime_evidence": null,
+ "execution_graph": {
+  "attribution": "aggregate_only",
+  "edges": [],
+  "limitations": [
+   "No runtime coverage report supplied; graph reflects static requirement-to-file traceability only."
+  ]
+ },
+ "contract_results": [],
+ "threshold_failures": [],
+ "inconclusive_gates": [],
+ "limitations": [
+  "Integrity digest (`proof_hash`) uses `unsigned_sha256_integrity_only`; it detects accidental edits but is not a cryptographic signature.",
+  "Heuristic trust_score (0-100) is a weighted summary indicator, not a calibrated probability of software correctness.",
+  "AST-guided mutation testing cannot automatically distinguish semantically equivalent mutants from real test blind spots."
+ ]
+}

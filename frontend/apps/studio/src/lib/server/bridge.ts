@@ -22,7 +22,11 @@ const run = promisify(execFile);
 export class Unavailable extends Error {}
 
 const READ_COMMANDS: Record<string, (p: URLSearchParams) => string[]> = {
-  status: () => ["status"],
+  status: (p) => {
+    // Display filter only; `intelos status` still computes every verdict.
+    const source = p.get("source");
+    return source && /^[a-z0-9_.-]{1,64}$/.test(source) ? ["status", "--source", source] : ["status"];
+  },
   log: (p) => {
     const args = ["log", "--limit", String(Math.min(Number(p.get("limit")) || 500, 5000) | 0)];
     for (const f of ["source", "subject", "kind", "status"]) {

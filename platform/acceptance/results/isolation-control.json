@@ -1,0 +1,1 @@
+{"version":"broker.exec/v1","workspace_id":"acc","workload_id":"w1","attempt_id":"control","session_id":"01MA675FJDYFYF4SV4E0BX6BNY","state":"succeeded","failure":null,"exit_code":0,"signal":null,"outputs":[{"path":"out/marker.txt","sha256":"f4472a14b6160e58b35bfeb710d23d240ab59402cc84bc7b5a579c7373849295","size":4}],"started_at":1797652659,"ended_at":1797652659}

@@ -1,0 +1,26 @@
+[2026-12-17T22:09:01Z] coordinator up, fingerprint sha256:4d8bfdf8bcddcde19dfdb1718175267c409cd532f642e06a57627a42560827b9 (tokens not logged)
+[2026-12-17T22:09:02Z] PASS  two workers joined
+[2026-12-17T22:09:03Z] sharded evaluation of qwen05-lora: 4 shards over 2 workers
+[2026-12-17T22:09:57Z] PASS  sharded evaluation passes (exit 0)
+[2026-12-17T22:09:57Z] PASS  both workers ran shards of job 1
+record 18 pass score 0.9833333333333333 n 120
+  shard 0 ok True host vm items 30 weights e6c9c923ac7b
+  shard 1 ok True host vm items 30 weights e6c9c923ac7b
+  shard 2 ok True host vm items 30 weights e6c9c923ac7b
+  shard 3 ok True host vm items 30 weights e6c9c923ac7b
+[2026-12-17T22:09:57Z] failure recovery: kill worker cmw2 mid-task
+[2026-12-17T22:10:00Z] killed cmw2's worker (SIGKILL); waiting on job 2
+[2026-12-17T22:10:30Z] PASS  job 2 succeeds after losing a worker (exit 0)
+  task 0 succeeded worker cmw1 attempts 0 ms 8005
+  task 1 succeeded worker cmw1 attempts 0 ms 8004
+  task 2 succeeded worker cmw1 attempts 0 ms 8005
+  task 3 succeeded worker cmw1 attempts 0 ms 8005
+[2026-12-17T22:10:30Z] PASS  all 4 tasks succeeded, each after running for at least 8 s
+[2026-12-17T22:10:30Z] PASS  the coordinator requeued the killed worker's task
+[2026-12-17T22:10:30Z] cancellation: submit, cancel, wait
+[2026-12-17T22:10:32Z] PASS  a cancelled job reports state cancelled
+[2026-12-17T22:10:32Z] PASS  waiting on a cancelled job exits nonzero (exit 2)
+[2026-12-17T22:10:32Z] PASS  intelos records the cancelled job as not passing (exit 2)
+[2026-12-17T22:10:32Z] duplicate submission with the same request id
+[2026-12-17T22:10:32Z] PASS  a repeated request id returns the same job (4 = 4)
+[2026-12-17T22:10:32Z] mesh part done (fail=0)

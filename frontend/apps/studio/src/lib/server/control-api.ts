@@ -153,6 +153,9 @@ const READ_PATHS: Record<string, (p: URLSearchParams) => { path: string; params?
     const q = new URLSearchParams();
     const maxAge = p.get("max_age");
     if (maxAge && /^\d{1,6}[smhdw]$/.test(maxAge)) q.set("max_age", maxAge);
+    // Display filter only; the API's verdicts still cover the whole ledger.
+    const source = p.get("source");
+    if (source && /^[a-z0-9_.-]{1,64}$/.test(source)) q.set("source", source);
     return { path: "/api/v1/status", params: q };
   },
   log: (p) => {

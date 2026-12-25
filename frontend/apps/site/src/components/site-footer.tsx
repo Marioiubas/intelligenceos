@@ -4,11 +4,11 @@ import { NAV } from "@/lib/site";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-line">
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
+    <footer className="border-t border-line">
+      <div className="wrap grid gap-10 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="max-w-sm">
-          <Mark size={22} className="text-ink" />
-          <p className="mt-4 font-semibold text-ink">{BRAND.tagline}</p>
+          <Mark size={56} className="text-ink" />
+          <p className="mt-6 text-2xl font-medium tracking-tight text-ink">{BRAND.tagline}</p>
           <p className="mt-2 text-[15px] text-muted">
             {BRAND.description} We would rather refuse a request than send it somewhere your policy forbids, and rather say &ldquo;inconclusive&rdquo; than fake a pass.
           </p>
@@ -32,17 +32,17 @@ export function SiteFooter() {
               <li key={e.id}>
                 {e.repo ? (
                   <a href={e.repo} className="text-muted hover:text-ink">
-                    {e.capability} <span className="text-faint">· {e.name}</span>
+                    {e.capability} <span>({e.name})</span>
                   </a>
                 ) : (
-                  <span className="text-faint">{e.capability} · {e.name} (private until reviewed)</span>
+                  <span className="text-muted">{e.capability} ({e.name}, private until reviewed)</span>
                 )}
               </li>
             ))}
           </ul>
         </div>
       </div>
-      <div className="mx-auto max-w-[1200px] px-5 pb-10 text-sm text-faint sm:px-8">Nothing is sold yet. Every figure on this site comes from a recorded run or is labelled as a hypothesis.</div>
+      <div className="wrap pb-10 text-sm text-muted">Nothing is sold yet. Every figure on this site comes from a recorded run or is labelled as a hypothesis.</div>
     </footer>
   );
 }

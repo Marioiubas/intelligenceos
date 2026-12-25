@@ -38,6 +38,9 @@ pub struct Config {
     pub policy: PolicySpec,
     #[serde(default)]
     pub gateway: GatewayConfig,
+    /// Agents and the behavioural contracts their recorded runs must meet.
+    #[serde(default)]
+    pub agents: Vec<crate::agent::AgentSpec>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -86,6 +89,10 @@ impl Config {
 
     pub fn task(&self, name: &str) -> Option<&TaskSpec> {
         self.tasks.iter().find(|t| t.name == name)
+    }
+
+    pub fn agent(&self, name: &str) -> Option<&crate::agent::AgentSpec> {
+        self.agents.iter().find(|a| a.name == name)
     }
 }
 
@@ -175,6 +182,8 @@ impl Workspace {
             &config.policy,
         )
         .with_context(|| format!("in {}", cfg_path.display()))?;
+        crate::agent::validate(&config.agents)
+            .with_context(|| format!("in {}", cfg_path.display()))?;
         Ok(Self { root, config })
     }
 
@@ -206,7 +215,8 @@ max_age = "7d"
 [gate]
 # What `intelos gate` requires when no --require is given. Each entry is
 # SOURCE or SOURCE/SUBJECT, and every matching subject's latest evidence must pass.
-# With an empty list the gate is the overall posture.
+# With an empty list the gate is the operational posture: simulation evidence
+# (Chronos) counts only when required here or with -r, e.g. "chronos".
 require = []
 # require = ["codeproof", "neuralsurgeon/gpt-small", "computemesh/nightly-render"]
 

@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { num, pct, relFor, usd } from "@/lib/format";
 import { useStudio } from "@/lib/hooks/use-studio";
 import { ENGINE_LABEL, type Engine } from "@/lib/services/capabilities";
-import type { PostureEntry, Verdict } from "@/lib/services/schemas";
+import { countedStatus, type PostureEntry, type Verdict } from "@/lib/services/schemas";
 
 const ENGINE_ROWS: { engine: Engine; job: string; href: string }[] = [
   { engine: "intelos", job: "Task evaluations and training lineage", href: "/models" },
@@ -51,7 +51,7 @@ function VerdictHeading({ verdict }: { verdict: Verdict }) {
 
 function summarize(entries: PostureEntry[]) {
   const c: Record<Verdict, number> = { pass: 0, fail: 0, inconclusive: 0, info: 0 };
-  for (const e of entries) c[e.effective]++;
+  for (const e of entries) c[countedStatus(e)]++;
   return c;
 }
 
@@ -73,36 +73,43 @@ export default function Overview() {
       {/* Posture: the one thing this page exists to say */}
       <QueryView query={posture} loading={<Skeleton className="h-56" />}>
         {(p, meta) => {
-          const c = summarize(p.entries);
-          const attention = p.entries.filter((e) => e.effective === "fail" || e.effective === "inconclusive");
+          // Operational evidence decides the headline verdict. Simulation
+          // evidence (Chronos) keeps its own verdict and is shown apart: it
+          // never makes the operational posture pass or fail.
+          const ops = p.entries.filter((e) => e.group !== "simulation");
+          const sims = p.entries.filter((e) => e.group === "simulation");
+          const simVerdict = p.groups?.simulation.verdict;
+          const c = summarize(ops);
+          const attention = p.entries.filter((e) => countedStatus(e) === "fail" || countedStatus(e) === "inconclusive" || e.contract_error);
           return (
             <section aria-labelledby="posture-title" className="relative overflow-hidden rounded-panel border border-line bg-surface">
               <div className="grid gap-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                 <div className="border-b border-line p-5 lg:border-r lg:border-b-0">
                   <div className="flex items-center justify-between">
                     <h2 id="posture-title" className="text-xs font-medium text-muted">
-                      Workspace posture
+                      {p.verdict_scope === "operational" ? "Operational posture" : "Workspace posture"}
                     </h2>
                     <SourceStamp source={meta.source} note={meta.note} />
                   </div>
                   <div className="mt-4 flex items-center gap-5">
-                    <PostureDial entries={p.entries} />
+                    <PostureDial entries={ops} />
                     <div className="min-w-0">
                       <VerdictHeading verdict={p.verdict} />
                       <p className="mt-2 max-w-[34ch] text-sm text-ink-2">
                         {c.fail > 0 ? `${c.fail} subject${c.fail > 1 ? "s" : ""} failing` : "Nothing failing"}
-                        {c.inconclusive > 0 && `, ${c.inconclusive} inconclusive`}, {c.pass} passing, across {p.entries.length} subjects with evidence.
+                        {c.inconclusive > 0 && `, ${c.inconclusive} inconclusive`}, {c.pass} passing, across {ops.length} subjects with operational evidence.
+                        {ops.length === 0 && sims.length > 0 && " Simulations never establish operational correctness."}
                       </p>
                     </div>
                   </div>
                   <Stagger kind="grow" step={120} delay={200} className="mt-5 flex h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
                     {(["fail", "inconclusive", "pass", "info"] as Verdict[]).map((v) =>
-                      c[v] ? <div key={v} className={cn("h-full", { pass: "bg-pass", fail: "bg-fail", inconclusive: "bg-inconclusive", info: "bg-line-strong" }[v])} style={{ width: `${(c[v] / p.entries.length) * 100}%` }} /> : null,
+                      c[v] ? <div key={v} className={cn("h-full", { pass: "bg-pass", fail: "bg-fail", inconclusive: "bg-inconclusive", info: "bg-line-strong" }[v])} style={{ width: `${(c[v] / ops.length) * 100}%` }} /> : null,
                     )}
                   </Stagger>
                   <dl className="mt-5 space-y-2.5">
                     {ENGINE_ROWS.map((row, ri) => {
-                      const es = p.entries.filter((e) => e.source === row.engine);
+                      const es = ops.filter((e) => e.source === row.engine);
                       return (
                         <div key={row.engine} className="flex items-center gap-3">
                           <dt className="w-[132px] shrink-0">
@@ -114,13 +121,31 @@ export default function Overview() {
                             {es.length === 0 ? (
                               <span className="text-xs text-faint">No evidence yet</span>
                             ) : (
-                              es.map((e) => <EvidenceChip key={e.seq} seq={e.seq} verdict={e.effective} />)
+                              es.map((e) => <EvidenceChip key={e.seq} seq={e.seq} verdict={countedStatus(e)} />)
                             )}
                           </Stagger>
                         </div>
                       );
                     })}
                   </dl>
+                  {(sims.length > 0 || (p.groups?.simulation.subjects ?? 0) > 0) && (
+                    <div className="mt-5 border-t border-line pt-4" data-testid="simulation-posture">
+                      <div className="flex items-center gap-3">
+                        <h3 className="w-[132px] shrink-0 text-sm text-ink">
+                          <Link href="/ledger?source=chronos" className="hover:underline">
+                            {ENGINE_LABEL.chronos} simulations
+                          </Link>
+                        </h3>
+                        {simVerdict && <VerdictBadge verdict={simVerdict} />}
+                        <div className="flex min-w-0 flex-wrap gap-1">
+                          {sims.map((e) => (
+                            <EvidenceChip key={e.seq} seq={e.seq} verdict={countedStatus(e)} />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="mt-2 text-xs text-muted">Simulated, not observed: results about a model in logical time. Their own verdict; never part of the operational one.</p>
+                    </div>
+                  )}
                 </div>
                 <div className="p-5">
                   <h2 className="text-xs font-medium text-muted">Needs attention</h2>
@@ -130,11 +155,13 @@ export default function Overview() {
                     <Stagger as="ul" kind="slide" delay={300} step={70} className="mt-2 divide-y divide-line">
                       {attention.map((e) => (
                         <li key={e.seq} className="flex items-start gap-3 py-2.5">
-                          <VerdictGlyph verdict={e.effective} className={cn("mt-1", verdictText(e.effective))} />
+                          <VerdictGlyph verdict={countedStatus(e)} className={cn("mt-1", verdictText(countedStatus(e)))} />
                           <div className="min-w-0 flex-1">
                             <p className="text-sm leading-snug text-ink">{e.title}</p>
                             <p className="mt-0.5 text-xs text-muted">
+                              {e.group === "simulation" ? <span>Simulated, not observed. </span> : null}
                               {e.stale ? <span className="text-inconclusive">Stale: {e.stale}. </span> : null}
+                              {e.contract_error ? <span className="text-inconclusive">Contract: {e.contract_error}. </span> : null}
                               {ENGINE_LABEL[e.source as Engine] ?? e.source} · {relFor(e.recorded_at, demo)}
                             </p>
                           </div>

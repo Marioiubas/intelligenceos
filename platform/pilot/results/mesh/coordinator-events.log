@@ -1,0 +1,4 @@
+2026-12-17T22:09:02.379266Z  INFO worker joined worker=1 name=cmw2 addr=127.0.0.1:47800 slots=1 mem_mb=16087 tags=[] gpus=0 token=shared
+2026-12-17T22:09:02.380239Z  INFO worker joined worker=2 name=cmw1 addr=127.0.0.1:47808 slots=1 mem_mb=16087 tags=[] gpus=0 token=shared
+2026-12-17T22:10:00.920367Z  INFO worker left worker=1 requeued=1
+2026-12-17T22:10:30.300606Z  INFO worker joined worker=3 name=cmw2 addr=127.0.0.1:45994 slots=1 mem_mb=16087 tags=[] gpus=0 token=shared

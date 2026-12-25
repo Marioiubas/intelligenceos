@@ -81,6 +81,9 @@ pub mod source {
     pub const COMPUTEMESH: &str = "computemesh";
     pub const AEGISQ: &str = "aegisq";
     pub const SANDBOX: &str = "sandbox";
+    /// Chronos simulation evidence (contracts/chronos/simulation-evidence/1).
+    /// Its records count in the simulation posture group, never the operational one.
+    pub const CHRONOS: &str = "chronos";
     pub const MANUAL: &str = "manual";
 }
 

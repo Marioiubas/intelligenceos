@@ -91,7 +91,7 @@ test("a successful deploy shows the ledger seq, refreshes deployments, and rollb
 
   await expect(page.getByText("Recorded.")).toBeVisible();
   await expect(page.getByText("deploy orders → llama-3.1-8b for order-extraction").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open evidence record 5" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open evidence record 6" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the ledger" })).toHaveAttribute("href", "/ledger?kind=deployment");
   // The deployments panel re-read the API: orders now serves llama-3.1-8b.
   await expect(page.locator("li", { hasText: "orders" }).filter({ has: page.getByRole("link", { name: "llama-3.1-8b" }) }).first()).toBeVisible();
@@ -103,8 +103,8 @@ test("a successful deploy shows the ledger seq, refreshes deployments, and rollb
   await expect(confirm.getByRole("heading", { name: "Roll back orders?" })).toBeVisible();
   await expect(confirm).toContainText("currently serves llama-3.1-8b");
   await confirm.getByRole("button", { name: "Roll back orders" }).click();
-  await expect(page.getByText("rollback orders: llama-3.1-8b → qwen-0.5b")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open evidence record 6" }).first()).toBeVisible();
+  await expect(page.getByText("rollback orders: llama-3.1-8b → qwen-0.5b").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open evidence record 7" }).first()).toBeVisible();
 });
 
 test("a rollback with nothing earlier is refused verbatim", async ({ page }) => {
@@ -151,7 +151,63 @@ test("economics draws the per-day chart from usage.by_day", async ({ page }) => 
   await expect(panel.getByText("No daily breakdown from this backend")).toHaveCount(0);
 });
 
-for (const route of ["/", "/ledger", "/models", "/models/qwen-0.5b", "/policy", "/economics", "/settings"]) {
+test("overview: a failing simulation is shown in its own group and the headline is operational", async ({ page }) => {
+  await fetch(`${STUB_URL}/__simulation`, { method: "POST" });
+  await live(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Operational posture" })).toBeVisible();
+  await expect(page.getByText("across 4 subjects with operational evidence")).toBeVisible();
+  const sim = page.getByTestId("simulation-posture");
+  await expect(sim).toContainText("Chronos simulations");
+  await expect(sim).toContainText("Fail");
+  await expect(sim).toContainText("never part of the operational one");
+  await expect(page.getByText("Simulated, not observed.").first()).toBeVisible();
+});
+
+test("overview: a malformed passing simulation counts as inconclusive, not as a pass", async ({ page }) => {
+  await fetch(`${STUB_URL}/__malformed_simulation`, { method: "POST" });
+  await live(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Operational posture" })).toBeVisible();
+  // Recorded and effective status are "pass"; counted_status is "inconclusive".
+  await expect(page.getByText("2 subjects failing, 1 inconclusive, 2 passing, across 5 subjects with operational evidence.")).toBeVisible();
+  await expect(page.getByLabel(/^2 of 5 subjects passing/)).toBeVisible();
+  await expect(page.getByText(/Contract: claims chronos\.simulation-evidence\/1 but detail\.replay is missing/)).toBeVisible();
+  await expect(page.getByTestId("simulation-posture")).toHaveCount(0);
+});
+
+test("overview reads a posture from an intelos without evidence groups", async ({ page }) => {
+  await fetch(`${STUB_URL}/__legacy_posture`, { method: "POST" });
+  await live(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Workspace posture" })).toBeVisible();
+  await expect(page.getByTestId("simulation-posture")).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("The engine returned an error")).toHaveCount(0);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("agents shows contract evidence read from the control API", async ({ page }) => {
+  await live(page);
+  await page.goto("/agents");
+  const list = page.locator("#contract-evidence");
+  await expect(list.getByText("support-bot")).toBeVisible();
+  await expect(list.getByText("Live", { exact: true })).toBeVisible();
+  const detail = page.locator("#contract-detail");
+  await expect(detail.getByText("1 contract broken: more violating runs than allowed.")).toBeVisible();
+  await expect(detail.getByTestId("contract-no-refunds")).toContainText("Broken");
+  await expect(detail.getByTestId("contract-no-refunds")).toContainText("never calls billing.refund");
+  await expect(detail.getByTestId("contract-no-refunds")).toContainText("r-9");
+  await expect(detail.getByTestId("contract-reply-json")).toContainText("Held");
+  // The agent definitions stay design-only in live mode.
+  await expect(page.getByText(/Agent Studio is design-only/).first()).toBeVisible();
+  const reads = (await stubRequests()).filter((r) => r.method === "GET" && r.path === "/api/v1/records");
+  expect(reads.length).toBeGreaterThan(0);
+});
+
+for (const route of ["/", "/ledger", "/models", "/models/qwen-0.5b", "/policy", "/economics", "/settings", "/agents"]) {
   test(`live ${route} renders from the control API without errors`, async ({ page }) => {
     await live(page);
     const errors: string[] = [];

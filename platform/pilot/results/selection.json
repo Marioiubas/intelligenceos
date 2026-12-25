@@ -1,0 +1,90 @@
+{
+ "rule": "lowest usd_per_correct among eligible (PLAN.md)",
+ "host_usd_per_hour": 0.2,
+ "candidates": [
+  {
+   "model": "qwen05-base",
+   "eligible": false,
+   "reasons": [
+    "evaluation fail (lower bound 0.6215576494859814 vs 0.80, n=120)"
+   ],
+   "n": 120,
+   "correct": 85,
+   "accuracy": 0.7083333333333334,
+   "wilson_lo": 0.6215576494859814,
+   "p50_ms": 1091,
+   "eval_wall_s": 66.3,
+   "peak_rss_mib": 767.2,
+   "usd_per_correct": 4.3333333333333334e-05,
+   "record_seq": 4,
+   "weights_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+  },
+  {
+   "model": "qwen05-prompted",
+   "eligible": false,
+   "reasons": [
+    "evaluation fail (lower bound 0.5869018401419073 vs 0.80, n=120)"
+   ],
+   "n": 120,
+   "correct": 81,
+   "accuracy": 0.675,
+   "wilson_lo": 0.5869018401419073,
+   "p50_ms": 1063,
+   "eval_wall_s": 68.5,
+   "peak_rss_mib": 769.3,
+   "usd_per_correct": 4.698216735253773e-05,
+   "record_seq": 5,
+   "weights_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+  },
+  {
+   "model": "qwen05-lora",
+   "eligible": true,
+   "reasons": [],
+   "n": 120,
+   "correct": 118,
+   "accuracy": 0.9833333333333333,
+   "wilson_lo": 0.9412640365282554,
+   "p50_ms": 761,
+   "eval_wall_s": 46.9,
+   "peak_rss_mib": 1215.9,
+   "usd_per_correct": 2.2080979284369116e-05,
+   "record_seq": 6,
+   "weights_sha256": "e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3"
+  },
+  {
+   "model": "qwen05-broken",
+   "eligible": false,
+   "reasons": [
+    "evaluation fail (lower bound 0.6215576494859814 vs 0.80, n=120)"
+   ],
+   "n": 120,
+   "correct": 85,
+   "accuracy": 0.7083333333333334,
+   "wilson_lo": 0.6215576494859814,
+   "p50_ms": 1110,
+   "eval_wall_s": 66.4,
+   "peak_rss_mib": 768.3,
+   "usd_per_correct": 4.339869281045752e-05,
+   "record_seq": 7,
+   "weights_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+  },
+  {
+   "model": "qwen05-broken-v2",
+   "eligible": false,
+   "reasons": [
+    "evaluation fail (lower bound 0.0 vs 0.80, n=120)"
+   ],
+   "n": 120,
+   "correct": 0,
+   "accuracy": 0.0,
+   "wilson_lo": 0.0,
+   "p50_ms": 755,
+   "eval_wall_s": 46.8,
+   "peak_rss_mib": 769.4,
+   "usd_per_correct": null,
+   "record_seq": 9,
+   "weights_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+  }
+ ],
+ "selected": "qwen05-lora"
+}

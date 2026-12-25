@@ -1,0 +1,4 @@
+evaluating qwen05-lora-v2 on logistics-extract (120 items, owned via srv-lora-v2) ...
+recorded #23: logistics-extract · qwen05-lora-v2 · json_fields 0.917 [0.853, 0.954] vs ≥ 0.8 · n=120 · PASS
+  p50 latency 784 ms
+  pass: the lower bound clears min_score with n ≥ min_samples

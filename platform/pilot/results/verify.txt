@@ -1,0 +1,2 @@
+ledger OK: 25 records, chain intact
+head: e0e15099355632d00955f37b999f896abbf90ec1dfea8ff17923434b2ce0eecc

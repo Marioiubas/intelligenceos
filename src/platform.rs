@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
+use intelligenceos::agent;
 pub use intelligenceos::control::Waiver;
 use intelligenceos::control::{
     self, approved_policy, check_deployable, deployment_record, full_eval, lineage, policy_detail,
@@ -115,6 +116,79 @@ pub fn eval(
             }
             Status::Fail => println!("  fail: even the upper bound is below min_score"),
             _ => println!("  inconclusive: too few samples, or the interval straddles min_score"),
+        }
+    }
+    Ok(r.record.status.exit_code())
+}
+
+pub fn agent_check(ws: &Workspace, name: &str, traces: &Path, as_json: bool) -> Result<i32> {
+    let a = ws
+        .config
+        .agent(name)
+        .with_context(|| format!("unknown agent {name:?} (declare it in [[agents]])"))?;
+    let config_path = a.config.as_ref().map(|p| ws.resolve(p));
+    let config = agent::config_digest(a, config_path.as_deref())?;
+    let t = agent::load_traces(traces)?;
+    let checked = agent::check(a, &t);
+    let mut record = agent::record(
+        a,
+        config_path.as_deref().zip(config.as_deref()),
+        &t,
+        &checked,
+    );
+    let mut ledger = ws.open_ledger()?;
+    record.detail["policy"] = policy_detail(&policy::check(
+        &ledger,
+        &ws.config,
+        &policy::trusted_keys(&[])?,
+    )?);
+    let appended = ledger.append(record)?;
+    let r = &appended.record;
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(r)?);
+    } else {
+        println!("recorded #{}: {}", r.seq, r.record.title);
+        for c in &checked.contracts {
+            let mark = if c.violations > c.spec.max {
+                "BROKEN"
+            } else {
+                "ok"
+            };
+            println!(
+                "  {:<6} {} ({}): {} violating run(s), max {}{}",
+                mark,
+                c.spec.id,
+                c.spec.kind.as_str(),
+                c.violations,
+                c.spec.max,
+                if c.run_ids.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        " e.g. {}",
+                        c.run_ids
+                            .iter()
+                            .take(5)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }
+            );
+        }
+        match r.record.status {
+            Status::Pass => {
+                println!("  pass: no contract exceeded its max, with enough completed runs")
+            }
+            Status::Fail => {
+                println!("  fail: a contract was broken more often than its max allows")
+            }
+            _ => println!(
+                "  inconclusive: {} completed of min_trials {}, {} errored",
+                checked.trials - checked.errors,
+                a.min_trials,
+                checked.errors
+            ),
         }
     }
     Ok(r.record.status.exit_code())
@@ -981,28 +1055,56 @@ pub fn eval_mesh(
         .stderr(std::process::Stdio::inherit())
         .output()
         .with_context(|| format!("running {cmesh} (set $INTELOS_CMESH to its path)"))?;
-    let job: Value = serde_json::from_slice(&out.stdout).with_context(|| {
-        format!(
-            "{cmesh} submit --json printed no job (ComputeMesh with --json support is needed): {}",
-            String::from_utf8_lossy(&out.stdout)
-        )
-    })?;
-    let job_id = job["id"]
-        .as_u64()
-        .context("cmesh did not report a job id")?;
-    let state = job["state"].as_str().unwrap_or("unknown").to_string();
+    // ComputeMesh 1.3's versioned `submitted` document, judged as the
+    // `intelos mesh` adapter judges it: a conclusive evaluation needs exit 0,
+    // one `computemesh.cli/v1` `submitted` document whose job is the job
+    // submitted, `state: "succeeded"`, `finished: true` and `durable: true`.
+    use intelligenceos::adapters::computemesh as cm;
+    let exit = out.status.code();
+    let exit_text = exit.map_or("killed by a signal".to_string(), |c| format!("exit {c}"));
+    // Raw bytes: stdout that is not UTF-8 is not a document (A-3).
+    let job_run = cm::assess_json_bytes(&out.stdout, exit, cm::Expect::Submitted { wait: true });
+    // Output that is not a usable document (an older cmesh, another schema,
+    // an error document, truncated JSON, several documents, an interrupted
+    // cmesh) is refused, and nothing is recorded.
+    if let Some(p) = &job_run.document_problem {
+        bail!("{cmesh} submit --json --wait ({exit_text}): {p}");
+    }
+    let Some(job_id) = job_run.job_id else {
+        bail!("{cmesh} submit --json --wait ({exit_text}): the submitted document has no job id");
+    };
+    let job = job_run.job.clone().unwrap_or_default();
+    let state = job.state.clone().unwrap_or_else(|| "unknown".into());
     let f = std::process::Command::new(&cmesh)
         .args(["fetch", &job_id.to_string(), "--force", "--out"])
         .arg(&fetch_dir)
         .stdout(std::process::Stdio::null())
-        .status()?;
-    if !f.success() {
-        eprintln!("warning: cmesh fetch failed; missing shards make the evaluation inconclusive");
-    }
+        .status();
+    // A failed retrieval is evidence in its own right: it is recorded, and
+    // it blocks a conclusive result even if every shard file is present.
+    let fetch = match &f {
+        Ok(st) => json!({"ok": st.success(), "exit_code": st.code()}),
+        Err(e) => json!({"ok": false, "exit_code": null, "error": format!("{e}")}),
+    };
+    let fetch_ok = f.as_ref().is_ok_and(|st| st.success());
 
     let mut results = Vec::new();
     let mut shard_info = Vec::new();
     let mut extra = eval::Summary::default();
+    if !fetch_ok {
+        extra.inconclusive = true;
+        extra.limitations.push(format!(
+            "cmesh fetch of ComputeMesh job {job_id} failed ({}); the shard results cannot be \
+             trusted to be complete.",
+            match &f {
+                Ok(st) => st
+                    .code()
+                    .map_or("killed by a signal".to_string(), |c| format!("exit {c}")),
+                Err(e) => e.to_string(),
+            }
+        ));
+        eprintln!("warning: cmesh fetch failed; the evaluation is inconclusive");
+    }
     for i in 0..shards {
         let path = fetch_dir.join(i.to_string()).join(SHARD_FILE);
         let doc: Option<Value> = std::fs::read(&path)
@@ -1028,6 +1130,15 @@ pub fn eval_mesh(
                 build_label(&my_build)
             );
         }
+        if doc["shard"].as_u64() != Some(i as u64) || doc["of"].as_u64() != Some(shards as u64) {
+            extra.inconclusive = true;
+            extra.limitations.push(format!(
+                "Shard {i}'s file reports shard {} of {}, not {i} of {shards}; not merged.",
+                doc["shard"], doc["of"]
+            ));
+            shard_info.push(json!({"shard": i, "ok": false}));
+            continue;
+        }
         if my_build["dirty"] == true {
             extra.limitations.push(
                 "intelos was built from a source tree with uncommitted changes; the commit does not fully identify the code.".into(),
@@ -1037,7 +1148,7 @@ pub fn eval_mesh(
             (Some(w), Some(pin)) if !w.eq_ignore_ascii_case(pin) => bail!(
                 "shard {i} on {} has different weights ({}…) than {model}'s pin; refusing to merge",
                 doc["host"],
-                &w[..12]
+                &w[..w.len().min(12)]
             ),
             (None, Some(_)) => {
                 extra.inconclusive = true;
@@ -1050,6 +1161,27 @@ pub fn eval_mesh(
             _ => {}
         }
         let rs: Vec<eval::ItemResult> = serde_json::from_value(doc["results"].clone())?;
+        // A shard is complete only if it scored exactly its items.
+        let mut want: Vec<&str> = ds
+            .items
+            .iter()
+            .skip(i)
+            .step_by(shards)
+            .map(|it| it.id.as_str())
+            .collect();
+        let mut got: Vec<&str> = rs.iter().map(|r| r.id.as_str()).collect();
+        want.sort_unstable();
+        got.sort_unstable();
+        if got != want {
+            extra.inconclusive = true;
+            extra.limitations.push(format!(
+                "Shard {i} returned {} results for {} items, or for other items; not merged.",
+                got.len(),
+                want.len()
+            ));
+            shard_info.push(json!({"shard": i, "ok": false, "items": got.len()}));
+            continue;
+        }
         shard_info.push(json!({
             "shard": i, "ok": true, "host": doc["host"], "platform": doc["platform"],
             "build": doc["build"], "provider_url": doc["provider_url"],
@@ -1057,6 +1189,17 @@ pub fn eval_mesh(
             "weights_sha256": doc["weights_sha256"], "seconds": doc["seconds"],
         }));
         results.extend(rs);
+    }
+    // Only a job that ended `succeeded`, finished and durably committed,
+    // reported by a cmesh that exited 0, can back a conclusive result.
+    if job_run.status != intelligenceos::evidence::Status::Pass {
+        extra.inconclusive = true;
+        extra.limitations.push(format!(
+            "ComputeMesh job {job_id} ended with state {state:?} ({}), not a durable \"succeeded\" \
+             with exit 0: {}.",
+            exit_text,
+            job_run.reasons.join("; ")
+        ));
     }
     results.sort_by(|a, b| a.id.cmp(&b.id));
     if results.len() < ds.items.len() {
@@ -1067,7 +1210,12 @@ pub fn eval_mesh(
         ));
     }
     extra.detail = Some(json!({"execution": {
-        "computemesh": {"job": job_id, "state": state, "shards": shards,
+        "computemesh": {"job": job_id, "state": state, "finished": job.finished,
+                        "durable": job.durable, "exit_code": exit,
+                        "verdict": job_run.status.as_str(), "reasons": job_run.reasons,
+                        "protocol_inconsistency": job_run.protocol_inconsistency,
+                        "fetch": fetch,
+                        "shards": shards,
                         "worker_bin": format!("{worker_bin:?}").to_lowercase()},
         "shards": shard_info,
     }}));

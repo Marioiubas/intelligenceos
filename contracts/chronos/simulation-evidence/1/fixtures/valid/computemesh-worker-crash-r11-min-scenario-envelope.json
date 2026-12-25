@@ -1,0 +1,69 @@
+{
+  "source": "chronos",
+  "subject": "simulation:computemesh-1.2.1/computemesh-worker-crash-r11-min",
+  "kind": "simulation_run",
+  "status": "pass",
+  "title": "Chronos PASS · simulation of computemesh-1.2.1 · computemesh-worker-crash-r11-min · seed 1 · 6 invariants held, 5 not exercised · 1 hypothesis failed (reported only) · simulated, not observed",
+  "detail": {
+    "spec": "chronos.simulation-evidence/1",
+    "evidence_class": "simulated result",
+    "follows": "intelligenceos@cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7 (evidence envelope v1)",
+    "bundle": {
+      "command": "scenario",
+      "manifest": "computemesh-worker-crash-r11-min-scenario-evidence.json",
+      "manifest_sha256": "6226f64f726faa49790dd55b389a12cb31c648d2437a1657dc4e2d26aa77049c",
+      "identity_sha256": "d37872803a4620b78f5587f67c8c70884db49f996b215c737c8e4245edae2cb2",
+      "results_sha256": "802b3f8ad0c076d5b9c81ca91160b9982add04b5b3a2e222a41b575a2e0d19dd",
+      "verify": "chronos verify-evidence computemesh-worker-crash-r11-min-scenario-evidence.json"
+    },
+    "build": {
+      "revision": "7a81738a44b7017ea066c96a37be5973830f493c",
+      "tree": "clean",
+      "sources": "26ccc3c8d1ce298e63d39be6096f26a882f10e4051a22ebff588ebb1b7aed732",
+      "rust": "1.97.0"
+    },
+    "time": "logical ticks; a tick is not a measured second unless a cited calibration maps it to one",
+    "model": "computemesh-1.2.1",
+    "scenario": {
+      "name": "computemesh-worker-crash-r11-min",
+      "catalog": "worker-process-crash",
+      "file": "computemesh-worker-crash-r11-min.json",
+      "sha256": "7247ce799373ebb054751ff271a5c1cee84a610ad4237193ceb27442a7bcdabb",
+      "seed": 1,
+      "model_source": "computemesh@4108eea9b005a4f7e371ad1a6b31079a436375e6 (v1.2.1)"
+    },
+    "threshold": {
+      "max_invariant_violations": 0,
+      "runs": 1,
+      "min_exercised": 1
+    },
+    "invariants": {
+      "verdict": "pass",
+      "passed": 6,
+      "failed": 0,
+      "not_exercised": 5,
+      "hypotheses_failed": 1,
+      "failing": [
+        {
+          "id": "h4-no-orphans",
+          "kind": "hypothesis",
+          "violations": 1,
+          "first": "t=8 n3: task 1/1 keeps running as an orphan until t=60 after its worker's process crashed"
+        }
+      ]
+    },
+    "trace": {
+      "file": "computemesh-worker-crash-r11-min-trace.jsonl",
+      "sha256": "cdcbe8d2e85e60b4bcffda26cd492f17d95f09195b9ba0c9999765f409a4264d",
+      "events": 90
+    },
+    "replay": "chronos scenario computemesh-worker-crash-r11-min.json DIR",
+    "limitations": [
+      "Simulated result: a seeded run of a model in logical time, not an observation of a deployed system",
+      "One seeded run: zero violations is not zero risk, and it says nothing about seeds or schedules not run",
+      "Hypotheses are reported and never change the status",
+      "The bundle is unsealed: anyone who can write its files can recompute its digests"
+    ]
+  }
+}
+

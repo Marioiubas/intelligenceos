@@ -1,0 +1,46 @@
+{
+  "source": "chronos",
+  "subject": "simulation:computemesh-1.2.1/computemesh-worker-crash-r11-min",
+  "kind": "simulation_minimization",
+  "status": "info",
+  "title": "Chronos INFO · minimization of computemesh-1.2.1 · computemesh-worker-crash-r11-min · h4-no-orphans still fails · 47 candidates, 14 kept · simulated, not observed",
+  "detail": {
+    "spec": "chronos.simulation-evidence/1",
+    "evidence_class": "simulated result",
+    "follows": "intelligenceos@cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7 (evidence envelope v1)",
+    "bundle": {
+      "command": "minimize",
+      "manifest": "computemesh-worker-crash-r11-min-minimize-evidence.json",
+      "manifest_sha256": "6afe29b7f15127cf450e21b781d9b78867c96b87b4006f104a30f168f280617a",
+      "identity_sha256": "ffac0e3f30ae9204611f17fd91652dbd3731487bb19e6e6e413c3e25ee73d38d",
+      "results_sha256": "3c93a188e8636638f69a1ade808110aef45e4edf019196ba379f403aaeff154e",
+      "verify": "chronos verify-evidence computemesh-worker-crash-r11-min-minimize-evidence.json"
+    },
+    "build": {
+      "revision": "7a81738a44b7017ea066c96a37be5973830f493c",
+      "tree": "clean",
+      "sources": "26ccc3c8d1ce298e63d39be6096f26a882f10e4051a22ebff588ebb1b7aed732",
+      "rust": "1.97.0"
+    },
+    "time": "logical ticks; a tick is not a measured second unless a cited calibration maps it to one",
+    "model": "computemesh-1.2.1",
+    "from": {
+      "file": "computemesh-worker-crash-r11.json",
+      "sha256": "c9ece9f314ac331b666cc482608a9a03324922e71b9baa6febbe7c09f26b04d8"
+    },
+    "to": {
+      "file": "computemesh-worker-crash-r11-min.json",
+      "sha256": "7247ce799373ebb054751ff271a5c1cee84a610ad4237193ceb27442a7bcdabb"
+    },
+    "target": "h4-no-orphans",
+    "seed": 1,
+    "candidates": 47,
+    "kept": 14,
+    "budget_spent": false,
+    "limitations": [
+      "Simulated result: a seeded run of a model in logical time, not an observation of a deployed system",
+      "1-minimal for the fixed passes of ADR-0049, not the smallest scenario that fails"
+    ]
+  }
+}
+

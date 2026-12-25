@@ -1,0 +1,208 @@
+# Noetform platform lock: Alpha 001
+#
+# Pins every component revision, contract version and model artifact that the
+# Alpha 001 integration campaign used. Commit IDs are full object IDs:
+# IntelligenceOS and AegisQ (quantumencrypt) use SHA-256 repositories
+# (64 hex digits); the others use SHA-1 (40 hex digits).
+#
+# Rules this file follows:
+# - A branch name is recorded only beside the commit that it pointed to when
+#   the lock was written. Branches move; the commit is authoritative.
+# - `released: true` only when the commit is a tagged release on the default
+#   branch. Unmerged work is `released: false` with its pull request named,
+#   and it is never described as a released feature.
+# - `maturity` uses the Studio register's words:
+#   live | bridge | experimental | design-only | review-gated.
+# - Nothing here is a signature or an independent review. See
+#   ALPHA_001_ACCEPTANCE.md for what was verified, and by whom.
+
+lock_version: 1
+platform: noetform
+release: alpha-001
+written: 2026-12-17
+status: not-accepted   # see ALPHA_001_ACCEPTANCE.md: independent acceptance is outstanding
+
+components:
+  intelligenceos:
+    role: control plane, evidence ledger, gateway, Studio
+    repo: https://github.com/Marioiubas/intelligenceos
+    object_format: sha256
+    default_branch: claude/sharp-ritchie-udj99b
+    default_commit: cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7
+    alpha_branch: claude/busy-rubin-p01pxq   # PR #8, unmerged
+    alpha_commit: self   # the commit that contains this file
+    released: false      # no tags exist
+    binary: intelos
+    open_prs:
+      - number: 7
+        branch: sandbox-evidence
+        commit: fc75aa936c6d9055b2fef82e68b06961222daa16c93104ed4e047ba04b411fe8
+        state: unmerged, never CI-built (GitHub-hosted runners billing-blocked)
+      - number: 8
+        branch: claude/busy-rubin-p01pxq
+        state: unmerged (agent contracts, Studio agent contracts, Alpha 001 platform files)
+
+  computemesh:
+    role: placement and execution of jobs and services across workers
+    repo: https://github.com/Marioiubas/computemesh
+    object_format: sha1
+    released_commit: 4108eea9b005a4f7e371ad1a6b31079a436375e6   # main, tag v1.2.1
+    released_version: 1.2.1
+    alpha_commit: 0a8c35ca6d655e36430bd4830dcf14b0b04620b1      # pivot/services, draft PR #8
+    alpha_reason: only branch with the versioned `--json` CLI (computemesh.cli/v1) that intelos reads
+    released: false      # alpha_commit is unmerged; Cargo.toml still says 1.2.1 although docs say 1.3
+    binary: cmesh
+    not_used:
+      - commit: 3a7aae38e561c8ccf111dd49de69df35144231b9
+        branch: sandbox-backend
+        why: draft PR #9; conflicts with pivot/services (15 files); its broker tests are skipped in CI
+      - commit: 095411addb228d0859b107d51d19b2b6059c9164
+        branch: claude/intelos-integration
+        why: superseded; based on 1.2.0; unversioned JSON
+
+  sandbox:
+    role: isolated execution (broker.exec/v1) and evidence export (broker.evidence/v1)
+    repo: https://github.com/Marioiubas/sandbox
+    object_format: sha1
+    alpha_commit: 1893840fd026b0ca6aa4eeb0f8e6831f9f090c85   # main
+    version: 0.1.0
+    released: false      # no tags
+    binaries: [broker, brokerd, broker-sandbox-shim]   # brokerd starts the shim; debug profile (cargo build --locked --workspace --bins)
+
+  codeproof:
+    role: verification reports, signed evidence, acceptance gate
+    repo: https://github.com/Marioiubas/codeproof
+    object_format: sha1
+    alpha_commit: b704fd1b844ac28a4ca93869862458380eb62042   # tag v0.32.0
+    main_commit: 2dc1c407c83526175d0e51fd69f73a114b8c8173    # same code as v0.32.0
+    version: 0.32.0
+    released: true
+    binary: codeproof
+    not_used:
+      - commit: 749ca19b9da6ad8f35476d30eb52a05a13f029ee
+        branch: broker-exec-mode
+        why: PR #35 unmerged; based on 0.26; conflicts with main; fails semver-checks
+
+  neuralsurgeon:
+    role: training-run recording, diagnosis, replay, LoRA tuning
+    repo: https://github.com/Marioiubas/neuralsurgeon
+    object_format: sha256
+    alpha_commit: ccb263fed61d22bf657106f0f45f2ccc7b13454b00defaa429268b6ccee1f7d6   # main
+    version: 0.1.0.dev0
+    released: false
+
+  aegisq:
+    role: cryptographic inventory, policy checks (trust layer)
+    repo: https://github.com/Marioiubas/quantumencrypt
+    object_format: sha256
+    alpha_commit: bb412bc5e4c0b4b4bc38f4a4c151bbc0a58f97f9a8c422195830bb93ebc49dd3   # release/1.0 = default branch
+    tag: v1.0.0-rc.1   # tag commit 5862c1c45a61c5b1a9e39fc3a3b086c5e581850f909ffe270ac388f2b7abf033
+    released: pre-release
+    review_state: P0a awaiting human review; G-CRYPTO open; no G-SEC path has an independent ledger entry
+    used_in_alpha_pilot: false   # nothing in the pilot depends on a review-gated AegisQ capability
+    not_used:
+      - commit: a7631a2e76fc34546bf907ea7c32621ebeffede7efaa5422391194936d0b1a2e
+        branch: dev/2.x
+        why: AQ-01..AQ-16 fixes are unreviewed and not on the default branch
+
+  chronos:
+    role: distributed-systems simulation (research)
+    repo: https://github.com/Marioiubas/chronos
+    object_format: sha1
+    observed_commit: 441e6fbe38fc794dfc0aca2869bf454f949c5715   # claude/blissful-gates-63nq3i (R21)
+    used_in_alpha_pilot: false   # no machine-readable interface (no JSON, no API)
+
+  constellation:
+    role: heterogeneous multi-GPU feasibility program (research, frozen Phase 0)
+    repo: https://github.com/Marioiubas/constellation-phase0
+    object_format: sha1
+    observed_commit: e17169ab0a8a6e45fe112a34790ee0aa2394302f
+    used_in_alpha_pilot: false   # G1 benches not built
+
+third_party:
+  llama.cpp:
+    repo: https://github.com/ggml-org/llama.cpp
+    commit: e1c548b6be9366e4186d13419877fcdf4cf3e9aa
+    built_with: cmake Release, CPU only, shared libraries, targets llama-server
+    builds:
+      pilot: GGML_NATIVE=ON (tuned to the build host, which has AVX-512). Used for the pilot and the self-test runs
+      acceptance_package: GGML_NATIVE=OFF (AVX2, FMA, F16C, BMI2), CMAKE_SKIP_BUILD_RPATH=ON. Digests are in the noetform-assurance pins; the holdout result was the same (0.967) on 2026-12-19
+    license: MIT
+
+contracts:
+  - id: intelos.evidence-envelope/v1
+    owner: intelligenceos
+    location: src/evidence.rs; docs/INTEGRATION_SPEC.md §2
+  - id: computemesh.cli/v1
+    owner: computemesh
+    location: src/cli_json.rs; docs/json-output.md (pivot/services only)
+    consumers: [intelos eval --mesh]   # since this lock; the earlier unversioned shape is still accepted
+  - id: broker.exec/v1
+    owner: sandbox
+    location: code/crates/execspec/src/lib.rs; code/docs/contracts/execution-v1/
+    consumers: [computemesh sandbox-backend (unmerged), codeproof broker-exec-mode (unmerged)]
+  - id: broker.evidence/v1
+    owner: sandbox
+    location: code/crates/broker-cli/src/cmd/evidence.rs
+    consumers: ["intelos sandbox (PR #7, unmerged)"]
+    note: unsigned; `audit.verified` is the broker's own claim
+  - id: codeproof.report 0.8.0 / acceptance 1.0.0 / gate 1.0.0
+    owner: codeproof
+    consumers: [intelos ingest codeproof]
+  - id: neuralsurgeon run format v1 (meta.json, findings.json)
+    owner: neuralsurgeon
+    consumers: [intelos ingest neuralsurgeon]
+    note: Python writes NaN/Infinity; intelos maps them to null and records a count
+  - id: aegisq-report.v1, aegisq-policy-check.v1
+    owner: aegisq
+    consumers: [Studio AEGISQ_REPORT bridge (no schema_version check yet)]
+  - id: agent_contract evidence (intelos agent check)
+    owner: intelligenceos
+    consumers: [Studio Agents page]
+
+models:
+  - name: qwen2.5-0.5b-instruct-q4km
+    source: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+    revision: 9217f5db79a29953eb74d5343926648285ec7e67
+    file: qwen2.5-0.5b-instruct-q4_k_m.gguf
+    bytes: 491400032
+    sha256: 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db   # matches the Hugging Face LFS object id
+    license: Apache-2.0
+  - name: qwen2.5-0.5b-instruct (training base for the LoRA candidates)
+    source: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+    revision: 7ae557604adf67be50417f59c2c2f167def9a775
+    file: model.safetensors   # sha256 matches the Hugging Face LFS object id
+    license: Apache-2.0
+  - name: qwen05-lora   # SELECTED and deployed in the pilot (ledger #10)
+    derived_from: qwen2.5-0.5b-instruct @ 7ae55760, NeuralSurgeon tune.lora, merged, convert_hf_to_gguf q8_0
+    training: 400 examples, seed 0, 1 epoch; ledger #1 (NeuralSurgeon PASS), #2 (intelos train)
+    bytes: 531067872
+    sha256: e6c9c923ac7bd04ba990452c71cefe752ad88c54f27a62feb0108728cef67fd3
+    distributed: false   # rebuild with platform/pilot/train_lora.py; weights are not committed
+  - name: qwen05-lora-v2   # trained after selection, only to give rollback something to roll back from
+    training: seed 1, 0.5 epoch; ledger #20, #21
+    bytes: 531067872
+    sha256: 484b79fac1e565c5afaf2955fd18aa0f2282694e30a5eae690ce0790e187b15b
+    distributed: false
+
+serving_templates:
+  prompted.jinja: 0e2f7ab5fe2768577d4ad50797c42546823bdb9569f99840e9a2440e7a01a70d
+  broken.jinja: e38ae79f5c7f159458114a2367e23b8518d8df782a9160a239bb54cdc9a51a3e   # control: withholds the user message
+  system_prompt.txt: 9d01acc711ab529d60793ad1f24c45d6f4639c27cdb608ce17961f2a9d6156a6
+
+datasets:
+  - name: logistics-synthetic-v1
+    path: platform/pilot/data/   # generated by platform/pilot/gen_dataset.py with a fixed seed
+    synthetic: true
+    files:
+      train.jsonl: {rows: 400, sha256: 9ad8ee6fa7da7d31cab65a9622bccc528773fb04eec1bf04167ff9b27bf7bcd1}
+      eval.jsonl: {rows: 120, sha256: 0d6bbcbdfddc70cc74eedc75f1239b0952b85d5cc28267ac1923716239f118a0}
+      holdout.jsonl: {rows: 120, sha256: 8b80b0320b056196afc57c3a14092ece8fb6fc0b13c445d0d5ac5ed4d6674961}
+
+blockers:
+  - two physical workers: not available to this campaign (one cloud container, 4 CPUs, no GPU)
+  - GitHub-hosted CI: billing block (Chronos, AegisQ Perf/Fuzz, IntelligenceOS PR #7)
+  - independent acceptance: CodeProof keys and acceptance contracts must be held by someone other than the implementing agent
+  - AegisQ: P0a, P0b, G-CRYPTO and G-SEC human reviews
+  - ComputeMesh 1.2.1: wait exits 0 on a cancelled job (acceptance case cancelled-workload-released-1.2.1 FAIL)
+  - ComputeMesh broker backend: unmerged (PR #9), so isolation-unavailable-computemesh is MISSING

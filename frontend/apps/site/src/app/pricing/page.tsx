@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageIntro, Section } from "@/components/page-intro";
 import { PageMotion } from "@/components/page-motion";
+import { ShareCalculator } from "@/components/share-calculator";
 
 export const metadata: Metadata = { title: "Pricing" };
 
@@ -15,13 +16,13 @@ const PLANS = [
 export default function Pricing() {
   return (
     <>
-      <PageIntro title="Nothing is for sale yet.">
+      <PageIntro title="Nothing is for sale yet." mark={[36, 64]}>
         <p>
           We start with pilots, delivered by hand, at €100 to €300 a month for a team. The plans below are the prices we expect to test, not a price list. We will change them once pilots show what customers actually pay for.
         </p>
       </PageIntro>
 
-      <section className="mx-auto max-w-[1200px] px-5 sm:px-8">
+      <section className="wrap">
         <div className="mb-4 inline-flex items-center gap-2 rounded-control border border-dashed border-line-strong px-3 py-1.5 text-sm text-muted">Hypotheses, not validated</div>
         <div data-anim="stagger" className="grid gap-px overflow-hidden rounded-panel border border-line bg-line md:grid-cols-2 lg:grid-cols-4">
           {PLANS.map((p) => (
@@ -45,33 +46,14 @@ export default function Pricing() {
       </section>
 
       <Section title="The arithmetic we will test." intro={<p>A worked example, not a quote. The saving only exists if quality on those tasks holds, and measuring that is the product.</p>}>
-        <div data-anim="stagger" className="grid gap-6 md:grid-cols-3">
-          <div className="rounded-panel border border-line p-6">
-            <div className="text-sm text-muted">Today</div>
-            <div className="mt-2 text-3xl font-semibold tracking-tight text-ink">
-              <span data-anim="count" data-to="20000" data-prefix="$" data-grouped>
-                $20,000
-              </span>
-            </div>
-            <p className="mt-2 text-[15px] text-muted">1,000,000 requests a month at $0.020 each, all rented.</p>
-          </div>
-          <div className="rounded-panel border border-line p-6">
-            <div className="text-sm text-muted">If 80% move to an owned model</div>
-            <div className="mt-2 text-3xl font-semibold tracking-tight text-ink">
-              <span data-anim="count" data-to="7400" data-prefix="$" data-grouped data-delay="250">
-                $7,400
-              </span>
-            </div>
-            <p className="mt-2 text-[15px] text-muted">800,000 at $0.003, 200,000 still at $0.020, plus $1,000 of fixed infrastructure.</p>
-          </div>
-          <div className="rounded-panel border border-ink p-6">
-            <div className="text-sm text-muted">Only if</div>
-            <div className="mt-2 text-3xl font-semibold tracking-tight text-ink">It passes</div>
-            <p className="mt-2 text-[15px] text-muted">Each task is evaluated on your own data first. A task the owned model has not passed stays where it is.</p>
-          </div>
+        <div data-anim="rise">
+          <ShareCalculator />
         </div>
-        <div className="mt-12">
-          <Link href="/company#pilot" className="rounded-control bg-ink px-5 py-3 font-medium text-paper hover:bg-ink-2">
+        <p data-anim="rise" className="mt-10 max-w-[52rem] text-[clamp(1.25rem,2.2vw,1.75rem)] leading-snug font-medium tracking-tight text-ink">
+          Only if it passes. Each task is evaluated on your own data first, and a task the owned model has not passed stays where it is.
+        </p>
+        <div className="mt-8">
+          <Link href="/company#pilot" className="btn bg-ink text-paper hover:bg-ink-2">
             Start a pilot
           </Link>
         </div>

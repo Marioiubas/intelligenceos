@@ -1,0 +1,7 @@
+data class restricted → allowed locations: owned · task logistics-extract
+  ✘ qwen05-base          owned         evaluation #4 is fail
+  ✘ qwen05-prompted      owned         evaluation #5 is fail
+  ✘ qwen05-broken        owned         evaluation #7 is fail
+  ✘ qwen05-broken-v2     owned         evaluation #9 is fail
+  → qwen05-lora          owned         evaluation #6 pass
+selected: qwen05-lora (prefer Cost)

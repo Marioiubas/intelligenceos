@@ -2,7 +2,9 @@
 //!
 //! Verdict, mirroring `neuralsurgeon check --fail-on`:
 //! * any finding at or above `fail_on` severity, or the run raised an error -> `fail`;
-//! * no `findings.json` (never analyzed), or the run is still running -> `inconclusive`;
+//! * no `findings.json` (never analyzed), the run is still running, its status
+//!   is one this adapter does not know, or its `format_version` is not the one
+//!   read here -> `inconclusive`;
 //! * otherwise -> `pass`.
 
 use std::collections::BTreeMap;
@@ -15,6 +17,9 @@ use super::codeproof::strip_nulls;
 use crate::evidence::{sha256_hex, source, NewRecord, Status};
 
 pub const KIND: &str = "training_run";
+/// The run format read here (NeuralSurgeon docs/FORMAT.md). A run without the
+/// field is version 1 by that document.
+pub const FORMAT_VERSION: u64 = 1;
 /// Findings kept verbatim in the record detail; the rest are counted.
 const MAX_FINDINGS: usize = 50;
 
@@ -94,8 +99,8 @@ pub fn discover(path: &Path) -> Result<Vec<PathBuf>> {
 fn created(run_dir: &Path) -> String {
     std::fs::read(run_dir.join("meta.json"))
         .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .and_then(|m| m.get("created").and_then(Value::as_str).map(str::to_string))
+        .and_then(|b| parse_python_json(&b).ok())
+        .and_then(|(m, _)| m.get("created").and_then(Value::as_str).map(str::to_string))
         .unwrap_or_default()
 }
 
@@ -117,7 +122,8 @@ pub fn from_run_bytes(
     findings_raw: Option<&[u8]>,
     fail_on: FailOn,
 ) -> Result<NewRecord> {
-    let meta: Value = serde_json::from_slice(meta_raw).context("meta.json is not valid JSON")?;
+    let (meta, meta_non_finite) =
+        parse_python_json(meta_raw).context("meta.json is not valid JSON")?;
     let name = meta
         .get("name")
         .and_then(Value::as_str)
@@ -133,15 +139,21 @@ pub fn from_run_bytes(
         .and_then(Value::as_str)
         .unwrap_or("unknown");
     let steps = meta.get("steps").and_then(Value::as_u64);
+    let unknown_format = meta
+        .get("format_version")
+        .filter(|v| v.as_u64() != Some(FORMAT_VERSION));
 
+    let mut non_finite = meta_non_finite;
     let findings: Option<Vec<Value>> = match findings_raw {
-        Some(raw) => Some(
-            serde_json::from_slice::<Value>(raw)
-                .context("findings.json is not valid JSON")?
-                .as_array()
-                .cloned()
-                .context("findings.json is not a JSON array")?,
-        ),
+        Some(raw) => {
+            let (v, n) = parse_python_json(raw).context("findings.json is not valid JSON")?;
+            non_finite += n;
+            Some(
+                v.as_array()
+                    .cloned()
+                    .context("findings.json is not a JSON array")?,
+            )
+        }
         None => None,
     };
 
@@ -191,8 +203,18 @@ pub fn from_run_bytes(
             Status::Fail,
             format!("{failing} finding(s) at or above {}", fail_on.as_str()),
         )
+    } else if let Some(v) = unknown_format {
+        (
+            Status::Inconclusive,
+            format!("run format {v} is not known to this intelos (it reads {FORMAT_VERSION})"),
+        )
     } else if run_status == "running" {
         (Status::Inconclusive, "run still in progress".to_string())
+    } else if run_status != "ok" {
+        (
+            Status::Inconclusive,
+            format!("run status {run_status:?} is not a completed run"),
+        )
     } else {
         (
             Status::Pass,
@@ -235,6 +257,9 @@ pub fn from_run_bytes(
         "finding_counts": counts,
         "findings": kept,
         "findings_omitted": findings.as_ref().map(|f| f.len().saturating_sub(MAX_FINDINGS)),
+        // Python's json writes NaN/Infinity, which JSON forbids. They are kept
+        // visible as a count (and null in place), never silently dropped.
+        "non_finite_values": (non_finite > 0).then_some(non_finite),
     });
 
     Ok(NewRecord {
@@ -246,6 +271,55 @@ pub fn from_run_bytes(
         detail: strip_nulls(detail),
         payload_sha256: sha256_hex(&payload),
     })
+}
+
+/// Parse JSON as written by Python's `json` module, which emits the bare
+/// tokens `NaN`, `Infinity` and `-Infinity` (not valid JSON) for non-finite
+/// floats: NeuralSurgeon writes them for diverged runs, exactly the runs that
+/// matter. Each such token outside a string becomes `null`; the count is
+/// returned so the caller can surface it. Anything else invalid still fails.
+pub fn parse_python_json(raw: &[u8]) -> Result<(Value, usize)> {
+    match serde_json::from_slice::<Value>(raw) {
+        Ok(v) => return Ok((v, 0)),
+        Err(e) if !raw.windows(3).any(|w| w == b"NaN" || w == b"Inf") => return Err(e.into()),
+        Err(_) => {}
+    }
+    let mut out = Vec::with_capacity(raw.len());
+    let (mut in_str, mut esc, mut count, mut i) = (false, false, 0usize, 0usize);
+    while i < raw.len() {
+        let b = raw[i];
+        if in_str {
+            out.push(b);
+            if esc {
+                esc = false;
+            } else if b == b'\\' {
+                esc = true;
+            } else if b == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_str = true;
+            out.push(b);
+            i += 1;
+            continue;
+        }
+        let rest = &raw[i..];
+        let token = [&b"-Infinity"[..], b"Infinity", b"NaN"]
+            .into_iter()
+            .find(|t| rest.starts_with(t));
+        if let Some(t) = token {
+            out.extend_from_slice(b"null");
+            count += 1;
+            i += t.len();
+        } else {
+            out.push(b);
+            i += 1;
+        }
+    }
+    Ok((serde_json::from_slice(&out)?, count))
 }
 
 #[cfg(test)]
@@ -266,6 +340,29 @@ mod tests {
             fail_on,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn python_non_finite_floats_are_counted_not_rejected() {
+        let meta =
+            r#"{"name":"div","status":"ok","steps":9,"loss":NaN,"note":"NaN in a string stays"}"#;
+        let findings =
+            r#"[{"severity":"error","title":"Loss became NaN","value":-Infinity,"max":Infinity}]"#;
+        let r = run(meta, Some(findings), FailOn::Warning);
+        assert_eq!(r.status, Status::Fail);
+        assert_eq!(r.detail["non_finite_values"], 3);
+        let (v, n) = parse_python_json(meta.as_bytes()).unwrap();
+        assert_eq!(n, 1);
+        assert_eq!(v["note"], "NaN in a string stays");
+        assert!(v["loss"].is_null());
+        // Other invalid JSON still fails loudly.
+        assert!(parse_python_json(b"{\"a\": NaNx}").is_err());
+        assert!(parse_python_json(b"{\"a\": nope}").is_err());
+        // Finite input carries no count.
+        assert!(run(META_OK, Some(FINDINGS), FailOn::Warning)
+            .detail
+            .get("non_finite_values")
+            .is_none());
     }
 
     #[test]
@@ -324,6 +421,34 @@ mod tests {
             run(meta, Some("[]"), FailOn::Warning).status,
             Status::Inconclusive
         );
+    }
+
+    #[test]
+    fn unknown_format_version_never_passes() {
+        for v in ["2", "99", "\"1\"", "null", "1.5"] {
+            let meta = format!(r#"{{"format_version":{v},"name":"r","status":"ok"}}"#);
+            let r = run(&meta, Some("[]"), FailOn::Warning);
+            assert_eq!(r.status, Status::Inconclusive, "{v}");
+            assert!(r.title.contains("run format"), "{}", r.title);
+            // Findings that fail still fail: an unknown format only blocks a pass.
+            let r = run(&meta, Some(FINDINGS), FailOn::Warning);
+            assert_eq!(r.status, Status::Fail, "{v}");
+        }
+        // Written before the field existed: version 1 (NeuralSurgeon FORMAT.md).
+        let r = run(r#"{"name":"r","status":"ok"}"#, Some("[]"), FailOn::Warning);
+        assert_eq!(r.status, Status::Pass);
+    }
+
+    #[test]
+    fn unknown_run_status_never_passes() {
+        for meta in [
+            r#"{"name":"r","status":"stopped"}"#,
+            r#"{"name":"r","status":"new"}"#,
+            r#"{"name":"r"}"#,
+        ] {
+            let r = run(meta, Some("[]"), FailOn::Warning);
+            assert_eq!(r.status, Status::Inconclusive, "{meta}");
+        }
     }
 
     #[test]

@@ -1,0 +1,211 @@
+{
+ "tool": "aegisq",
+ "schema_version": "2",
+ "version": "1.1.0-dev",
+ "generated": "2026-12-25T19:27:38Z",
+ "subject": "demo",
+ "policy_source": null,
+ "assumptions": {
+  "data_lifetime_years": 10.0,
+  "migration_years": 5.0,
+  "signature_validity_years": 0.0,
+  "crqc_cdf": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    5.0,
+    0.05
+   ],
+   [
+    10.0,
+    0.2
+   ],
+   [
+    15.0,
+    0.45
+   ],
+   [
+    20.0,
+    0.65
+   ],
+   [
+    25.0,
+    0.8
+   ],
+   [
+    30.0,
+    0.9
+   ],
+   [
+    40.0,
+    0.97
+   ]
+  ],
+  "crqc_cdf_is_illustrative_default": true,
+  "thresholds": {
+   "high": 0.3,
+   "medium": 0.1
+  },
+  "scopes": []
+ },
+ "summary": {
+  "total": 2,
+  "by_priority": {
+   "critical": 1,
+   "high": 1,
+   "info": 0,
+   "low": 0,
+   "medium": 0
+  },
+  "by_status": {
+   "classically-broken": 1,
+   "quantum-vulnerable": 1
+  },
+  "by_asset": {
+   "algorithm": 2
+  },
+  "action_required": 2,
+  "pq_safe": 0,
+  "suppressed": 0
+ },
+ "findings": [
+  {
+   "asset": {
+    "type": "algorithm"
+   },
+   "algorithm": {
+    "name": "MD5",
+    "family": "md5",
+    "primitive": "hash",
+    "parameter_set": "128",
+    "curve": null,
+    "mode": null,
+    "classical_bits": null,
+    "nist_quantum_level": 0,
+    "status": "classically-broken",
+    "oid": "1.2.840.113549.2.5"
+   },
+   "usage": "integrity",
+   "location": {
+    "path": "a.py",
+    "line": 4
+   },
+   "evidence": "h = hashlib.md5(b\"x\")",
+   "detector": "py.hashlib",
+   "confidence": "high",
+   "fallback": false,
+   "notes": [],
+   "assessment": {
+    "priority": "critical",
+    "score": 100,
+    "status": "classically-broken",
+    "exposure": null,
+    "scope": null,
+    "rationale": "broken or deprecated under classical attack today; fix regardless of quantum timelines",
+    "recommendation": "Replace with SHA-256 or SHA3-256"
+   },
+   "fingerprint": "8cfb843ceff3e54d"
+  },
+  {
+   "asset": {
+    "type": "algorithm"
+   },
+   "algorithm": {
+    "name": "RSA-2048",
+    "family": "rsa",
+    "primitive": "pke",
+    "parameter_set": "2048",
+    "curve": null,
+    "mode": null,
+    "classical_bits": 112,
+    "nist_quantum_level": 0,
+    "status": "quantum-vulnerable",
+    "oid": "1.2.840.113549.1.1.1"
+   },
+   "usage": "unknown",
+   "location": {
+    "path": "a.py",
+    "line": 3
+   },
+   "evidence": "k = rsa.generate_private_key(public_exponent=65537, key_size=2048)",
+   "detector": "py.crypto.rsa.keygen.bits",
+   "confidence": "high",
+   "fallback": false,
+   "notes": [],
+   "assessment": {
+    "priority": "high",
+    "score": 74,
+    "status": "quantum-vulnerable",
+    "exposure": {
+     "horizon": "confidentiality",
+     "horizon_years": 15.0,
+     "probability": 0.45
+    },
+    "scope": null,
+    "rationale": "Shor-breakable; harvest-now-decrypt-later exposure F_Z(X+Y) = 45% over a 15.0-year horizon; usage unknown, so the worst case (confidentiality) was assumed",
+    "recommendation": "Determine use: for encryption/key transport, Migrate key establishment to hybrid X25519MLKEM768 (TLS 1.3, RFC 10024) or ML-KEM-768 (FIPS 203) through a validated provider such as OpenSSL >= 3.5; for signatures, Plan migration to ML-DSA-65 (FIPS 204); use composite or dual signatures during transition and SLH-DSA (FIPS 205) for long-lived roots of trust"
+   },
+   "fingerprint": "4bfb00537bdd620d"
+  }
+ ],
+ "stats": {
+  "by_kind": {
+   "ast.python": 1,
+   "python": 1
+  },
+  "files_scanned": 1,
+  "files_seen": 1,
+  "not_recognised": 0,
+  "skipped_binary": 0,
+  "skipped_code_directories": 0,
+  "skipped_directories": [],
+  "skipped_directories_total": 0,
+  "skipped_excluded": 0,
+  "skipped_excluded_directories": 0,
+  "skipped_links_and_special": 0,
+  "skipped_tfstate": 0,
+  "skipped_too_large": 0,
+  "skipped_unlistable_dirs": 0,
+  "skipped_unreadable": 0,
+  "suppressed": 0,
+  "syntax_analysed": 1,
+  "syntax_fallbacks": 0,
+  "unsupported_languages": {}
+ },
+ "warnings": [],
+ "coverage": {
+  "complete": true,
+  "evidence_status": "complete-for-declared-scope",
+  "scope": {
+   "statement": "every file under the scan target, dependency and build directories included (not entered without --include-vendored), except: Terraform state (without --include-tfstate); version-control and tool-cache directories; binaries and text in formats without rules; links and special files. Analysed with the rules for source in c, csharp, go, javascript, jvm, php, python, ruby, rust, solidity and the configuration, manifest, certificate, key, binary and archive formats AegisQ reads.",
+   "include_vendored": false,
+   "exclude": [],
+   "include_tfstate": false,
+   "syntax_analysis": true,
+   "languages_with_rules": [
+    "c",
+    "csharp",
+    "go",
+    "javascript",
+    "jvm",
+    "php",
+    "python",
+    "ruby",
+    "rust",
+    "solidity"
+   ],
+   "target": "directory",
+   "kms_exports": 0
+  },
+  "coverage_failures": [],
+  "scope_exclusions": [],
+  "gate": {
+   "fail_on_incomplete": false,
+   "allow_incomplete": false,
+   "outcome": "not-gated",
+   "tripped_by": []
+  }
+ }
+}

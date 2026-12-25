@@ -1,0 +1,205 @@
+{
+  "schema": "intelos.integration-inventory/2",
+  "authoritative": false,
+  "written": "2026-12-25",
+  "consumer_revision": "d6717c7d07e236808ec210698942a26b558dd1f2f4806fee21961c60a0110b6a",
+  "note": "Engineering inventory. It accepts nothing, and replaces neither platform/noetform.lock.yaml nor any pin, contract or verdict.",
+  "engines": [
+    {
+      "engine": "computemesh",
+      "revision": "c38fc0f62ed10fa578fdd87684f55205d2da98e7",
+      "version": "1.5.1",
+      "on_default_branch": true,
+      "release_tag": "v1.5.1",
+      "alpha_001_lock": "0a8c35c (released line: 1.2.1)",
+      "drift_fixture": "tests/fixtures/drift/computemesh/submitted.unknown.json",
+      "drift_result": "inconclusive",
+      "interfaces": [
+        {
+          "schema": "computemesh.cli/v1",
+          "consumer": "src/adapters/computemesh.rs (intelos mesh, intelos eval --mesh)",
+          "requires": "cmesh 1.3 or later, --json",
+          "evidence": "real_binary",
+          "unsupported": ["job.isolation and job.broker_policy (since 1.4) are not recorded, so a record does not say in which tier the job ran", "fetch has no JSON output"]
+        }
+      ]
+    },
+    {
+      "engine": "codeproof",
+      "revision": "5be56a98b39fb766987892990580d2b04ea09da0",
+      "version": "1.0.0-rc.8",
+      "on_default_branch": true,
+      "release_tag": null,
+      "alpha_001_lock": "v0.32.0",
+      "drift_fixture": "tests/fixtures/drift/codeproof/report.unknown.json",
+      "drift_result": "inconclusive",
+      "interfaces": [
+        {
+          "schema": "report 0.4 to 0.8",
+          "consumer": "src/adapters/codeproof.rs (intelos ingest codeproof)",
+          "requires": "codeproof on PATH or INTELOS_CODEPROOF, for check-proof",
+          "evidence": "real_binary",
+          "unsupported": ["the CodeProof binary is not pinned", "contract_results, runtime_evidence and manifest are not recorded"]
+        },
+        {
+          "schema": "evidence envelope v1 (codeproof export intelos)",
+          "consumer": "src/evidence.rs (intelos ingest envelope)",
+          "requires": null,
+          "evidence": "real_binary",
+          "unsupported": ["a verification report cannot pass the gate: binds.files holds the digest of its canonical JSON, not of the file, so the record is stale at once", "check-proof is not run on an envelope"]
+        },
+        {
+          "schema": "gate decision 1.2.0",
+          "consumer": null,
+          "requires": "codeproof gate --policy-digest --keyring",
+          "evidence": "none",
+          "unsupported": ["IntelligenceOS does not read or verify signed decisions"]
+        }
+      ]
+    },
+    {
+      "engine": "neuralsurgeon",
+      "revision": "a48c26c18c091207829d0232fdbfbec034e23ba6c8f3b949ab81c66f3b164911",
+      "version": null,
+      "on_default_branch": false,
+      "release_tag": null,
+      "alpha_001_lock": "ccb263f",
+      "drift_fixture": "tests/fixtures/drift/neuralsurgeon/run",
+      "drift_result": "inconclusive",
+      "interfaces": [
+        {
+          "schema": "run format 1",
+          "consumer": "src/adapters/neuralsurgeon.rs (intelos ingest neuralsurgeon)",
+          "requires": null,
+          "evidence": "real_binary",
+          "unsupported": []
+        },
+        {
+          "schema": "neuralsurgeon.intervention/v1",
+          "consumer": null,
+          "requires": null,
+          "evidence": "none",
+          "unsupported": ["on an unmerged branch, where it is marked experimental"]
+        },
+        {
+          "schema": "neuralsurgeon.promotion-request/v1",
+          "consumer": null,
+          "requires": null,
+          "evidence": "none",
+          "unsupported": ["on an unmerged branch, where it is marked experimental"]
+        }
+      ]
+    },
+    {
+      "engine": "sandbox",
+      "revision": "af65c4df825a64b386e3d4ce10f2456fd26a5bf9",
+      "version": "0.1.0",
+      "on_default_branch": true,
+      "release_tag": null,
+      "alpha_001_lock": "1893840",
+      "drift_fixture": "tests/fixtures/drift/sandbox/evidence.unknown.json",
+      "drift_result": "refused",
+      "interfaces": [
+        {
+          "schema": "broker.evidence/v1",
+          "consumer": "src/adapters/sandbox.rs (intelos sandbox)",
+          "requires": "broker on PATH or INTELOS_BROKER",
+          "evidence": "real_binary",
+          "unsupported": ["evidence is unsigned, and the broker's own audit.verified is trusted"]
+        },
+        {
+          "schema": "broker.exec/v1",
+          "consumer": "src/adapters/sandbox.rs (capabilities only)",
+          "requires": null,
+          "evidence": "real_binary",
+          "unsupported": ["IntelligenceOS submits no exec request", "features and tiers are not recorded"]
+        },
+        {
+          "schema": "broker.receipt/v1",
+          "consumer": null,
+          "requires": "exec_receipt/v1 feature",
+          "evidence": "none",
+          "unsupported": ["a proposal; receipts are unsigned until G-CRYPTO"]
+        },
+        {
+          "schema": "restrictions/v2",
+          "consumer": null,
+          "requires": "joint AegisQ, Sandbox and IntelligenceOS review",
+          "evidence": "none",
+          "unsupported": ["draft copy in intelligenceos PR 15"]
+        }
+      ]
+    },
+    {
+      "engine": "aegisq",
+      "revision": "debddad227a5b5980ced5073df356fd9b687b01158ed166966a337b519ab178b",
+      "version": "1.1.0-dev",
+      "on_default_branch": false,
+      "release_tag": null,
+      "alpha_001_lock": "bb412bc (v1.0.0-rc.1)",
+      "drift_fixture": "tests/fixtures/drift/aegisq/report.unknown.json",
+      "drift_result": "refused",
+      "interfaces": [
+        {
+          "schema": "aegisq-report.v1",
+          "consumer": "frontend/apps/studio/src/lib/services/live.ts (display only, AEGISQ_REPORT)",
+          "requires": "AEGISQ_REPORT",
+          "evidence": "real_binary",
+          "unsupported": ["no ledger record is made from it", "of coverage, only whether the scan was complete is shown"]
+        },
+        {
+          "schema": "AegisQ gateway decisions",
+          "consumer": null,
+          "requires": "human gates P0a, P0b, G-SEC and G-CRYPTO",
+          "evidence": "none",
+          "unsupported": ["the aegisq-gateway repository was not inspected"]
+        }
+      ]
+    },
+    {
+      "engine": "chronos",
+      "revision": "f3989e58f099511e497df9da7a82f737f1c356dd",
+      "version": null,
+      "on_default_branch": false,
+      "release_tag": null,
+      "alpha_001_lock": "441e6fb",
+      "drift_fixture": "tests/fixtures/drift/chronos/envelope.unknown.json",
+      "drift_result": "accepted_as_operational_pass",
+      "interfaces": [
+        {
+          "schema": "chronos.simulation-evidence/1",
+          "consumer": null,
+          "requires": "intelligenceos PR 12",
+          "evidence": "none",
+          "unsupported": ["until PR 12 is merged, the generic envelope reader takes it and counts a simulated pass as operational"]
+        },
+        {
+          "schema": "chronos-campaign/1",
+          "consumer": null,
+          "requires": "intelligenceos PR 12, then PR 17, then a reader",
+          "evidence": "none",
+          "unsupported": []
+        }
+      ]
+    },
+    {
+      "engine": "constellation",
+      "revision": "facb0dd5f8fc969c3d306bc943edbb44b41ee247",
+      "version": "0.1.0",
+      "on_default_branch": false,
+      "release_tag": null,
+      "alpha_001_lock": "e17169a",
+      "drift_fixture": "tests/fixtures/drift/constellation/export.unknown.json",
+      "drift_result": "refused",
+      "interfaces": [
+        {
+          "schema": "constellation.capability_export/v1",
+          "consumer": null,
+          "requires": null,
+          "evidence": "none",
+          "unsupported": ["measured on one Apple M4 only; no NVIDIA export exists", "covers Constellation's own kernels, not model workloads"]
+        }
+      ]
+    }
+  ]
+}

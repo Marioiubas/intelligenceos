@@ -4,11 +4,12 @@
  * fabricated value) when an engine is not connected or has no interface.
  */
 import { z } from "zod";
+import { AGENT_CONTRACT_KIND, latestAgentContracts } from "./agent-contracts";
 import type { Engine } from "./capabilities";
 import { STUDIO_WRITE_HEADER, type BackendInfo, type ChatResult, type LedgerQuery, type Sourced, type StudioApi, type UsageDay, type WriteResult } from "./contract";
 import {
   Deployments, LedgerRecord, ModelEntry, NsRunSummary, PolicyStatus, Posture, RouteDecision, Usage, VerifyResult,
-  type AqFinding, type AqReport, type CpReport, type NsRunDetail,
+  type AgentContractEvidence, type AqFinding, type AqReport, type CpReport, type NsRunDetail,
 } from "./schemas";
 
 type BridgeResponse =
@@ -84,6 +85,13 @@ function normalizeCodeproof(raw: any): CpReport[] {
 }
 
 function normalizeAegisq(raw: any): AqReport {
+  // AegisQ raises schema_version when a field is renamed or removed: refuse
+  // what this page was not written for instead of showing back-filled values.
+  if (raw?.tool !== "aegisq" || raw.schema_version !== "1") {
+    throw new Error(`Not an AegisQ report this Studio can read: tool ${JSON.stringify(raw?.tool)}, schema_version ${JSON.stringify(raw?.schema_version)} (it reads schema_version "1").`);
+  }
+  // Without this, a scan that left files out looks like a complete one.
+  const incomplete = raw.coverage?.complete === false ? ["This scan is incomplete: having no finding says nothing about what was left out. See coverage in the report."] : [];
   return {
     tool: "aegisq",
     version: raw.version ?? "?",
@@ -91,7 +99,7 @@ function normalizeAegisq(raw: any): AqReport {
     subject: raw.subject ?? "unknown",
     assumptions: raw.assumptions ?? { data_lifetime_years: 0, migration_years: 0, crqc_cdf_is_illustrative_default: true },
     summary: raw.summary,
-    warnings: raw.warnings ?? [],
+    warnings: [...incomplete, ...(raw.warnings ?? [])],
     findings: (raw.findings ?? []).map(
       (f: any): AqFinding => ({
         fingerprint: f.fingerprint,
@@ -217,6 +225,12 @@ export const liveApi: StudioApi = {
   aqProbes: async () => unavailable("aegisq", "Probe results are read from `aegisq probe -f json` output; no probe file is configured."),
   aqPolicy: async () => unavailable("aegisq", "Policy results are read from `aegisq policy check -f json` output; no policy file is configured."),
 
+  agentContracts: async () => {
+    const [records, posture] = await Promise.all([liveApi.ledger({ kind: AGENT_CONTRACT_KIND, limit: 5000 }), liveApi.posture()]);
+    if (records.source !== "live" || !records.data) return { ...records, data: null } as Sourced<AgentContractEvidence[]>;
+    const data = latestAgentContracts(records.data, posture.source === "live" ? posture.data : null);
+    return { data, source: "live", engine: "intelos", note: `${records.note} (kind ${AGENT_CONTRACT_KIND})`, fetchedAt: records.fetchedAt };
+  },
   agents: async () => unavailable("intelos", "Agent Studio is design-only: no agent runtime exists yet."),
   knowledge: async () => unavailable("intelos", "The Knowledge Engine is design-only: no retrieval component exists yet."),
   workflows: async () => unavailable("intelos", "The Workflow Engine is design-only: no workflow runtime exists yet."),

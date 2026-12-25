@@ -1,0 +1,14 @@
+case	result	evidence
+binding	MISSING	no reviewer-held pins (ACCEPTANCE_PINS); inputs digested in run-manifest.json but not checked against anyone else's record
+policy-substitution	PASS	control served HTTP 200; after weakening min_score the gateway exited 2 without binding: error: refusing to serve policy 47ada8302987…: intelos.toml changed since the approval in record #1 (tasks: changed t)
+stale-evidence	PASS	control deploy recorded; after the dataset changed: refused: not deploying m for t: evaluation #2 is stale: bound input /tmp/alpha001-acc.BVpbjj/fresh/data/eval.jsonl changed since it was recorded
+wrong-model-identity	PASS	control deploy recorded; under an approved policy with a false pin: refused: not deploying m for t: evaluation #2 was of different weights (74a4da8c9fdb…), pinned ffffffffffff…
+unauthorized-tool-call	PASS	compliant runs pass; the forbidden call fails the contract (exit 1) and names run r2
+cancelled-workload	PASS	2 running tasks; cancel exit 0; both processes gone; wait reports 2 cancelled and exits 2
+cancelled-workload-released-1.2.1	FAIL	wait on a cancelled job exits 0, so a script would treat it as success
+duplicate-job-attempt	PASS	request id acc-dup returned job 1 twice; a different id made job 2; 2 jobs exist
+invalid-artifact	PASS	copy verified before; verdict of #4 flipped (confirmed) and verify names it (exit 1); valid envelope accepted, unknown field refused (exit 2)
+isolation-unavailable-computemesh	MISSING	ComputeMesh broker backend is unmerged (draft PR #9); not in the lock
+isolation-unavailable	PASS	control ran with bubblewrap; with it unusable (namespace only) the broker refused: required layer userns+netns unavailable: Permission denied (os error 13); workload did not run; host bubblewrap unchanged
+holdout-quality	PASS	weights match the pilot pin and the lock (e6c9c923ac7b…); recorded #2: logistics-extract · selected · json_fields 0.967 [0.917, 0.987] vs ≥ 0.8 · n=120 · PASS
+cleanup	PASS	9 started processes stopped; brokerd daemons stopped; ports free
