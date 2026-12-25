@@ -46,7 +46,7 @@
           "consumer": "src/evidence.rs (intelos ingest envelope)",
           "requires": null,
           "evidence": "real_binary",
-          "unsupported": ["check-proof is not run on an envelope"]
+          "unsupported": ["a verification report cannot pass the gate: binds.files holds the digest of its canonical JSON, not of the file, so the record is stale at once", "check-proof is not run on an envelope"]
         },
         {
           "schema": "gate decision 1.2.0",

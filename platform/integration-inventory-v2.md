@@ -20,7 +20,13 @@ as the record of what the pilot used.
    NeuralSurgeon run whose status is not `ok`.
 3. **Studio showed any JSON as an AegisQ report.** Fixed too: it refuses
    another tool or `schema_version`, and says when a scan was incomplete.
-4. **CI never tests a real ComputeMesh.** `evaluation_on_a_real_computemesh`
+4. **`codeproof export intelos` can never pass our gate.** For a verification
+   report, CodeProof puts the SHA-256 of the report's canonical JSON in
+   `detail.binds.files`. IntelligenceOS hashes the file's bytes, as its
+   [spec](../docs/INTEGRATION_SPEC.md) says, so the record is stale as soon as
+   it is made. The gate stays closed, which is safe. The fix belongs in
+   CodeProof. `intelos ingest codeproof` is not affected.
+5. **CI never tests a real ComputeMesh.** `evaluation_on_a_real_computemesh`
    prints "skipped" and counts as passed unless `INTELOS_ITEST_CMESH` is set,
    and CI does not set it. It passed here with 1.5.1.
 
@@ -49,7 +55,7 @@ developer runs, not independent acceptance evidence.
 |---|---|---|---|
 | ComputeMesh `computemesh.cli/v1` | `intelos mesh`, `eval --mesh` | Real binary: success, failure and two kinds of cancellation | inconclusive |
 | CodeProof report 0.4 to 0.8 | `ingest codeproof` | Real binary: report 0.8.3 passes, an edited one is inconclusive | inconclusive (**fixed**) |
-| CodeProof `export intelos` | `ingest envelope` | Real binary | refused |
+| CodeProof `export intelos` | `ingest envelope` | Real binary: accepted, but stale at once (finding 4) | refused |
 | NeuralSurgeon run format 1 | `ingest neuralsurgeon` | Real binary: a run with a known bug fails | inconclusive (**fixed**) |
 | Sandbox `broker.evidence/v1` and capabilities | `intelos sandbox` | Real binary: success, failure, timeout and refusals | refused |
 | AegisQ `aegisq-report.v1` | Studio, display only | Real binary: a scan with two findings | refused (**fixed**) |
@@ -84,7 +90,7 @@ default branches, and both ran here against the real broker at `af65c4d`.
   not say whether a job ran in the sandbox.
 - **Envelopes are trusted.** `ingest envelope` does not run `check-proof`, and
   a newer envelope replaces the result of `ingest codeproof` for the same
-  subject.
+  subject. A hand-written `pass` without bindings opened the gate here.
 - **Refused launches look like running ones.** When the broker refuses at
   launch, its evidence also lists that attempt without an end, and `intelos`
   shows it as "exec running". The refusal itself is recorded as inconclusive.
