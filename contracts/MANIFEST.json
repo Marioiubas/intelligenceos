@@ -157,7 +157,7 @@
       },
       "files": {
         "contracts/chronos/campaign/1/campaign.schema.json": "cd5b411bf0bc071b3862e0c1b257e86220c0f46eb62148becced0d7858627638",
-        "contracts/chronos/campaign/1/README.md": "dcf872fc7cbc7f95e4e1e220a485701a94144c5d7227a8055df75dd0243e7a82"
+        "contracts/chronos/campaign/1/README.md": "a7bee6182c4dfe204432f10140d7c7d6ad6f2b85709bcc3ae086f8288ae33220"
       },
       "fixtures": {
         "valid": {
