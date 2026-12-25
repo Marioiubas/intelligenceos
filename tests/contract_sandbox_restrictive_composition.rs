@@ -29,7 +29,9 @@ fn every_contract_file_matches_its_pin() {
     let pinned: BTreeMap<String, String> = sums
         .lines()
         .map(|l| {
-            let (h, p) = l.split_once("  ").unwrap_or_else(|| panic!("malformed line {l:?}"));
+            let (h, p) = l
+                .split_once("  ")
+                .unwrap_or_else(|| panic!("malformed line {l:?}"));
             (p.to_string(), h.to_string())
         })
         .collect();
@@ -37,7 +39,10 @@ fn every_contract_file_matches_its_pin() {
     files(&root, &root, &mut present);
     present.sort();
     assert_eq!(
-        present.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>(),
+        present
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect::<Vec<_>>(),
         pinned.keys().cloned().collect::<Vec<_>>(),
         "files and pins differ"
     );
