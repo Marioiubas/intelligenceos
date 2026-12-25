@@ -1,0 +1,60 @@
+{
+ "source": "chronos",
+ "subject": "simulation:raft/prevote-lossy",
+ "kind": "simulation_run",
+ "status": "pass",
+ "title": "Chronos PASS · simulation of raft · prevote-lossy · seed 7 · 13 invariants held, 6 not exercised · simulated, not observed",
+ "detail": {
+  "spec": "chronos.simulation-evidence/2",
+  "evidence_class": "simulated result",
+  "follows": "intelligenceos@cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7 (evidence envelope v1)",
+  "bundle": {
+   "command": "scenario",
+   "manifest": "prevote-lossy-scenario-evidence.json",
+   "manifest_sha256": "5e51150a42017b99ae1e95c79323e382f302dd198d1605937e29ab0f8f289320",
+   "identity_sha256": "e3ce81a67a2f2e306bd983adcb2dffc70b80718fb35ae82658466f79600c4f9e",
+   "results_sha256": "d831b0e8dccbd1c797a20eae2dcfc3eef3ed721ec600350d70254bf3516a905f",
+   "verify": "chronos verify-evidence prevote-lossy-scenario-evidence.json"
+  },
+  "build": {
+   "revision": "7a81738a44b7017ea066c96a37be5973830f493c",
+   "tree": "clean",
+   "sources": "26ccc3c8d1ce298e63d39be6096f26a882f10e4051a22ebff588ebb1b7aed732",
+   "rust": "1.97.0"
+  },
+  "time": "logical ticks; a tick is not a measured second unless a cited calibration maps it to one",
+  "model": "raft",
+  "scenario": {
+   "name": "prevote-lossy",
+   "catalog": "raft-prevote",
+   "file": "prevote-lossy.json",
+   "sha256": "d5d62480cfa9b6856e9f7b701eefd79944b65f6efff81922fee95d3906680a38",
+   "seed": 7
+  },
+  "threshold": {
+   "max_invariant_violations": 0,
+   "runs": 1,
+   "min_exercised": 1
+  },
+  "invariants": {
+   "verdict": "pass",
+   "passed": 13,
+   "failed": 0,
+   "not_exercised": 6,
+   "hypotheses_failed": 0,
+   "failing": []
+  },
+  "trace": {
+   "file": "prevote-lossy-trace.jsonl",
+   "sha256": "c6dfc7c7dc13e454de14b8d067d1d29c34dbc6a698a2ac61eb97e6f6eeed4b83",
+   "events": 374
+  },
+  "replay": "chronos replay prevote-lossy.run",
+  "limitations": [
+   "Simulated result: a seeded run of a model in logical time, not an observation of a deployed system",
+   "One seeded run: zero violations is not zero risk, and it says nothing about seeds or schedules not run",
+   "Hypotheses are reported and never change the status",
+   "The bundle is unsealed: anyone who can write its files can recompute its digests"
+  ]
+ }
+}

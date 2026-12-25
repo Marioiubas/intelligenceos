@@ -1,0 +1,111 @@
+{
+ "schema": "constellation.capability_export/v2",
+ "produced_at_unix": 1797751560.428946,
+ "producer": {
+  "name": "constellation",
+  "version": "0.1.0",
+  "source_commit": "54047c3"
+ },
+ "node": {
+  "os": "macos",
+  "arch": "aarch64",
+  "logical_cpus": 10
+ },
+ "computemesh": {
+  "contract": "ComputeMesh NodeInfo.tags / GpuInfo 1.2-1.3 (read-only mirror)",
+  "tags": [
+   "metal",
+   "constellation",
+   "cst-cpu",
+   "cst-metal",
+   "cst-hetero"
+  ],
+  "gpus": [
+   {
+    "index": 0,
+    "name": "Apple M4",
+    "vram_mb": 0,
+    "kind": "metal",
+    "uuid": "000000010000050e",
+    "driver": "Metal / macOS Version 26.5.2 (Build 25F84)",
+    "compute_capability": "apple9"
+   }
+  ]
+ },
+ "devices": [
+  {
+   "key": "metal|uuid:000000010000050e|Apple M4",
+   "computemesh_gpu_index": 0,
+   "backend": "metal",
+   "kind": "IntegratedGpu",
+   "name": "Apple M4",
+   "vendor": "Apple",
+   "driver": "Metal / macOS Version 26.5.2 (Build 25F84)",
+   "memory_bytes": 12713115648,
+   "unified_memory": true
+  },
+  {
+   "key": "cpu|-|Apple M4",
+   "computemesh_gpu_index": null,
+   "backend": "cpu",
+   "kind": "Cpu",
+   "name": "Apple M4",
+   "vendor": "Apple",
+   "driver": "constellation-cpu 0.1.0",
+   "memory_bytes": 17179869184,
+   "unified_memory": true
+  }
+ ],
+ "calibration": {
+  "protocol": [
+   "pass 1 (cold): 9 timed samples per (op, size), 300 ms idle before each sample",
+   "pass 2 (warm): 5 timed samples per (op, size), 500 ms sustained load before each batch",
+   "sizes: elements [65536, 262144, 1048576, 4194304], square matrix edges [64, 128, 256, 512]; transfer bytes [4096, 262144, 4194304, 16777216]",
+   "each sample is labelled with the runtime heat tracker's clock state at launch; statistics are grouped by that label"
+  ],
+  "wall_seconds": 264.06174925,
+  "compute": [
+   {
+    "device": "cpu|-|Apple M4",
+    "op": "add",
+    "m": 1,
+    "n": 65536,
+    "k": 1,
+    "work": 851968.0,
+    "state": "cold",
+    "samples": 9,
+    "median_s": 0.000161458,
+    "mean_s": 0.00016092122222222222,
+    "p10_s": 0.000152959,
+    "p90_s": 0.000164833,
+    "min_s": 0.00015175,
+    "max_s": 0.000174792
+   }
+  ],
+  "links": [
+   {
+    "device": "cpu|-|Apple M4",
+    "direction": "d2h",
+    "bandwidth_bytes_per_s": 54097386039.486565,
+    "latency_s": 6.022879647605416e-08,
+    "measured": true
+   }
+  ],
+  "sync": [
+   {
+    "device": "cpu|-|Apple M4",
+    "samples": 14,
+    "median_s": 7.1875e-06
+   }
+  ],
+  "failures": []
+ },
+ "validity": [
+  "All values were measured on this machine by Constellation's calibration path; they are not vendor figures and not guarantees.",
+  "Kernel times depend strongly on clock state: on Apple M4, cold and warm medians differed 1.1-6.4x. Use the state that matches the expected load.",
+  "Timings are single-kernel times for Constellation's own kernels at the listed sizes; no other software, model or size is covered, and nothing is extrapolated.",
+  "Link figures are the runtime's host staging path (pageable host memory through the backend's staging), not raw interconnect peaks.",
+  "Which central estimate to schedule with (median, mean, trimmed mean) is unresolved; raw-sample statistics are given instead of one estimator's value.",
+  "No pooled or unified memory across devices is implied; each device's memory is reported separately."
+ ]
+}

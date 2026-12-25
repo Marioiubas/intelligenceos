@@ -85,6 +85,13 @@ function normalizeCodeproof(raw: any): CpReport[] {
 }
 
 function normalizeAegisq(raw: any): AqReport {
+  // AegisQ raises schema_version when a field is renamed or removed: refuse
+  // what this page was not written for instead of showing back-filled values.
+  if (raw?.tool !== "aegisq" || raw.schema_version !== "1") {
+    throw new Error(`Not an AegisQ report this Studio can read: tool ${JSON.stringify(raw?.tool)}, schema_version ${JSON.stringify(raw?.schema_version)} (it reads schema_version "1").`);
+  }
+  // Without this, a scan that left files out looks like a complete one.
+  const incomplete = raw.coverage?.complete === false ? ["This scan is incomplete: having no finding says nothing about what was left out. See coverage in the report."] : [];
   return {
     tool: "aegisq",
     version: raw.version ?? "?",
@@ -92,7 +99,7 @@ function normalizeAegisq(raw: any): AqReport {
     subject: raw.subject ?? "unknown",
     assumptions: raw.assumptions ?? { data_lifetime_years: 0, migration_years: 0, crqc_cdf_is_illustrative_default: true },
     summary: raw.summary,
-    warnings: raw.warnings ?? [],
+    warnings: [...incomplete, ...(raw.warnings ?? [])],
     findings: (raw.findings ?? []).map(
       (f: any): AqFinding => ({
         fingerprint: f.fingerprint,

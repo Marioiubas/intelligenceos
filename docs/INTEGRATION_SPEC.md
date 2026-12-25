@@ -116,7 +116,7 @@ Binding rules:
 
 ## 6. What the built-in CodeProof reader relies on (mode C)
 
-`intelos ingest codeproof <dir|report.json>` reads `.codeproof/report.json` (CodeProof report schema 0.4 and later; the tested fixture is 0.8.0). It reads by field name and ignores everything else.
+`intelos ingest codeproof <dir|report.json>` reads `.codeproof/report.json` (CodeProof report schema 0.4 to 0.8). It reads by field name and ignores everything else. A report with another `schema_version`, or without one, is recorded but cannot pass: its `pass` becomes `inconclusive`, and the title says so.
 
 | Report field | Used for |
 |---|---|
