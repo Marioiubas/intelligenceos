@@ -1,0 +1,68 @@
+{
+ "version": "broker.evidence/v2",
+ "audit": {
+  "verified": true,
+  "events": 12
+ },
+ "sessions": [
+  {
+   "session_id": "01MAQAMMGVGHANMKMCSGT60FHB",
+   "kind": "exec",
+   "task": "exec:ws-n0/w1/a1",
+   "agent": "/bin/sh",
+   "agent_sha256": "86d31f6fb799e91fa21bad341484564510ca287703a16e9e46c53338776f4f42",
+   "enduser": "local:test",
+   "sandbox": "linux-native",
+   "profile": "default",
+   "started": "2026-12-25T19:25:27.607Z",
+   "ended": "2026-12-25T19:25:27.721Z",
+   "refused": null,
+   "exit": {
+    "code": 0,
+    "signal": null
+   },
+   "execution": {
+    "workspace_id": "ws-n0",
+    "workload_id": "w1",
+    "attempt_id": "a1",
+    "policy_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "isolation": "broker",
+    "network": [],
+    "mcp_servers": [],
+    "credentials": [],
+    "limits": {
+     "wall_secs": 30
+    },
+    "state": "succeeded",
+    "failure_reason": null,
+    "outputs": [
+     {
+      "path": "out/count.txt",
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+      "size": 2
+     }
+    ],
+    "effective_policy": "sha256:ecec088909bc5d8cfd1bc62b7a47ea3624fab453939e4f6ae5932679fb0cffed"
+   },
+   "grants": [
+    "effective policy: sha256:ecec088909bc5d8cfd1bc62b7a47ea3624fab453939e4f6ae5932679fb0cffed"
+   ],
+   "credentials": [],
+   "restrictions": null,
+   "decisions": {
+    "allowed": 0,
+    "denied": 0,
+    "denied_by_reason": {}
+   },
+   "hosts": {},
+   "mcp_tools": {},
+   "credential_uses": {},
+   "approvals": {
+    "requested": 0,
+    "granted": 0
+   },
+   "kernel_denials": 1,
+   "labels": []
+  }
+ ]
+}
