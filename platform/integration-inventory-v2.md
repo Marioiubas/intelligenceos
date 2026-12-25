@@ -1,6 +1,7 @@
 # Integration inventory v2
 
-**Written:** 2026-12-25, against IntelligenceOS `d6717c7`.
+**Written:** 2026-12-25, against IntelligenceOS `d6717c7`. **Updated** the same
+day, after PR 12 was merged (`2e02f52`).
 **Machine-readable:** [`integration-inventory-v2.json`](integration-inventory-v2.json), checked by `tests/integration_inventory.rs`.
 
 This is an engineering inventory. It has no authority: it accepts nothing and
@@ -10,10 +11,10 @@ as the record of what the pilot used.
 
 ## Main findings
 
-1. **A simulated pass opens the release gate.** On the default branch, one
-   Chronos simulation envelope is enough for `intelos gate` to exit 0 with
-   posture PASS. [PR 12](https://github.com/Marioiubas/intelligenceos/pull/12)
-   fixes this: with the same file, its gate exits 3. It needs human review.
+1. **A simulated pass opened the release gate.** One Chronos simulation
+   envelope was enough for `intelos gate` to exit 0 with posture PASS.
+   [PR 12](https://github.com/Marioiubas/intelligenceos/pull/12) fixed this:
+   simulation evidence has its own verdict, and the gate exits 3.
 2. **Two readers passed engine output of a version they do not know.** Fixed
    together with this inventory. A CodeProof report or a NeuralSurgeon run
    with an unknown version is now at best `inconclusive`. So is a
@@ -58,6 +59,7 @@ developer runs, not independent acceptance evidence.
 | CodeProof `export intelos` | `ingest envelope` | Real binary: accepted, but stale at once (finding 4) | refused |
 | NeuralSurgeon run format 1 | `ingest neuralsurgeon` | Real binary: a run with a known bug fails | inconclusive (**fixed**) |
 | Sandbox `broker.evidence/v1` and capabilities | `intelos sandbox` | Real binary: success, failure, timeout and refusals | refused |
+| Chronos `chronos.simulation-evidence/1` | `ingest envelope`, with its own verdict | Fixtures only: Chronos wrote them, but its writer is on an unmerged branch | inconclusive |
 | AegisQ `aegisq-report.v1` | Studio, display only | Real binary: a scan with two findings | refused (**fixed**) |
 
 ### No reader
@@ -68,7 +70,6 @@ developer runs, not independent acceptance evidence.
 | CodeProof signed gate decisions (1.2.0) | IntelligenceOS does not verify them |
 | Sandbox `broker.receipt/v1` | Proposal, unsigned until G-CRYPTO |
 | Sandbox `restrictions/v2` | Draft in [PR 15](https://github.com/Marioiubas/intelligenceos/pull/15), needs joint review |
-| Chronos `chronos.simulation-evidence/1` | Reader in PR 12. Until then see finding 1 |
 | Chronos campaign | Draft in [PR 17](https://github.com/Marioiubas/intelligenceos/pull/17), no reader |
 | Constellation `capability_export/v1` | One Apple M4 measured. No NVIDIA export exists |
 | AegisQ gateway | Repository not inspected. Its human gates are open |
@@ -91,9 +92,6 @@ default branches, and both ran here against the real broker at `af65c4d`.
 - **Envelopes are trusted.** `ingest envelope` does not run `check-proof`, and
   a newer envelope replaces the result of `ingest codeproof` for the same
   subject. A hand-written `pass` without bindings opened the gate here.
-- **Refused launches look like running ones.** When the broker refuses at
-  launch, its evidence also lists that attempt without an end, and `intelos`
-  shows it as "exec running". The refusal itself is recorded as inconclusive.
 - **Studio's CodeProof page** shows the report's own verdict. It checks neither
   the schema version nor the proof.
 - **Engine binaries are not pinned.** `intelos` runs whichever `cmesh`,
@@ -101,16 +99,14 @@ default branches, and both ran here against the real broker at `af65c4d`.
 
 ## Order of the open pull requests
 
-1. **PR 12**: separates operational and simulation evidence.
-2. **PR 15**: joint AegisQ, Sandbox and IntelligenceOS review of the authority
-   semantics. Its CI failed at `cargo fmt --check` on 2026-12-20, so its tests
-   did not run there.
-3. **PR 17**: based on PR 12. Its own text says not to merge it before
-   IntelligenceOS reads the campaign format. Its last CI run was cancelled.
+PR 12, which both build on, is merged.
 
-On 2026-12-25 PR 15 and PR 17 each merged with PR 12 without a text conflict,
-and so did this change. After PR 12 is merged, remove `#[ignore]` from
-`chronos_unknown_contract_never_passes_the_gate`.
+1. **PR 15**: joint AegisQ, Sandbox and IntelligenceOS review of the authority
+   semantics. Refresh it first: it was copied from Sandbox `97bfe18`, and the
+   contract on Sandbox's main has changed since. Its CI failed at
+   `cargo fmt --check` on 2026-12-20, so its tests did not run there.
+2. **PR 17**: its own text says not to merge it before IntelligenceOS reads the
+   campaign format. Its last CI run was cancelled.
 
 ## Not tested
 

@@ -126,7 +126,7 @@
           "consumer": null,
           "requires": "joint AegisQ, Sandbox and IntelligenceOS review",
           "evidence": "none",
-          "unsupported": ["draft copy in intelligenceos PR 15"]
+          "unsupported": ["the draft copy in intelligenceos PR 15 is older than the contract on Sandbox's main"]
         }
       ]
     },
@@ -164,19 +164,19 @@
       "release_tag": null,
       "alpha_001_lock": "441e6fb",
       "drift_fixture": "tests/fixtures/drift/chronos/envelope.unknown.json",
-      "drift_result": "accepted_as_operational_pass",
+      "drift_result": "inconclusive",
       "interfaces": [
         {
           "schema": "chronos.simulation-evidence/1",
-          "consumer": null,
-          "requires": "intelligenceos PR 12",
-          "evidence": "none",
-          "unsupported": ["until PR 12 is merged, the generic envelope reader takes it and counts a simulated pass as operational"]
+          "consumer": "src/contracts.rs (intelos ingest envelope)",
+          "requires": null,
+          "evidence": "fixture_only",
+          "unsupported": ["the writer is only on an unmerged Chronos branch", "envelopes are unsigned"]
         },
         {
           "schema": "chronos-campaign/1",
           "consumer": null,
-          "requires": "intelligenceos PR 12, then PR 17, then a reader",
+          "requires": "intelligenceos PR 17, then a reader",
           "evidence": "none",
           "unsupported": []
         }
