@@ -1,9 +1,6 @@
 //! The integration inventory (`platform/integration-inventory-v2.json`) and
 //! what `intelos` does with engine output whose schema version it does not
 //! know. The fixtures are described in `tests/fixtures/drift/README.md`.
-//!
-//! Known gaps are `#[ignore]`d tests that state the wanted behaviour, so a
-//! test run lists them as ignored and never counts them as passed.
 #![cfg(unix)]
 
 use std::collections::BTreeSet;
@@ -177,7 +174,6 @@ fn documents_without_a_reader_are_refused() {
 }
 
 #[test]
-#[ignore = "known gap: until intelligenceos PR 12 is merged, simulation evidence counts as operational"]
 fn chronos_unknown_contract_never_passes_the_gate() {
     let ws = Ws::new();
     let f = fixture("chronos/envelope.unknown.json");

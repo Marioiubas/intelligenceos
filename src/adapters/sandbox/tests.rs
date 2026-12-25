@@ -76,6 +76,27 @@ fn agent_sessions_and_refusals() {
     assert!(r[1].title.contains("layer_missing"));
 }
 
+/// A launch the broker refuses after it logged the start: not running, and
+/// never a pass.
+#[test]
+fn an_exec_refused_at_launch_is_not_running() {
+    for (state, want) in [
+        (None, Status::Inconclusive),
+        (Some("succeeded"), Status::Inconclusive),
+        (Some("failed"), Status::Fail),
+    ] {
+        let mut s = exec_session(state);
+        s["refused"] = json!({"ts": "2026-12-25T19:25:07.375Z", "reason": "launch_refused"});
+        let r = session_records(&export(vec![s], true)).unwrap();
+        assert_eq!(r[0].status, want, "{state:?}");
+        assert!(
+            r[0].title.contains("launch refused (launch_refused)"),
+            "{}",
+            r[0].title
+        );
+    }
+}
+
 #[test]
 fn the_same_evidence_hashes_the_same() {
     let a = session_records(&export(vec![exec_session(Some("failed"))], true)).unwrap();

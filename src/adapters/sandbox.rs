@@ -193,12 +193,16 @@ fn session_record(s: &Value, audit_verified: bool) -> NewRecord {
     let kind = s["kind"].as_str().unwrap_or("unknown");
     let x = &s["execution"];
     let state = x["state"].as_str();
+    // The broker logs a start before it launches. When it then refuses, the
+    // session has a start and a refusal but no end and no state.
+    let refused = !s["refused"].is_null();
     let status = if !audit_verified {
         Status::Inconclusive
     } else {
         match (kind, state) {
-            ("exec", Some("succeeded")) => Status::Pass,
             ("exec", Some("failed" | "timed_out" | "expired" | "cancelled")) => Status::Fail,
+            _ if refused => Status::Inconclusive,
+            ("exec", Some("succeeded")) => Status::Pass,
             ("exec", Some(_)) | ("refused", _) => Status::Inconclusive,
             _ => Status::Info,
         }
@@ -217,12 +221,12 @@ fn session_record(s: &Value, audit_verified: bool) -> NewRecord {
     };
     let d = &s["decisions"];
     let what = match (kind, state) {
-        ("exec", Some(st)) => format!("exec {st}"),
-        ("exec", None) => "exec running".to_string(),
-        ("refused", _) => format!(
+        (k, _) if refused || k == "refused" => format!(
             "launch refused ({})",
             s["refused"]["reason"].as_str().unwrap_or("no reason")
         ),
+        ("exec", Some(st)) => format!("exec {st}"),
+        ("exec", None) => "exec running".to_string(),
         (k, _) => format!("{k} session"),
     };
     let title = format!(
