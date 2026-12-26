@@ -7,6 +7,7 @@ semantic documentation, an owner, and SHA-256 pins.
 | Contract | Owner (semantics) | Consumer | Posture group |
 |---|---|---|---|
 | [`chronos.simulation-evidence/1`](chronos/simulation-evidence/1/README.md) | Chronos | `src/contracts.rs` | simulation |
+| [`sandbox.restrictive-composition/1`](sandbox/restrictive-composition/1/README.md) (draft, not reviewed) | Sandbox; AegisQ for decisions | none yet | none |
 
 The base format every contract extends, the evidence envelope v1, stays where it
 is ([`schemas/evidence-envelope.v1.schema.json`](../schemas/evidence-envelope.v1.schema.json),
@@ -44,6 +45,10 @@ contracts/
 5. **Fixtures are real.** Valid fixtures are producer output at a recorded,
    clean revision (`MANIFEST.json` → `producer`), not hand-written examples.
    Invalid fixtures are valid ones with one rule broken.
+   *Open deviation:* the fixtures of the draft `sandbox.restrictive-composition/1`
+   are synthetic, because no producer of data-policy decisions exists. Its
+   entry in `MANIFEST.json` says so (`deviation`). The joint review decides
+   whether that is acceptable.
 6. **Fail closed.** A record that claims a contract and does not satisfy it is
    treated as operational evidence that cannot pass.
 
