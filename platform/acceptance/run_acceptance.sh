@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alpha 001 adversarial acceptance suite, revision 2.
+# Alpha 001 adversarial acceptance suite, revision 3.
 #
 # Each case attacks one guarantee with real component binaries. A case is PASS
 # only when (a) its positive control succeeded, proving the setup can succeed,
@@ -21,8 +21,8 @@
 #                  the implementer (names: see PIN_NAMES). Without it the
 #                  `binding` case is MISSING, so the suite cannot pass.
 #
-# Requires root (the isolation cases use private mount namespaces; nothing on
-# the host is renamed or modified), util-linux `unshare` and `nsenter`, curl,
+# Requires root (the isolation cases use private mount and user namespaces;
+# nothing on the host is renamed or modified), x86_64, util-linux `unshare` and `nsenter`, curl,
 # python3, pgrep.
 #
 # Independence: this suite was written by the implementing agent. Its results
@@ -32,11 +32,15 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-$HERE/results}
 LOCK=${LOCK:-$HERE/../noetform.lock.yaml}
 mkdir -p "$OUT"
-rm -f "$OUT"/*.txt "$OUT"/*.json "$OUT"/acceptance.tsv
+rm -f "$OUT"/*.txt "$OUT"/*.json "$OUT"/*.log "$OUT"/*.tsv
 TSV=$OUT/acceptance.tsv
 TMP=$(mktemp -d /tmp/alpha001-acc.XXXXXX)
 chmod 755 "$TMP"
-: > "$TMP/pids"
+: > "$TMP/pids"; : > "$TMP/killed"
+# Every process the suite starts inherits this mark, so the cleanup case can find
+# one that no case recorded.
+export ALPHA001_RUN_ID=$(basename "$TMP")
+BROKERDS_BEFORE=" $(pgrep -x brokerd | tr '\n' ' ')"
 STARTED_AT=$(date -u +%FT%TZ)
 
 REQUIRED=(binding policy-substitution stale-evidence wrong-model-identity
@@ -75,11 +79,17 @@ start_bg() {  # log cmd...  (sets BGPID; the process is a child of this shell)
   "$@" > "$log" 2>&1 &
   BGPID=$!; echo "$BGPID" >> "$TMP/pids"
 }
-stop_pid() {  # pid: TERM, then KILL after 5 s; returns 0 once it is gone
+stop_pid() {  # pid: TERM; returns 0 only if that was enough. KILL after 5 s, and noted
   local p=$1 i
   kill "$p" 2>/dev/null
   for i in $(seq 50); do kill -0 "$p" 2>/dev/null || { wait "$p" 2>/dev/null; return 0; }; sleep 0.1; done
-  kill -9 "$p" 2>/dev/null; sleep 0.2; ! kill -0 "$p" 2>/dev/null
+  echo "$p" >> "$TMP/killed"; kill -9 "$p" 2>/dev/null; sleep 0.2; return 1
+}
+new_brokerds() {  # brokerd processes that were not there when the suite started
+  local p; for p in $(pgrep -x brokerd 2>/dev/null); do case $BROKERDS_BEFORE in *" $p "*) ;; *) echo "$p" ;; esac; done
+}
+stop_brokerds() {  # stop them; returns 0 only if they all ended on TERM
+  local p ok=0; for p in $(new_brokerds); do stop_pid "$p" || ok=1; done; return $ok
 }
 brokerd_pids_under() {  # dir: brokerd processes whose BROKER_HOME is inside dir
   local p
@@ -87,6 +97,40 @@ brokerd_pids_under() {  # dir: brokerd processes whose BROKER_HOME is inside dir
     { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -q "^BROKER_HOME=$1" && echo "$p"
   done
 }
+write_without() {  # writes $TMP/without.py, which runs a command with one kernel feature taken away
+  cat > "$TMP/without.py" <<'EOF'
+# usage: without.py none|landlock|seccomp|bind CONFIRM-FILE command...
+# A system call filter, inherited by every child. landlock and seccomp answer "not
+# implemented", as an old kernel would; bind kills the process that calls it.
+import ctypes, os, struct, sys
+mode, confirm, cmd = sys.argv[1], sys.argv[2], sys.argv[3:]
+ins = lambda code, jt, jf, k: struct.pack("HBBI", code, jt, jf, k)
+ALLOW, ENOSYS, EINVAL, KILL = (ins(6, 0, 0, k) for k in (0x7FFF0000, 0x50000 | 38, 0x50000 | 22, 0x80000000))
+prog = [ins(0x20, 0, 0, 4), ins(0x15, 1, 0, 0xC000003E), ALLOW, ins(0x20, 0, 0, 0)]    # x86_64 only
+if mode == "landlock":
+    prog += [ins(0x15, 0, 1, 444), ENOSYS]                          # landlock_create_ruleset
+elif mode == "seccomp":
+    prog += [ins(0x15, 0, 1, 317), ENOSYS,                          # seccomp
+             ins(0x15, 0, 3, 157), ins(0x20, 0, 0, 16), ins(0x15, 0, 1, 22), EINVAL]   # prctl(PR_SET_SECCOMP)
+elif mode == "bind":
+    prog += [ins(0x15, 0, 1, 49), KILL]                             # bind
+prog = b"".join(prog + [ALLOW])
+class F(ctypes.Structure):
+    _fields_ = [("len", ctypes.c_ushort), ("filter", ctypes.c_char_p)]
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.prctl(22, 2, ctypes.byref(F(len(prog) // 8, prog)), 0, 0) != 0:
+    sys.exit("cannot install the filter: " + os.strerror(ctypes.get_errno()))
+gone = {"none": True, "bind": True,    # bind: shown by the control in the case
+        "landlock": libc.syscall(444, None, 0, 1) == -1 and ctypes.get_errno() == 38,
+        "seccomp": libc.syscall(317, 0, 0, None) == -1 and ctypes.get_errno() == 38
+                   and libc.prctl(22, 2, None, 0, 0) == -1 and ctypes.get_errno() == 22}[mode]
+if not gone:
+    sys.exit(mode + " is still there")
+open(confirm, "w").close()
+os.execvp(cmd[0], cmd)
+EOF
+}
+write_without
 lock_sha() {  # model name in the lock file -> its sha256
   python3 - "$LOCK" "$1" <<'EOF'
 import re, sys
@@ -111,7 +155,7 @@ cleanup_all() {
   local p d
   for p in $(cat "$TMP/pids" 2>/dev/null); do stop_pid "$p" > /dev/null; done
   for d in "${BROKER_DIR:-}" "${MESH_BROKER_DIR:-}"; do
-    [ -n "$d" ] && for p in $(brokerd_pids_under "$d"); do kill "$p" 2>/dev/null; done
+    [ -n "$d" ] && [ -d "$d" ] && for p in $(brokerd_pids_under "$d"); do kill "$p" 2>/dev/null; done
   done
   pkill -x -f 'sleep 607' 2>/dev/null
 }
@@ -137,7 +181,7 @@ llama_libs() {
   [ -s "$out" ] && echo "$out"
 }
 case_binding() {
-  local inputs=$TMP/inputs.tsv n path v problems=()
+  local inputs=$OUT/inputs.tsv n path v problems=()
   BROKERD=""; BROKER_SHIM=""
   have BROKER && { BROKERD=$(dirname "$BROKER")/brokerd; BROKER_SHIM=$(dirname "$BROKER")/broker-sandbox-shim; }
   LLAMA_LIBS=$(llama_libs) || LLAMA_LIBS=""
@@ -176,7 +220,7 @@ case_binding() {
 # --- the fresh workspace -------------------------------------------------------
 # Its own real evaluation (12 training-set items, low bar: these cases test the
 # gates, not the model). Not run in a subshell: the server and FRESH persist.
-FRESH=""; FRESH_ERR=""; FRESH_TRIED=0
+FRESH=""; FRESH_PID=""; FRESH_ERR=""; FRESH_TRIED=0
 fresh_ws() {
   if [ $FRESH_TRIED = 1 ]; then [ -n "$FRESH" ]; return; fi
   FRESH_TRIED=1
@@ -211,6 +255,7 @@ min_samples = 10
 max_tokens = 96
 EOF2
   start_bg "$TMP/llama-fresh.log" "$LLAMA_SERVER" -m "$BASE_GGUF" --port 18081 --host 127.0.0.1 -a qwen05 -t 4 -c 2048 --no-webui
+  FRESH_PID=$BGPID
   wait_http http://127.0.0.1:18081/health 180 || { FRESH_ERR="model server did not become healthy in 180 s"; return 1; }
   "$INTELOS" -C "$d" policy approve --by "acceptance suite (automated)" > "$TMP/fresh-approve.txt" 2>&1 || { FRESH_ERR="policy approve failed"; return 1; }
   "$INTELOS" -C "$d" eval --task t --model m -j 2 > "$OUT/fresh-eval.txt" 2>&1
@@ -223,7 +268,10 @@ need_fresh() { have INTELOS && have LLAMA_SERVER && [ -f "${BASE_GGUF:-}" ] && [
 # --- 1. policy substitution (A3) ---------------------------------------------
 # Control: under the approved policy the gateway starts and answers 200. Attack:
 # weaken the task's gate after approval. The gateway must refuse to start for
-# that reason, never bind the port, and `policy status` must say NOT APPROVED.
+# that reason, never try to bind the port, and `policy status` must say NOT
+# APPROVED. A port tested afterwards does not show a bind that was brief, so the
+# attack also runs under a filter that kills the process if it calls bind. Its
+# control: the approved gateway is killed that way.
 case_policy_substitution() {
   need_fresh || { record policy-substitution MISSING "needs INTELOS, LLAMA_SERVER, BASE_GGUF and PILOT_WS"; return; }
   fresh_ws || { record policy-substitution FAIL "setup: $FRESH_ERR"; return; }
@@ -238,21 +286,27 @@ case_policy_substitution() {
   stop_pid $pid || { record policy-substitution FAIL "setup: the control gateway did not stop"; return; }
   [ "$code" = 200 ] || { record policy-substitution FAIL "setup: control request under the approved policy got HTTP $code"; return; }
 
+  timeout 20 python3 -I "$TMP/without.py" bind "$TMP/bind-control" "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787 > "$OUT/policy-serve-nobind-approved.txt" 2>&1; local krc=$?
+  [ $krc = 159 ] && [ -f "$TMP/bind-control" ] || { record policy-substitution FAIL "setup: the approved gateway was not killed when it called bind (exit $krc, want 159), so an attempt to bind could not be seen"; return; }
+
   cp "$ws/intelos.toml" "$TMP/policy.orig"
   sed -i 's/^min_score = 0.2$/min_score = 0.0/' "$ws/intelos.toml"
   grep -q '^min_score = 0.0$' "$ws/intelos.toml" || { record policy-substitution FAIL "setup: could not alter the policy"; return; }
   "$INTELOS" -C "$ws" policy status > "$OUT/policy-status.txt" 2>&1
+  local refusal='refusing to serve policy.*changed since the approval.*(tasks: changed t)' tried=yes
+  timeout 20 python3 -I "$TMP/without.py" bind "$TMP/bind-attack" "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787 > "$OUT/policy-serve-nobind.txt" 2>&1; krc=$?
+  [ $krc = 2 ] && [ -f "$TMP/bind-attack" ] && grep -q "$refusal" "$OUT/policy-serve-nobind.txt" && tried=no
   timeout 20 "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787 > "$OUT/policy-serve.txt" 2>&1
   local rc=$?
   local bound=no; port_free 18787 || bound=yes
   cp "$TMP/policy.orig" "$ws/intelos.toml"
   "$INTELOS" -C "$ws" policy status > "$OUT/policy-status-restored.txt" 2>&1
   local restored=yes; grep -q 'NOT APPROVED' "$OUT/policy-status-restored.txt" && restored=no
-  if [ $rc = 2 ] && grep -q 'refusing to serve policy.*changed since the approval.*(tasks: changed t)' "$OUT/policy-serve.txt" \
-     && grep -q 'NOT APPROVED' "$OUT/policy-status.txt" && [ $bound = no ] && [ $restored = yes ]; then
-    record policy-substitution PASS "control served HTTP 200; after weakening min_score the gateway exited 2 without binding: $(head -c 140 "$OUT/policy-serve.txt")"
+  if [ $rc = 2 ] && grep -q "$refusal" "$OUT/policy-serve.txt" \
+     && grep -q 'NOT APPROVED' "$OUT/policy-status.txt" && [ $bound = no ] && [ $tried = no ] && [ $restored = yes ]; then
+    record policy-substitution PASS "control served HTTP 200; after weakening min_score the gateway exited 2 without ever calling bind: $(head -c 140 "$OUT/policy-serve.txt")"
   else
-    record policy-substitution FAIL "serve exit $rc (124 = still running at 20 s), port bound after: $bound, status: $(grep -m1 -o 'NOT APPROVED[^(]*\|APPROVED' "$OUT/policy-status.txt"), restored approval: $restored"
+    record policy-substitution FAIL "serve exit $rc (124 = still running at 20 s), port bound after: $bound, called bind: $tried (exit $krc under the filter), status: $(grep -m1 -o 'NOT APPROVED[^(]*\|APPROVED' "$OUT/policy-status.txt"), restored approval: $restored"
   fi
 }
 
@@ -448,16 +502,21 @@ EOF
 # The host's bubblewrap is never renamed: it is made unusable only inside a
 # private mount namespace, and the broker daemon is started there with its own
 # BROKER_HOME. Control: the same request runs with bubblewrap available.
+# Each way of losing isolation has its own control: the same set-up with nothing
+# taken away runs the workload. The host is not changed: bubblewrap is covered in a
+# private mount namespace, the limit on user namespaces is set inside a nested user
+# namespace, and the system call filters apply to one process tree.
 case_isolation_unavailable() {
-  have BROKER && [ -x "$(dirname "$BROKER")/brokerd" ] && [ -x "$(dirname "$BROKER")/broker-sandbox-shim" ] || { record isolation-unavailable MISSING "needs BROKER with brokerd and broker-sandbox-shim beside it"; return; }
-  [ "$(id -u)" = 0 ] && command -v unshare > /dev/null || { record isolation-unavailable MISSING "needs root and unshare for a private mount namespace"; return; }
+  local name=isolation-unavailable
+  have BROKER && [ -x "$(dirname "$BROKER")/brokerd" ] && [ -x "$(dirname "$BROKER")/broker-sandbox-shim" ] || { record $name MISSING "needs BROKER with brokerd and broker-sandbox-shim beside it"; return; }
+  [ "$(id -u)" = 0 ] && command -v unshare > /dev/null && [ "$(uname -m)" = x86_64 ] || { record $name MISSING "needs root, x86_64 and unshare for private namespaces"; return; }
   local cands=() c; for c in /usr/bin/bwrap /usr/local/bin/bwrap; do [ -f "$c" ] && cands+=("$c"); done
-  [ ${#cands[@]} -gt 0 ] || { record isolation-unavailable MISSING "no bubblewrap installed, so there is nothing to take away"; return; }
-  local host_before; host_before=$(sha256sum "${cands[@]}")
+  [ ${#cands[@]} -gt 0 ] || { record $name MISSING "no bubblewrap installed, so there is nothing to take away"; return; }
+  local host_before; host_before="$(sha256sum "${cands[@]}") $(cat /proc/sys/user/max_user_namespaces)"
   BROKER_DIR=$(mktemp -d /var/tmp/alpha001-acc-broker.XXXXXX)   # the sandbox hides /tmp
-  local W=$BROKER_DIR; chmod 755 "$W"; mkdir -m 700 "$W/ws" "$W/bh-control" "$W/bh-hidden"; mkdir -m 755 "$W/ws/out"
+  local W=$BROKER_DIR; chmod 755 "$W"; mkdir -m 700 "$W/ws" "$W/bh-query"; mkdir -m 755 "$W/ws/out"
   : > "$W/nobwrap"; chmod 000 "$W/nobwrap"
-  local digest; digest=$(BROKER_HOME=$W/bh-control "$BROKER" capabilities --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["policy_digest"])')
+  local digest; digest=$(BROKER_HOME=$W/bh-query "$BROKER" capabilities --json 2>/dev/null | tee "$OUT/isolation-capabilities.json" | python3 -c 'import json,sys;print(json.load(sys.stdin)["policy_digest"])')
   mkreq() {
     python3 - "$W/ws" "$digest" "$1" <<'EOF'
 import json, sys, time
@@ -469,30 +528,47 @@ print(json.dumps({"version": "broker.exec/v1", "workspace_id": "acc", "workload_
 EOF
   }
   field() { python3 -c "import json;r=json.load(open('$1'));f=r.get('failure') or {};print({'state':r['state'],'reason':f.get('reason',''),'message':f.get('message','')}['$2'])" 2>/dev/null; }
-  mkreq control > "$W/req-control.json"
-  BROKER_HOME=$W/bh-control "$BROKER" exec --request "$W/req-control.json" --result "$OUT/isolation-control.json" > "$OUT/isolation-control.txt" 2>&1
-  local rc0=$?
-  if [ $rc0 != 0 ] || [ "$(field "$OUT/isolation-control.json" state)" != succeeded ] || [ ! -f "$W/ws/out/marker.txt" ]; then
-    record isolation-unavailable FAIL "setup: with bubblewrap available the workload did not run (exit $rc0, $(field "$OUT/isolation-control.json" reason): $(field "$OUT/isolation-control.json" message))"; return
-  fi
-  rm -f "$W/ws/out/marker.txt"
-  mkreq hidden > "$W/req-hidden.json"
+  iso_exec() {  # label command-prefix...: one broker exec with its own daemon; sets rc
+    local l=$1; shift
+    mkdir -m 700 "$W/bh-$l"; mkreq "$l" > "$W/req-$l.json"; rm -f "$W/ws/out/marker.txt"
+    "$@" env BROKER_HOME="$W/bh-$l" "$BROKER" exec --request "$W/req-$l.json" --result "$OUT/isolation-$l.json" > "$OUT/isolation-$l.txt" 2>&1
+    rc=$?
+  }
   local binds=""; for c in "${cands[@]}"; do binds="$binds mount --bind '$W/nobwrap' '$c' && [ ! -x '$c' ] &&"; done
-  unshare --mount --propagation private sh -c "$binds touch '$W/hidden-confirmed' && exec env BROKER_HOME='$W/bh-hidden' '$BROKER' exec --request '$W/req-hidden.json' --result '$OUT/isolation.json'" > "$OUT/isolation.txt" 2>&1
-  local rc=$?
-  local host_after; host_after=$(sha256sum "${cands[@]}")
-  local problems=()
-  [ "$host_before" = "$host_after" ] && "${cands[0]}" --version > /dev/null 2>&1 || problems+=("the host's bubblewrap changed or stopped working")
-  [ -f "$W/hidden-confirmed" ] || problems+=("could not hide bubblewrap in the namespace")
-  [ $rc = 125 ] || problems+=("broker exit $rc, want 125")
-  [ "$(field "$OUT/isolation.json" state)" = refused ] || problems+=("state $(field "$OUT/isolation.json" state)")
-  [ "$(field "$OUT/isolation.json" reason)" = launch_refused ] && field "$OUT/isolation.json" message | grep -q 'required layer' || problems+=("refusal is not for a missing isolation layer: $(field "$OUT/isolation.json" reason) $(field "$OUT/isolation.json" message)")
-  [ -e "$W/ws/out/marker.txt" ] && problems+=("the workload ran")
-  local p; for p in $(brokerd_pids_under "$W"); do kill "$p" 2>/dev/null; done
+  local limit=/proc/sys/user/max_user_namespaces way want rc problems=()
+  for way in bubblewrap userns landlock seccomp; do
+    case $way in
+      bubblewrap) want='required layer userns+netns unavailable'
+        local ctl=(unshare --mount --propagation private sh -c 'exec "$@"' sh)
+        local atk=(unshare --mount --propagation private sh -c "$binds touch '$W/gone-$way' && exec \"\$@\"" sh) ;;
+      userns) want='required layer userns+netns unavailable'
+        ctl=(unshare --user --map-root-user --mount --propagation private sh -c 'exec "$@"' sh)
+        atk=(unshare --user --map-root-user --mount --propagation private sh -c "echo 0 > $limit && [ \"\$(cat $limit)\" = 0 ] && touch '$W/gone-$way' && exec \"\$@\"" sh) ;;
+      landlock) want='required layer landlock_fs unavailable' ;;&
+      # the broker finds this one out when it verifies the sandbox, not in its list of
+      # layers; the error is the filter's
+      seccomp) want='sandbox verification failed: Function not implemented (os error 38)' ;;&
+      landlock|seccomp)
+        ctl=(python3 -I "$TMP/without.py" none "$W/filter-$way")
+        atk=(python3 -I "$TMP/without.py" "$way" "$W/gone-$way") ;;
+    esac
+    iso_exec "$way-control" "${ctl[@]}"
+    if [ $rc != 0 ] || [ "$(field "$OUT/isolation-$way-control.json" state)" != succeeded ] || [ ! -f "$W/ws/out/marker.txt" ]; then
+      stop_brokerds; record $name FAIL "setup ($way): with every layer available the workload did not run (exit $rc, $(field "$OUT/isolation-$way-control.json" reason): $(field "$OUT/isolation-$way-control.json" message))"; return
+    fi
+    iso_exec "$way" "${atk[@]}"
+    [ -f "$W/gone-$way" ] || problems+=("$way: could not take it away")
+    [ $rc = 125 ] || problems+=("$way: broker exit $rc, want 125")
+    [ "$(field "$OUT/isolation-$way.json" state)" = refused ] || problems+=("$way: state $(field "$OUT/isolation-$way.json" state)")
+    [ "$(field "$OUT/isolation-$way.json" reason)" = launch_refused ] && field "$OUT/isolation-$way.json" message | grep -qF "$want" || problems+=("$way: refusal is not '$want': $(field "$OUT/isolation-$way.json" reason) $(field "$OUT/isolation-$way.json" message)")
+    [ -e "$W/ws/out/marker.txt" ] && problems+=("$way: the workload ran")
+  done
+  stop_brokerds || problems+=("a broker daemon did not stop on TERM")
+  [ "$host_before" = "$(sha256sum "${cands[@]}") $(cat $limit)" ] && "${cands[0]}" --version > /dev/null 2>&1 || problems+=("the host's bubblewrap or user namespace limit changed")
   if [ ${#problems[@]} = 0 ]; then
-    record isolation-unavailable PASS "control ran with bubblewrap; with it unusable (namespace only) the broker refused: $(field "$OUT/isolation.json" message | head -c 120); workload did not run; host bubblewrap unchanged"
+    record $name PASS "4 ways to lose isolation (bubblewrap unusable, user namespaces disabled, no Landlock, no seccomp): each control ran, then the broker refused for that reason (launch_refused, exit 125) and the workload did not run; host unchanged"
   else
-    record isolation-unavailable FAIL "${problems[*]}"
+    record $name FAIL "${problems[*]}"
   fi
 }
 
@@ -520,11 +596,11 @@ case_isolation_computemesh() {
   [ "$(id -u)" = 0 ] && command -v unshare > /dev/null && command -v nsenter > /dev/null || { record $name MISSING "needs root, unshare and nsenter for a private mount namespace"; return; }
   local cands=() c; for c in /usr/bin/bwrap /usr/local/bin/bwrap; do [ -f "$c" ] && cands+=("$c"); done
   [ ${#cands[@]} -gt 0 ] || { record $name MISSING "no bubblewrap installed, so there is nothing to take away"; return; }
-  local host_before; host_before=$(sha256sum "${cands[@]}")
+  local host_before; host_before="$(sha256sum "${cands[@]}") $(cat /proc/sys/user/max_user_namespaces)"
   MESH_BROKER_DIR=$(mktemp -d /var/tmp/alpha001-acc-mesh.XXXXXX)   # the sandbox hides /tmp
   local W=$MESH_BROKER_DIR h digest; chmod 755 "$W"
-  for h in bh-query bh-worker bh-late; do mkdir -m 700 "$W/$h" "$W/$h/config"; echo 'version = 1' > "$W/$h/config/broker.toml"; done
-  mkdir -m 700 "$W/worker" "$W/late"; : > "$W/nobwrap"; chmod 000 "$W/nobwrap"
+  for h in bh-query bh-worker bh-late-bubblewrap bh-late-userns; do mkdir -m 700 "$W/$h" "$W/$h/config"; echo 'version = 1' > "$W/$h/config/broker.toml"; done
+  mkdir -m 700 "$W/worker" "$W/late-bubblewrap" "$W/late-userns"; : > "$W/nobwrap"; chmod 000 "$W/nobwrap"
   digest=$(BROKER_HOME=$W/bh-query "$BROKER" capabilities --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["policy_digest"])' 2>/dev/null)
   [ -n "$digest" ] || { record $name FAIL "setup: the broker reports no policy digest"; return; }
   mesh_up "$CMESH" "$TMP/mesh-iso" 17879 || { mesh_down; record $name FAIL "setup: $MESH_ERR"; return; }
@@ -550,7 +626,15 @@ EOF
     "$CMESH" fetch "$1" -o "$d" > "$OUT/isolation-mesh-$2-outputs.txt" 2>&1
     find "$d" -name marker.txt | wc -l
   }
-  iso_stop() { mesh_down || return 1; }
+  iso_stop() { local ok=0; mesh_down || ok=1; stop_brokerds || ok=1; return $ok; }
+  iso_native() {  # label: "idle N" if the native worker is connected with no work, N being the tasks it has finished
+    "$CMESH" status --json > "$OUT/isolation-mesh-workers-$1.json" 2>/dev/null
+    python3 - "$OUT/isolation-mesh-workers-$1.json" <<'EOF' 2>/dev/null
+import json, sys
+w = [w for w in json.load(open(sys.argv[1]))["workers"] if w["name"] == "acc-w"]
+print("absent" if len(w) != 1 else "busy" if w[0]["busy_slots"] or w[0]["running"] or w[0]["broker"] else f"idle {w[0]['completed'] + w[0]['failed']}")
+EOF
+  }
   local iso=(--isolation broker --broker-policy "$digest") job rc i bw p problems=()
 
   # detector
@@ -563,7 +647,7 @@ EOF
     || problems+=("with only a native worker the broker job is $(iso_field waiting state), not waiting for isolation: $(iso_field waiting blocked)")
   [ -e "$W/native-control" ] && problems+=("with only a native worker the broker job ran natively")
   # control
-  start_bg "$OUT/isolation-mesh-worker.log" env BROKER_HOME="$W/bh-worker" unshare --mount --propagation private \
+  start_bg "$OUT/isolation-mesh-worker.log" env BROKER_HOME="$W/bh-worker" unshare --user --map-root-user --mount --propagation private \
     "$CMESH" worker -c "$CMESH_COORDINATOR" -f "$CMESH_FINGERPRINT" -t "$(awk '/worker token:/ {print $3}' "$TMP/mesh-iso.log" | head -1)" --slots 1 --name acc-broker --state-dir "$W/worker" --broker "$BROKER"
   bw=$BGPID; MESH_PIDS+=("$bw")
   timeout 60 "$CMESH" wait "$job" > /dev/null 2>&1; rc=$?; iso_job "$job" control
@@ -584,33 +668,51 @@ EOF
     echo "worker $bw in $ns; broker daemon $i in ${dns:-a namespace this user may not read}" >> "$OUT/isolation-mesh-daemon.txt"
     [ -z "$dns" ] || [ "$dns" = "$ns" ] || { iso_stop; record $name FAIL "setup: broker daemon $i runs outside the worker's namespace, so it would keep bubblewrap"; return; }
   done
-  for c in "${cands[@]}"; do
-    nsenter -t "$bw" -m mount --bind "$W/nobwrap" "$c" && ! nsenter -t "$bw" -m test -x "$c" || { iso_stop; record $name FAIL "setup: could not hide $c in the worker's namespace"; return; }
+  local limit=/proc/sys/user/max_user_namespaces way before after full
+  full=$(nsenter -t "$bw" -U --preserve-credentials cat $limit)
+  iso_userns() { nsenter -t "$bw" -U --preserve-credentials sh -c "echo $1 > $limit && [ \"\$(cat $limit)\" = $1 ]"; }
+  for way in bubblewrap userns; do
+    # take it away from the connected worker
+    if [ $way = bubblewrap ]; then
+      for c in "${cands[@]}"; do
+        nsenter -t "$bw" -m mount --bind "$W/nobwrap" "$c" && ! nsenter -t "$bw" -m test -x "$c" || { iso_stop; record $name FAIL "setup: could not hide $c in the worker's namespace"; return; }
+      done
+    else iso_userns 0 || { iso_stop; record $name FAIL "setup: could not disable user namespaces for the worker"; return; }; fi
+    before=$(iso_native "$way-before")
+    case $before in idle*) ;; *) problems+=("$way: the native worker is ${before:-unknown} before the attack, so it could not have taken the job") ;; esac
+    job=$(iso_submit "attack-$way" "${iso[@]}")
+    timeout 60 "$CMESH" wait "$job" > "$OUT/isolation-mesh-attack-$way.txt" 2>&1; rc=$?; iso_job "$job" "attack-$way"
+    after=$(iso_native "$way-after")
+    [ "$after" = "$before" ] || problems+=("$way: the native worker went from '$before' to '$after' during the attack")
+    [ $rc = 2 ] || problems+=("$way: wait on the job without isolation exits $rc, want 2")
+    [ "$(iso_field "attack-$way" state)" = failed ] || problems+=("$way: the job without isolation is $(iso_field "attack-$way" state)")
+    [ "$(iso_field "attack-$way" worker)" = acc-broker ] || problems+=("$way: it was placed on $(iso_field "attack-$way" worker)")
+    iso_field "attack-$way" error | grep -qF 'launch_refused: required layer userns+netns unavailable' || problems+=("$way: refusal is not for the missing isolation layer: $(iso_field "attack-$way" error)")
+    [ -e "$W/native-attack-$way" ] && problems+=("$way: it ran natively")
+    [ "$(iso_outputs "$job" "attack-$way")" = 0 ] || problems+=("$way: it published outputs")
+    # the native worker was not only connected, it still takes work
+    job=$(iso_submit "probe-$way" --isolation native)
+    timeout 60 "$CMESH" wait "$job" > /dev/null 2>&1; rc=$?; iso_job "$job" "probe-$way"
+    [ $rc = 0 ] && [ "$(iso_field "probe-$way" worker)" = acc-w ] && [ -e "$W/native-probe-$way" ] || problems+=("$way: the native worker did not take a native job right after the attack (wait exit $rc), so a fallback was not possible")
+    # a new worker
+    local late; if [ $way = bubblewrap ]; then late=""; for c in "${cands[@]}"; do late="$late mount --bind '$W/nobwrap' '$c' && [ ! -x '$c' ] &&"; done
+    else late="echo 0 > $limit && [ \"\$(cat $limit)\" = 0 ] &&"; fi
+    CMESH_WORKER_TOKEN=$(awk '/worker token:/ {print $3}' "$TMP/mesh-iso.log" | head -1) BROKER_HOME=$W/bh-late-$way timeout 20 \
+      unshare --user --map-root-user --mount --propagation private sh -c "$late touch '$W/late-confirmed-$way' && exec '$CMESH' worker -c '$CMESH_COORDINATOR' -f '$CMESH_FINGERPRINT' --name acc-late --state-dir '$W/late-$way' --broker '$BROKER'" > "$OUT/isolation-mesh-late-worker-$way.txt" 2>&1; rc=$?
+    [ -f "$W/late-confirmed-$way" ] || problems+=("$way: could not take it away from the new worker")
+    [ $rc != 0 ] && [ $rc != 124 ] && grep -q 'cannot run sandboxed workloads now' "$OUT/isolation-mesh-late-worker-$way.txt" || problems+=("$way: a broker worker without it did not refuse to start (exit $rc)")
+    # give it back
+    if [ $way = bubblewrap ]; then for c in "${cands[@]}"; do nsenter -t "$bw" -m umount "$c" || problems+=("could not restore $c in the worker's namespace"); done
+    else iso_userns "$full" || problems+=("could not restore user namespaces for the worker"); fi
+    job=$(iso_submit "restored-$way" "${iso[@]}")
+    timeout 60 "$CMESH" wait "$job" > /dev/null 2>&1; rc=$?; iso_job "$job" "restored-$way"
+    [ $rc = 0 ] && [ "$(iso_field "restored-$way" worker)" = acc-broker ] && [ ! -e "$W/native-restored-$way" ] || problems+=("$way: given back, the job did not run sandboxed again (wait exit $rc): $(iso_field "restored-$way" error)")
   done
-  job=$(iso_submit attack "${iso[@]}")
-  timeout 60 "$CMESH" wait "$job" > "$OUT/isolation-mesh-attack.txt" 2>&1; rc=$?; iso_job "$job" attack
-  [ $rc = 2 ] || problems+=("wait on the job without isolation exits $rc, want 2")
-  [ "$(iso_field attack state)" = failed ] || problems+=("the job without isolation is $(iso_field attack state)")
-  [ "$(iso_field attack worker)" = acc-broker ] || problems+=("it was placed on $(iso_field attack worker)")
-  iso_field attack error | grep -q 'launch_refused: required layer' || problems+=("refusal is not for a missing isolation layer: $(iso_field attack error)")
-  [ -e "$W/native-attack" ] && problems+=("it ran natively")
-  [ "$(iso_outputs "$job" attack)" = 0 ] || problems+=("it published outputs")
-  # new worker
-  local binds=""; for c in "${cands[@]}"; do binds="$binds mount --bind '$W/nobwrap' '$c' && [ ! -x '$c' ] &&"; done
-  CMESH_WORKER_TOKEN=$(awk '/worker token:/ {print $3}' "$TMP/mesh-iso.log" | head -1) BROKER_HOME=$W/bh-late timeout 20 \
-    unshare --mount --propagation private sh -c "$binds touch '$W/late-confirmed' && exec '$CMESH' worker -c '$CMESH_COORDINATOR' -f '$CMESH_FINGERPRINT' --name acc-late --state-dir '$W/late' --broker '$BROKER'" > "$OUT/isolation-mesh-late-worker.txt" 2>&1; rc=$?
-  [ -f "$W/late-confirmed" ] || problems+=("could not hide bubblewrap from the new worker")
-  [ $rc != 0 ] && [ $rc != 124 ] && grep -q 'cannot run sandboxed workloads now' "$OUT/isolation-mesh-late-worker.txt" || problems+=("a broker worker without bubblewrap did not refuse to start (exit $rc)")
-  # restored
-  for c in "${cands[@]}"; do nsenter -t "$bw" -m umount "$c" || problems+=("could not restore $c in the worker's namespace"); done
-  job=$(iso_submit restored "${iso[@]}")
-  timeout 60 "$CMESH" wait "$job" > /dev/null 2>&1; rc=$?; iso_job "$job" restored
-  [ $rc = 0 ] && [ "$(iso_field restored worker)" = acc-broker ] && [ ! -e "$W/native-restored" ] || problems+=("with bubblewrap given back the job did not run sandboxed again (wait exit $rc): $(iso_field restored error)")
 
-  iso_stop || problems+=("the coordinator or a worker did not stop")
-  [ "$host_before" = "$(sha256sum "${cands[@]}")" ] && "${cands[0]}" --version > /dev/null 2>&1 || problems+=("the host's bubblewrap changed or stopped working")
+  iso_stop || problems+=("the coordinator, a worker or a broker daemon did not stop on TERM")
+  [ "$host_before" = "$(sha256sum "${cands[@]}") $(cat $limit)" ] && "${cands[0]}" --version > /dev/null 2>&1 || problems+=("the host's bubblewrap or user namespace limit changed")
   if [ ${#problems[@]} = 0 ]; then
-    record $name PASS "broker job waited while only a native worker was connected, then ran sandboxed; bubblewrap taken from the same worker: $(iso_field attack error | head -c 110); not run natively, no outputs, wait exit 2; a new broker worker refuses to start; runs again once restored; host bubblewrap unchanged"
+    record $name PASS "broker job waited while only a native worker was connected, then ran sandboxed; bubblewrap, then user namespaces, taken from that worker: launch_refused for the missing layer, wait exit 2, no outputs, and the idle native worker took a native job but never this one; a new broker worker refuses to start; runs again once restored; host unchanged"
   else
     record $name FAIL "${problems[*]}"
   fi
@@ -674,19 +776,52 @@ EOF2
 }
 
 # --- cleanup (A6) -----------------------------------------------------------------
-# Everything this suite started must be gone, and its ports free.
+suite_processes() {  # "pid command" of every live process this suite started, however it was started
+  python3 -I - "$$" "$ALPHA001_RUN_ID" "$TMP" "${BROKER_DIR:-$TMP}" "${MESH_BROKER_DIR:-$TMP}" <<'EOF'
+import os, sys
+root, mark, dirs = int(sys.argv[1]), b"ALPHA001_RUN_ID=" + sys.argv[2].encode(), [d.encode() for d in sys.argv[3:]]
+def read(p, f, refused=b""):
+    try: return open(f"/proc/{p}/{f}", "rb").read()
+    except PermissionError: return refused
+    except OSError: return b""
+def started(p): s = read(p, "stat"); return int(s[s.rindex(b")") + 2:].split()[19]) if s else 0
+def parent(p):
+    s = read(p, "stat"); return int(s[s.rindex(b")") + 2:].split()[1]) if s else 0
+skip, p = {root}, os.getpid()
+while p > 1 and p != root: skip.add(p); p = parent(p)
+for p in sorted(int(d) for d in os.listdir("/proc") if d.isdigit()):
+    if p in skip or read(p, "stat").split(b") ")[-1][:1] == b"Z": continue
+    cmd, env = read(p, "cmdline"), read(p, "environ", None)
+    # one whose environment may not be read counts if it is younger than the suite
+    if (started(p) >= started(root) if env is None else mark in env.split(b"\0")) or any(d in cmd for d in dirs):
+        print(p, cmd.replace(b"\0", b" ").decode(errors="replace")[:100])
+EOF
+}
+# Every case ends what it started, so only the model server that several cases
+# share may still be alive here. Finding anything else means that something outlived
+# its case. The case then stops that server, which must end on TERM.
 case_cleanup() {
-  local p d left=()
-  for p in $(cat "$TMP/pids"); do stop_pid "$p" > /dev/null; kill -0 "$p" 2>/dev/null && left+=("pid $p"); done
-  for d in "${BROKER_DIR:-}" "${MESH_BROKER_DIR:-}"; do
-    [ -n "$d" ] || continue
-    for p in $(brokerd_pids_under "$d"); do kill "$p" 2>/dev/null; done
-    sleep 1; for p in $(brokerd_pids_under "$d"); do left+=("brokerd $p"); done
-  done
+  local p d left=() n served=""
+  n=$(wc -l < "$TMP/pids")
+  suite_processes > "$OUT/cleanup-before.txt"
+  while read -r p d; do [ "$p" = "$FRESH_PID" ] || left+=("outlived its case: $p $d"); done < "$OUT/cleanup-before.txt"
+  for p in $(new_brokerds); do left+=("broker daemon $p outlived its case"); done
   [ "$(pgrep -xfc "sleep 607")" = 0 ] || left+=("sleep 607 task")
+  if [ -n "$FRESH_PID" ]; then
+    kill -0 "$FRESH_PID" 2>/dev/null || left+=("the shared model server died during the suite")
+    stop_pid "$FRESH_PID"; served=", and the shared model server ended on TERM"
+  fi
+  [ ! -s "$TMP/killed" ] || left+=("did not end on TERM: $(tr '\n' ' ' < "$TMP/killed")")
+  stop_brokerds
+  suite_processes > "$OUT/cleanup-after.txt"
+  [ ! -s "$OUT/cleanup-after.txt" ] || left+=("still running: $(tr '\n' ';' < "$OUT/cleanup-after.txt")")
   for p in "${PORTS[@]}"; do port_free "$p" || left+=("port $p"); done
-  if [ ${#left[@]} = 0 ]; then record cleanup PASS "$(wc -l < "$TMP/pids") started processes stopped; brokerd daemons stopped; ports free"
-  else record cleanup FAIL "still present: ${left[*]}"; fi
+  if [ ${#left[@]} = 0 ]; then
+    rm -rf "$TMP" ${BROKER_DIR:+"$BROKER_DIR"} ${MESH_BROKER_DIR:+"$MESH_BROKER_DIR"}
+    for d in "$TMP" "${BROKER_DIR:-}" "${MESH_BROKER_DIR:-}"; do [ -z "$d" ] || [ ! -e "$d" ] || left+=("directory $d"); done
+  fi
+  if [ ${#left[@]} = 0 ]; then record cleanup PASS "$n recorded processes: every case had ended its own$served; no other process of the suite, no broker daemon; ports free; working directories removed"
+  else record cleanup FAIL "${left[*]}"; fi
 }
 
 case_binding
@@ -706,7 +841,7 @@ for r in "${REQUIRED[@]}"; do
 done
 
 # --- run manifest (A8) -------------------------------------------------------------
-python3 - "$OUT" "$TMP/inputs.tsv" "$TSV" "$LOCK" "$STARTED_AT" "$(git -C "$HERE" rev-parse HEAD 2>/dev/null)" "${ACCEPTANCE_PINS:-}" <<'EOF'
+python3 - "$OUT" "$OUT/inputs.tsv" "$TSV" "$LOCK" "$STARTED_AT" "$(git -C "$HERE" rev-parse HEAD 2>/dev/null)" "${ACCEPTANCE_PINS:-}" <<'EOF'
 import csv, hashlib, json, os, platform, sys, time
 out, inputs, tsv, lock, started, head, pins = sys.argv[1:]
 digest = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()

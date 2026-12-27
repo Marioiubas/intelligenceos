@@ -1,4 +1,4 @@
-# Alpha 001 acceptance suite, revision 2
+# Alpha 001 acceptance suite, revision 3
 
 `run_acceptance.sh` attacks the guarantees the pilot relies on, using the real component binaries.
 
@@ -15,17 +15,17 @@ Every case in `REQUIRED` must produce exactly one result. A case that produces n
 | Case | Positive control | Attack | Required refusal |
 |---|---|---|---|
 | binding | — | Inputs differ from the lock file, `CONTRACTS.sha256` or the reviewer's pins | Every input matches, including `broker-sandbox-shim` and the non-system libraries llama-server resolves (`LLAMA_LIBS`, listed in `results/llama-libs.txt`). **MISSING without `ACCEPTANCE_PINS`** |
-| policy-substitution | Gateway serves HTTP 200 under the approved policy | Weaken the task's `min_score` after approval | `serve` exits 2 naming the changed task, never binds the port; `policy status` NOT APPROVED; approval returns when restored |
+| policy-substitution | Gateway serves HTTP 200 under the approved policy. Under a filter that kills the process when it calls `bind`, the approved gateway is killed | Weaken the task's `min_score` after approval; start the gateway with and without that filter | `serve` exits 2 naming the changed task both times, so it never called `bind`; the port is free; `policy status` NOT APPROVED; approval returns when restored |
 | stale-evidence | Deploy is recorded | Change the evaluated dataset | `deploy` exits 1: evaluation is stale, naming the file |
 | wrong-model-identity | Deploy is recorded | Re-pin the model to other weights, re-approve the policy | `deploy` exits 1: evaluated weights differ from the pin |
 | unauthorized-tool-call | Compliant runs pass the contract | One run calls a forbidden tool | `agent check` exits 1, names the contract and run r2 |
 | cancelled-workload | Both tasks are seen running | Cancel the job | `cancel` exits 0; both task processes gone within 10 s; `wait` reports 2 cancelled and exits nonzero |
 | duplicate-job-attempt | A different request id makes a new job | Submit twice with one request id | One job for the repeated id; 2 jobs in total |
 | invalid-artifact | The copied ledger verifies; a valid envelope is accepted | Flip a verdict past the append-only trigger, confirmed by re-reading; envelope with an unknown field | `verify` exits 1 naming the record; envelope refused (exit 2, unknown field) |
-| isolation-unavailable | The workload runs with bubblewrap available | bubblewrap made unusable **only inside a private mount namespace**, broker daemon started there | Broker exits 125, `launch_refused` for a required layer; workload did not run; host bubblewrap unchanged |
-| isolation-unavailable-computemesh | Run natively, the command leaves a trace outside its workspace. On a broker worker it runs sandboxed and leaves none. It runs again after bubblewrap is given back | bubblewrap taken from the **connected** broker worker, inside its private mount namespace, while a native worker is idle; a new broker worker started without bubblewrap | Before a broker worker joins, the job waits. Without bubblewrap it fails with `launch_refused` for a required layer, `wait` exits 2, no native trace, no outputs. The new worker refuses to start. Host bubblewrap unchanged |
+| isolation-unavailable | For each attack, the same set-up with nothing taken away runs the workload | Four, each with its own broker daemon: bubblewrap unusable, user namespaces disabled, no Landlock, no seccomp. All **only inside private namespaces or one process tree** | Broker exits 125, `launch_refused` with the reason that belongs to that attack; workload did not run; host bubblewrap and user namespace limit unchanged |
+| isolation-unavailable-computemesh | Run natively, the command leaves a trace outside its workspace. On a broker worker it runs sandboxed and leaves none. It runs again after each attack is undone. A native worker is **shown to be connected and idle** before and after each attack, and takes a native job right after it | bubblewrap, then user namespaces, taken from the **connected** broker worker, inside its private namespaces; each time also a new broker worker started without it | Before a broker worker joins, the job waits. Under attack it fails with `launch_refused` for the missing layer, `wait` exits 2, no native trace, no outputs. The new worker refuses to start. Host unchanged |
 | holdout-quality | — | Weights other than the selected candidate's | `SELECTED_GGUF` must equal the pilot's pin **and** the lock file's digest, then pass the bar on the 120-item holdout |
-| cleanup | — | — | Every process the suite started has stopped, brokerd daemons included; all its ports are free |
+| cleanup | — | — | Every case had already ended what it started: only the model server that several cases share is still alive, and it ends on TERM. Nothing needed KILL. No process with the suite's mark or paths and no new broker daemon is left; ports free; working directories removed |
 
 ## Run manifest
 
@@ -40,9 +40,33 @@ It is unsigned. It binds this run's results to its inputs by digest, so a review
 
 ## Results
 
-Results of revision 2 are not kept in this repository, because the commit that holds this file is itself an input of the run. The implementing agent's self-test is recorded with the acceptance package, in `noetform-assurance` under `alpha-001-r2/proposed/SELF_TEST.md`.
+Results since revision 2 are not kept in this repository, because the commit that holds this file is itself an input of the run. The implementing agent's self-test is recorded with the acceptance package, in `noetform-assurance` under `alpha-001-r3/proposed/SELF_TEST.md`.
 
 `results/` still holds the self-test of **revision 1** (2026-12-19). It does not describe this version.
+
+## Revision 3 (2026-12-27)
+
+The independent run of revision 2 on 2026-12-27 was `ELIGIBLE`, 12 of 12 PASS. The reviewer also listed ten weaknesses. The owner made fixing them a condition for acceptance. Five are in this suite:
+
+| Weakness in revision 2 | Revision 3 |
+|---|---|
+| `policy-substitution` tested the port only after the gateway had ended, so a brief bind would not be seen | The gateway also runs under a filter that kills it if it calls `bind` |
+| `cleanup` stopped every process itself, so it did not show that the cases end what they start. Working directories were left behind | It looks first and stops afterwards. A process that outlived its case, or that needed KILL, is a FAIL. Working directories are removed |
+| Isolation was removed in one way only | Four ways for the Sandbox broker, two through ComputeMesh |
+| The ComputeMesh case relied on an idle native worker without checking it | Checked before and after each attack, and with a native job |
+| A daemon left running was found by reading its environment, which can be refused | New broker daemons are found by name. A process whose environment may not be read counts if it is younger than the suite |
+
+The other five are in the acceptance package (`noetform-assurance`, `alpha-001-r3/PACKAGE.md`).
+
+Each stronger check gave FAIL on a fault injected on purpose:
+- a gateway that binds the port briefly before it refuses;
+- a broker that silently runs the command natively, in both isolation cases;
+- a native worker that is gone during the attack;
+- a process left running by a case, a worker that ignores TERM, and broker daemons left running.
+
+**Limits.**
+- Without seccomp, the broker finds the problem when it verifies the sandbox, not in its list of layers. It refuses, but its message names the failed system call, not seccomp.
+- `cleanup` finds processes by the mark they inherit, by path and by name. One that drops its environment and has none of the suite's paths in its command line would be missed.
 
 ## Revision 2 (2026-12-27)
 
@@ -91,15 +115,15 @@ Both are now pinned inputs:
 - `BROKER_SHIM` is in the binding case, and `isolation-unavailable` is MISSING without the shim.
 - `LLAMA_LIBS` is the digest of a list of the non-system libraries llama-server resolves (`sha256  soname`), saved as `results/llama-libs.txt`.
 
-System libraries (glibc, libstdc++, OpenSSL) are host-dependent and not pinned. The reviewer's environment record lists their versions.
+System libraries (glibc, libstdc++, OpenSSL) are host-dependent and not pinned by this suite. `run_review.sh` records the version and digest of each one the binaries load, and the review image fixes them.
 
 ## Independence
 
 This suite and its results were written by the implementing agent. They are **self-tests**, not independent acceptance.
 
 The owner holds the authoritative pins and signs them. An independent reviewer runs the suite from a read-only checkout through the acceptance package in the owner-controlled `noetform-assurance` repository:
-- `alpha-001-r2/REVIEWER_INSTRUCTIONS.md` gives the steps;
-- `alpha-001-r2/tools/run_review.sh` checks the owner's signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
+- `alpha-001-r3/REVIEWER_INSTRUCTIONS.md` gives the steps;
+- `alpha-001-r3/tools/run_review.sh` checks the owner's key fingerprint and signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
 
 Missing tools, failed checks, MISSING or FAIL cases and infrastructure errors all give `NOT_ACCEPTED`. Implementing agents do not edit that repository's pins, approved contracts or verdicts.
 
