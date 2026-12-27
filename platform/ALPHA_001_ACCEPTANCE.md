@@ -15,6 +15,13 @@ The pilot ran end to end with real binaries and a real open-weight model, and mo
 
 Evidence is in `pilot/results/` and `acceptance/results/`. The ledger chain verifies at 25 records (head `e0e15099…`). Deviations from the pre-registered plan are in `pilot/results/DEVIATIONS.md`.
 
+## Update, 2026-12-27: revision 1 was run independently, revision 2 is proposed
+
+- **Independent run of revision 1: `NOT_ACCEPTED`.** 11 PASS, `cancelled-workload-released-1.2.1` FAIL, `isolation-unavailable-computemesh` MISSING. All owner-signed digests matched. The evidence is with the owner.
+- **The rebuilt `intelos` did not match the pinned file.** The cause was the C compiler: Ubuntu had updated `gcc-13` from `13.3.0-6ubuntu2~24.04.1` to `~24.04.2`. The same source gives the pinned digest with the old package and the reviewer's digest with the new one. 21 bytes differ. Neither the source nor the pinned file was wrong, but the package did not pin the compiler.
+- **Revision 2** uses the official ComputeMesh 1.6.1 release, tests lost isolation through ComputeMesh for real, and pins the build environment. See `acceptance/README.md`.
+- **The verdict does not change.** Revision 2 is meant to resolve item 2 above and the ComputeMesh part of item 4, but only an independent run against owner-signed pins can show that. Items 1, 3 and 5 are open. The rest of this document describes revision 1.
+
 ## Pilot (pre-registered in `pilot/PLAN.md`)
 
 Task: extract four fields from synthetic shipment requests.

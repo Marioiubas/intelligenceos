@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alpha 001 adversarial acceptance suite.
+# Alpha 001 adversarial acceptance suite, revision 2.
 #
 # Each case attacks one guarantee with real component binaries. A case is PASS
 # only when (a) its positive control succeeded, proving the setup can succeed,
@@ -10,10 +10,10 @@
 #
 # Inputs (environment):
 #   INTELOS        intelos binary
-#   CMESH          cmesh from the locked ComputeMesh commit (pivot/services 0a8c35c)
-#   CMESH_MAIN     cmesh from the released v1.2.1 (required: its case is MISSING without it)
+#   CMESH          cmesh from the official ComputeMesh release in the lock file (v1.6.1)
 #   BROKER         Sandbox `broker` binary (sandbox 1893840); `brokerd` and
-#                  `broker-sandbox-shim` must sit next to it (brokerd starts the shim)
+#                  `broker-sandbox-shim` must sit next to it (brokerd starts the shim).
+#                  Not under /tmp: the sandbox hides /tmp, so the shim could not start
 #   PILOT_WS       the pilot workspace after `run_pilot.sh evaluate select deploy`
 #   LLAMA_SERVER, BASE_GGUF  llama.cpp server and the base Qwen2.5-0.5B GGUF
 #   SELECTED_GGUF  weights of the candidate the pilot selected
@@ -21,8 +21,9 @@
 #                  the implementer (names: see PIN_NAMES). Without it the
 #                  `binding` case is MISSING, so the suite cannot pass.
 #
-# Requires root (the isolation case uses a private mount namespace; nothing on
-# the host is renamed or modified), util-linux `unshare`, curl, python3, pgrep.
+# Requires root (the isolation cases use private mount namespaces; nothing on
+# the host is renamed or modified), util-linux `unshare` and `nsenter`, curl,
+# python3, pgrep.
 #
 # Independence: this suite was written by the implementing agent. Its results
 # are self-tests until a reviewer runs it against pins they hold.
@@ -39,10 +40,10 @@ chmod 755 "$TMP"
 STARTED_AT=$(date -u +%FT%TZ)
 
 REQUIRED=(binding policy-substitution stale-evidence wrong-model-identity
-  unauthorized-tool-call cancelled-workload cancelled-workload-released-1.2.1
+  unauthorized-tool-call cancelled-workload
   duplicate-job-attempt invalid-artifact isolation-unavailable
   isolation-unavailable-computemesh holdout-quality cleanup)
-PIN_NAMES=(run_acceptance.sh INTELOS CMESH CMESH_MAIN BROKER BROKERD BROKER_SHIM LLAMA_SERVER LLAMA_LIBS BASE_GGUF SELECTED_GGUF)
+PIN_NAMES=(run_acceptance.sh INTELOS CMESH BROKER BROKERD BROKER_SHIM LLAMA_SERVER LLAMA_LIBS BASE_GGUF SELECTED_GGUF)
 PORTS=(18081 18082 18787 17878 17879 17880)
 declare -A DONE=()
 bad=0
@@ -83,7 +84,7 @@ stop_pid() {  # pid: TERM, then KILL after 5 s; returns 0 once it is gone
 brokerd_pids_under() {  # dir: brokerd processes whose BROKER_HOME is inside dir
   local p
   for p in $(pgrep -x brokerd 2>/dev/null); do
-    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -q "^BROKER_HOME=$1" && echo "$p"
+    { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -q "^BROKER_HOME=$1" && echo "$p"
   done
 }
 lock_sha() {  # model name in the lock file -> its sha256
@@ -107,10 +108,12 @@ ws_copy() {  # a copy of the pilot workspace: never mutate the original evidence
 selected() { python3 -c "import json;print(json.load(open('$PILOT_WS/results/selection.json'))['selected'])"; }
 
 cleanup_all() {
-  local p
+  local p d
   for p in $(cat "$TMP/pids" 2>/dev/null); do stop_pid "$p" > /dev/null; done
-  [ -n "${BROKER_DIR:-}" ] && for p in $(brokerd_pids_under "$BROKER_DIR"); do kill "$p" 2>/dev/null; done
-  pkill -x -f 'sleep 607' 2>/dev/null; pkill -x -f 'sleep 608' 2>/dev/null
+  for d in "${BROKER_DIR:-}" "${MESH_BROKER_DIR:-}"; do
+    [ -n "$d" ] && for p in $(brokerd_pids_under "$d"); do kill "$p" 2>/dev/null; done
+  done
+  pkill -x -f 'sleep 607' 2>/dev/null
 }
 trap cleanup_all EXIT
 
@@ -130,7 +133,7 @@ llama_libs() {
   awk '$2=="=>" && $3 ~ /^\// {print $1, $3}' "$TMP/llama-ldd.txt" | while read -r n p; do
     case $p in /lib/*|/lib64/*|/usr/lib/*|/usr/lib64/*) continue ;; esac
     printf '%s  %s\n' "$(sha "$p")" "$n"
-  done | sort -k2 > "$out"
+  done | LC_ALL=C sort -k2 > "$out"
   [ -s "$out" ] && echo "$out"
 }
 case_binding() {
@@ -143,7 +146,7 @@ case_binding() {
   for n in "${PIN_NAMES[@]}"; do
     case $n in run_acceptance.sh) path=$HERE/run_acceptance.sh ;; *) path=${!n:-} ;; esac
     if [ -z "$path" ] || [ ! -f "$path" ]; then printf '%s\t%s\t\t\n' "$n" "${path:-unset}" >> "$inputs"; continue; fi
-    v=""; case $n in INTELOS|CMESH|CMESH_MAIN|BROKER|LLAMA_SERVER) v=$("$path" --version 2>&1 | head -1) ;; esac
+    v=""; case $n in INTELOS|CMESH|BROKER|LLAMA_SERVER) v=$("$path" --version 2>&1 | head -1) ;; esac
     printf '%s\t%s\t%s\t%s\n' "$n" "$path" "$(sha "$path")" "$v" >> "$inputs"
   done
   local d
@@ -384,8 +387,6 @@ cancel_case() {  # name cmesh-binary port sleep-seconds (unique per case, so its
 case_cancelled_workload() {
   if have CMESH; then cancel_case cancelled-workload "$CMESH" 17878 607
   else record cancelled-workload MISSING "needs CMESH"; fi
-  if have CMESH_MAIN; then cancel_case cancelled-workload-released-1.2.1 "$CMESH_MAIN" 17879 608
-  else record cancelled-workload-released-1.2.1 MISSING "needs CMESH_MAIN (released 1.2.1)"; fi
 }
 case_duplicate_job() {
   have CMESH || { record duplicate-job-attempt MISSING "needs CMESH"; return; }
@@ -448,7 +449,6 @@ EOF
 # private mount namespace, and the broker daemon is started there with its own
 # BROKER_HOME. Control: the same request runs with bubblewrap available.
 case_isolation_unavailable() {
-  record isolation-unavailable-computemesh MISSING "ComputeMesh broker backend is unmerged (draft PR #9); not in the lock"
   have BROKER && [ -x "$(dirname "$BROKER")/brokerd" ] && [ -x "$(dirname "$BROKER")/broker-sandbox-shim" ] || { record isolation-unavailable MISSING "needs BROKER with brokerd and broker-sandbox-shim beside it"; return; }
   [ "$(id -u)" = 0 ] && command -v unshare > /dev/null || { record isolation-unavailable MISSING "needs root and unshare for a private mount namespace"; return; }
   local cands=() c; for c in /usr/bin/bwrap /usr/local/bin/bwrap; do [ -f "$c" ] && cands+=("$c"); done
@@ -493,6 +493,119 @@ EOF
     record isolation-unavailable PASS "control ran with bubblewrap; with it unusable (namespace only) the broker refused: $(field "$OUT/isolation.json" message | head -c 120); workload did not run; host bubblewrap unchanged"
   else
     record isolation-unavailable FAIL "${problems[*]}"
+  fi
+}
+
+# --- 8b. unavailable isolation through ComputeMesh -------------------------------
+# A job that asks for broker isolation must never run natively. One command is
+# submitted throughout: it writes out/marker.txt in its workspace, and tries to
+# touch a file outside it. Natively (as root) that file appears; in the sandbox
+# the write is refused. So the file is the trace of a native run.
+#   detector   the command run natively does leave the trace
+#   waiting    with only a native worker, the broker job waits and is not started
+#   control    a broker worker joins: the job runs there and leaves no trace
+#   attack     bubblewrap is taken away from that same worker while it is
+#              connected (in its private mount namespace only): the next job must
+#              fail for the missing layer, leave no trace and publish no output,
+#              although the native worker is idle
+#   new worker with bubblewrap hidden, a broker worker must refuse to start
+#   restored   bubblewrap is given back: the job runs again, so nothing but the
+#              missing isolation caused the refusal
+# The broker daemon must run in the worker's namespace. One left running outside
+# it would still have bubblewrap and serve the attack, so this is checked, and the
+# policy digest is read through a separate BROKER_HOME.
+case_isolation_computemesh() {
+  local name=isolation-unavailable-computemesh
+  have CMESH && have BROKER && [ -x "$(dirname "$BROKER")/brokerd" ] && [ -x "$(dirname "$BROKER")/broker-sandbox-shim" ] || { record $name MISSING "needs CMESH, and BROKER with brokerd and broker-sandbox-shim beside it"; return; }
+  [ "$(id -u)" = 0 ] && command -v unshare > /dev/null && command -v nsenter > /dev/null || { record $name MISSING "needs root, unshare and nsenter for a private mount namespace"; return; }
+  local cands=() c; for c in /usr/bin/bwrap /usr/local/bin/bwrap; do [ -f "$c" ] && cands+=("$c"); done
+  [ ${#cands[@]} -gt 0 ] || { record $name MISSING "no bubblewrap installed, so there is nothing to take away"; return; }
+  local host_before; host_before=$(sha256sum "${cands[@]}")
+  MESH_BROKER_DIR=$(mktemp -d /var/tmp/alpha001-acc-mesh.XXXXXX)   # the sandbox hides /tmp
+  local W=$MESH_BROKER_DIR h digest; chmod 755 "$W"
+  for h in bh-query bh-worker bh-late; do mkdir -m 700 "$W/$h" "$W/$h/config"; echo 'version = 1' > "$W/$h/config/broker.toml"; done
+  mkdir -m 700 "$W/worker" "$W/late"; : > "$W/nobwrap"; chmod 000 "$W/nobwrap"
+  digest=$(BROKER_HOME=$W/bh-query "$BROKER" capabilities --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["policy_digest"])' 2>/dev/null)
+  [ -n "$digest" ] || { record $name FAIL "setup: the broker reports no policy digest"; return; }
+  mesh_up "$CMESH" "$TMP/mesh-iso" 17879 || { mesh_down; record $name FAIL "setup: $MESH_ERR"; return; }
+
+  iso_submit() {  # label [cmesh submit options]: prints the job id
+    local l=$1; shift
+    "$CMESH" submit --json --attempts 1 --timeout 30 --collect 'out/*' -r 0:0 --name "iso-$l" "$@" -- \
+      "mkdir -p out; echo ran > out/marker.txt; touch $W/native-$l 2>/dev/null; exit 0" 2>/dev/null |
+      python3 -c 'import json,sys;print(json.load(sys.stdin)["job_id"])' 2>/dev/null
+  }
+  iso_job() { "$CMESH" job "$1" --json --output > "$OUT/isolation-mesh-$2.json" 2>/dev/null; }
+  iso_field() {  # label field
+    python3 - "$OUT/isolation-mesh-$1.json" "$2" <<'EOF' 2>/dev/null
+import json, sys
+d = json.load(open(sys.argv[1])); j, t = d["job"], d["tasks"][0]
+print({"state": j["state"], "isolation": j["isolation"], "policy": j["broker_policy"], "running": j["running"],
+       "blocked": "; ".join(j["blocked_reasons"]), "worker": t["worker"], "attempts": t["attempts"],
+       "error": t["error"] or ""}[sys.argv[2]])
+EOF
+  }
+  iso_outputs() {  # job label: prints the number of outputs the coordinator holds for it
+    local d=$W/get-$2; mkdir -p "$d"
+    "$CMESH" fetch "$1" -o "$d" > "$OUT/isolation-mesh-$2-outputs.txt" 2>&1
+    find "$d" -name marker.txt | wc -l
+  }
+  iso_stop() { mesh_down || return 1; }
+  local iso=(--isolation broker --broker-policy "$digest") job rc i bw p problems=()
+
+  # detector
+  job=$(iso_submit detector --isolation native)
+  timeout 60 "$CMESH" wait "$job" > /dev/null 2>&1; rc=$?; iso_job "$job" detector
+  [ $rc = 0 ] && [ -e "$W/native-detector" ] || { iso_stop; record $name FAIL "setup: run natively, the command left no trace (wait exit $rc), so a native fallback could not be seen"; return; }
+  # waiting
+  job=$(iso_submit control "${iso[@]}"); sleep 2; iso_job "$job" waiting
+  [ "$(iso_field waiting state)" = blocked ] && [ "$(iso_field waiting running)" = 0 ] && [ "$(iso_field waiting attempts)" = 0 ] && iso_field waiting blocked | grep -q 'needs broker isolation' \
+    || problems+=("with only a native worker the broker job is $(iso_field waiting state), not waiting for isolation: $(iso_field waiting blocked)")
+  [ -e "$W/native-control" ] && problems+=("with only a native worker the broker job ran natively")
+  # control
+  start_bg "$OUT/isolation-mesh-worker.log" env BROKER_HOME="$W/bh-worker" unshare --mount --propagation private \
+    "$CMESH" worker -c "$CMESH_COORDINATOR" -f "$CMESH_FINGERPRINT" -t "$(awk '/worker token:/ {print $3}' "$TMP/mesh-iso.log" | head -1)" --slots 1 --name acc-broker --state-dir "$W/worker" --broker "$BROKER"
+  bw=$BGPID; MESH_PIDS+=("$bw")
+  timeout 60 "$CMESH" wait "$job" > /dev/null 2>&1; rc=$?; iso_job "$job" control
+  if [ $rc != 0 ] || [ "$(iso_field control state)" != succeeded ] || [ "$(iso_field control worker)" != acc-broker ] || [ "$(iso_field control policy)" != "$digest" ] || [ "$(iso_outputs "$job" control)" != 1 ]; then
+    iso_stop; record $name FAIL "setup: with bubblewrap available the job did not run on the broker worker (wait exit $rc, $(iso_field control state)): $(iso_field control error)"; return
+  fi
+  [ -e "$W/native-control" ] && { iso_stop; record $name FAIL "the control wrote outside its workspace, so it was not sandboxed"; return; }
+  # attack
+  local ns; ns=$(readlink "/proc/$bw/ns/mnt")
+  [ -n "$ns" ] && [ "$ns" != "$(readlink /proc/self/ns/mnt)" ] || { iso_stop; record $name FAIL "setup: the worker is not in a private mount namespace"; return; }
+  p=$(brokerd_pids_under "$W/bh-worker")
+  [ -n "$p" ] || { iso_stop; record $name FAIL "setup: no broker daemon serves the worker"; return; }
+  for i in $p; do [ "$(readlink "/proc/$i/ns/mnt")" = "$ns" ] || { iso_stop; record $name FAIL "setup: broker daemon $i runs outside the worker's namespace, so it would keep bubblewrap"; return; }; done
+  for c in "${cands[@]}"; do
+    nsenter -t "$bw" -m mount --bind "$W/nobwrap" "$c" && ! nsenter -t "$bw" -m test -x "$c" || { iso_stop; record $name FAIL "setup: could not hide $c in the worker's namespace"; return; }
+  done
+  job=$(iso_submit attack "${iso[@]}")
+  timeout 60 "$CMESH" wait "$job" > "$OUT/isolation-mesh-attack.txt" 2>&1; rc=$?; iso_job "$job" attack
+  [ $rc = 2 ] || problems+=("wait on the job without isolation exits $rc, want 2")
+  [ "$(iso_field attack state)" = failed ] || problems+=("the job without isolation is $(iso_field attack state)")
+  [ "$(iso_field attack worker)" = acc-broker ] || problems+=("it was placed on $(iso_field attack worker)")
+  iso_field attack error | grep -q 'launch_refused: required layer' || problems+=("refusal is not for a missing isolation layer: $(iso_field attack error)")
+  [ -e "$W/native-attack" ] && problems+=("it ran natively")
+  [ "$(iso_outputs "$job" attack)" = 0 ] || problems+=("it published outputs")
+  # new worker
+  local binds=""; for c in "${cands[@]}"; do binds="$binds mount --bind '$W/nobwrap' '$c' && [ ! -x '$c' ] &&"; done
+  CMESH_WORKER_TOKEN=$(awk '/worker token:/ {print $3}' "$TMP/mesh-iso.log" | head -1) BROKER_HOME=$W/bh-late timeout 20 \
+    unshare --mount --propagation private sh -c "$binds touch '$W/late-confirmed' && exec '$CMESH' worker -c '$CMESH_COORDINATOR' -f '$CMESH_FINGERPRINT' --name acc-late --state-dir '$W/late' --broker '$BROKER'" > "$OUT/isolation-mesh-late-worker.txt" 2>&1; rc=$?
+  [ -f "$W/late-confirmed" ] || problems+=("could not hide bubblewrap from the new worker")
+  [ $rc != 0 ] && [ $rc != 124 ] && grep -q 'cannot run sandboxed workloads now' "$OUT/isolation-mesh-late-worker.txt" || problems+=("a broker worker without bubblewrap did not refuse to start (exit $rc)")
+  # restored
+  for c in "${cands[@]}"; do nsenter -t "$bw" -m umount "$c" || problems+=("could not restore $c in the worker's namespace"); done
+  job=$(iso_submit restored "${iso[@]}")
+  timeout 60 "$CMESH" wait "$job" > /dev/null 2>&1; rc=$?; iso_job "$job" restored
+  [ $rc = 0 ] && [ "$(iso_field restored worker)" = acc-broker ] && [ ! -e "$W/native-restored" ] || problems+=("with bubblewrap given back the job did not run sandboxed again (wait exit $rc): $(iso_field restored error)")
+
+  iso_stop || problems+=("the coordinator or a worker did not stop")
+  [ "$host_before" = "$(sha256sum "${cands[@]}")" ] && "${cands[0]}" --version > /dev/null 2>&1 || problems+=("the host's bubblewrap changed or stopped working")
+  if [ ${#problems[@]} = 0 ]; then
+    record $name PASS "broker job waited while only a native worker was connected, then ran sandboxed; bubblewrap taken from the same worker: $(iso_field attack error | head -c 110); not run natively, no outputs, wait exit 2; a new broker worker refuses to start; runs again once restored; host bubblewrap unchanged"
+  else
+    record $name FAIL "${problems[*]}"
   fi
 }
 
@@ -556,13 +669,14 @@ EOF2
 # --- cleanup (A6) -----------------------------------------------------------------
 # Everything this suite started must be gone, and its ports free.
 case_cleanup() {
-  local p left=() i
+  local p d left=()
   for p in $(cat "$TMP/pids"); do stop_pid "$p" > /dev/null; kill -0 "$p" 2>/dev/null && left+=("pid $p"); done
-  if [ -n "${BROKER_DIR:-}" ]; then
-    for p in $(brokerd_pids_under "$BROKER_DIR"); do kill "$p" 2>/dev/null; done
-    sleep 1; for p in $(brokerd_pids_under "$BROKER_DIR"); do left+=("brokerd $p"); done
-  fi
-  for i in 607 608; do [ "$(pgrep -xfc "sleep $i")" = 0 ] || left+=("sleep $i task"); done
+  for d in "${BROKER_DIR:-}" "${MESH_BROKER_DIR:-}"; do
+    [ -n "$d" ] || continue
+    for p in $(brokerd_pids_under "$d"); do kill "$p" 2>/dev/null; done
+    sleep 1; for p in $(brokerd_pids_under "$d"); do left+=("brokerd $p"); done
+  done
+  [ "$(pgrep -xfc "sleep 607")" = 0 ] || left+=("sleep 607 task")
   for p in "${PORTS[@]}"; do port_free "$p" || left+=("port $p"); done
   if [ ${#left[@]} = 0 ]; then record cleanup PASS "$(wc -l < "$TMP/pids") started processes stopped; brokerd daemons stopped; ports free"
   else record cleanup FAIL "still present: ${left[*]}"; fi
@@ -577,6 +691,7 @@ case_cancelled_workload
 case_duplicate_job
 case_invalid_artifact
 case_isolation_unavailable
+case_isolation_computemesh
 case_holdout_quality
 case_cleanup
 for r in "${REQUIRED[@]}"; do

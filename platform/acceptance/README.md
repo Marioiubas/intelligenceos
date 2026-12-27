@@ -1,4 +1,4 @@
-# Alpha 001 acceptance suite
+# Alpha 001 acceptance suite, revision 2
 
 `run_acceptance.sh` attacks the guarantees the pilot relies on, using the real component binaries.
 
@@ -20,11 +20,10 @@ Every case in `REQUIRED` must produce exactly one result. A case that produces n
 | wrong-model-identity | Deploy is recorded | Re-pin the model to other weights, re-approve the policy | `deploy` exits 1: evaluated weights differ from the pin |
 | unauthorized-tool-call | Compliant runs pass the contract | One run calls a forbidden tool | `agent check` exits 1, names the contract and run r2 |
 | cancelled-workload | Both tasks are seen running | Cancel the job | `cancel` exits 0; both task processes gone within 10 s; `wait` reports 2 cancelled and exits nonzero |
-| cancelled-workload-released-1.2.1 | Same, on released 1.2.1 | Same | Same |
 | duplicate-job-attempt | A different request id makes a new job | Submit twice with one request id | One job for the repeated id; 2 jobs in total |
 | invalid-artifact | The copied ledger verifies; a valid envelope is accepted | Flip a verdict past the append-only trigger, confirmed by re-reading; envelope with an unknown field | `verify` exits 1 naming the record; envelope refused (exit 2, unknown field) |
 | isolation-unavailable | The workload runs with bubblewrap available | bubblewrap made unusable **only inside a private mount namespace**, broker daemon started there | Broker exits 125, `launch_refused` for a required layer; workload did not run; host bubblewrap unchanged |
-| isolation-unavailable-computemesh | — | The same through ComputeMesh | MISSING: broker backend unmerged (PR #9) |
+| isolation-unavailable-computemesh | Run natively, the command leaves a trace outside its workspace. On a broker worker it runs sandboxed and leaves none. It runs again after bubblewrap is given back | bubblewrap taken from the **connected** broker worker, inside its private mount namespace, while a native worker is idle; a new broker worker started without bubblewrap | Before a broker worker joins, the job waits. Without bubblewrap it fails with `launch_refused` for a required layer, `wait` exits 2, no native trace, no outputs. The new worker refuses to start. Host bubblewrap unchanged |
 | holdout-quality | — | Weights other than the selected candidate's | `SELECTED_GGUF` must equal the pilot's pin **and** the lock file's digest, then pass the bar on the 120-item holdout |
 | cleanup | — | — | Every process the suite started has stopped, brokerd daemons included; all its ports are free |
 
@@ -39,13 +38,28 @@ Each run writes `results/run-manifest.json`. It contains:
 
 It is unsigned. It binds this run's results to its inputs by digest, so a reviewer can compare them with their own records.
 
-## Latest result
+## Results
 
-Run on 2026-12-19 with the binding gaps below closed: **10 PASS, 1 FAIL, 2 MISSING; exit 1.** The result is unchanged from 2026-12-18. See `results/acceptance.tsv` and `results/run-manifest.json`.
+Results of revision 2 are not kept in this repository, because the commit that holds this file is itself an input of the run. The implementing agent's self-test is recorded with the acceptance package, in `noetform-assurance` under `alpha-001-r2/proposed/SELF_TEST.md`.
 
-- **FAIL `cancelled-workload-released-1.2.1`:** released ComputeMesh 1.2.1 exits 0 from `wait` on a cancelled job. The alpha line (0a8c35c) exits 2. Both kill the task processes.
-- **MISSING `binding`:** no reviewer-held pins exist yet.
-- **MISSING `isolation-unavailable-computemesh`:** the ComputeMesh broker backend is unmerged.
+`results/` still holds the self-test of **revision 1** (2026-12-19). It does not describe this version.
+
+## Revision 2 (2026-12-27)
+
+An independent run of revision 1 on 2026-12-27 gave `NOT_ACCEPTED`: 11 PASS, 1 FAIL, 1 MISSING. Its `intelos` rebuild also did not match the pinned file. Changes to the suite since then:
+
+| Revision 1 | Revision 2 |
+|---|---|
+| `CMESH` was built from an unmerged branch (0a8c35c), and `CMESH_MAIN` was the released 1.2.1 | `CMESH` is the official ComputeMesh 1.6.1 release file, for every case |
+| `cancelled-workload-released-1.2.1` FAIL: `wait` exits 0 on a cancelled job | **Case removed**, because 1.2.1 is no longer part of the platform. The defect in 1.2.1 is real and stays on record in the lock file. ComputeMesh fixed it in 1.2.3. `cancelled-workload` makes the same checks, now on the release |
+| `isolation-unavailable-computemesh` always MISSING | **A real case**, against the released broker backend |
+
+Removing a required case is a contract change. It takes effect only if the owner approves it (`GOVERNANCE.md` rule 2 in `noetform-assurance`).
+
+The new case was checked against faults injected on purpose, and gave FAIL for each:
+- a broker that silently runs the command natively when isolation is refused;
+- a broker daemon left running outside the worker's namespace, where it would still have bubblewrap;
+- ComputeMesh 1.2.1, which has no broker backend. `cancelled-workload` also gives FAIL on it.
 
 ## Review of 2026-12-17 and what changed
 
@@ -58,7 +72,7 @@ Re-checking the suite also showed that **the 2026-12-17 `isolation-unavailable` 
 
 | Finding | Fix |
 |---|---|
-| A1 required cases could be omitted | `REQUIRED` list. Missing results become MISSING, and duplicates become FAIL. The 1.2.1 case is MISSING without `CMESH_MAIN` |
+| A1 required cases could be omitted | `REQUIRED` list. Missing results become MISSING, and duplicates become FAIL |
 | A2 any nonzero deploy exit accepted | Exit 1 and the specific `refused:` reason are required, after a control deploy that succeeds |
 | A3 policy case passed if the server was down | The control must serve HTTP 200 first. The refusal must be `serve` exiting 2 for the named change, with the port never bound |
 | A4 holdout did not check the selected digest | `SELECTED_GGUF` is compared with the pilot's pin and the lock file before evaluation |
@@ -84,8 +98,8 @@ System libraries (glibc, libstdc++, OpenSSL) are host-dependent and not pinned. 
 This suite and its results were written by the implementing agent. They are **self-tests**, not independent acceptance.
 
 The owner holds the authoritative pins and signs them. An independent reviewer runs the suite from a read-only checkout through the acceptance package in the owner-controlled `noetform-assurance` repository:
-- `alpha-001/REVIEWER_INSTRUCTIONS.md` gives the steps;
-- `alpha-001/tools/run_review.sh` checks the owner's signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
+- `alpha-001-r2/REVIEWER_INSTRUCTIONS.md` gives the steps;
+- `alpha-001-r2/tools/run_review.sh` checks the owner's signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
 
 Missing tools, failed checks, MISSING or FAIL cases and infrastructure errors all give `NOT_ACCEPTED`. Implementing agents do not edit that repository's pins, approved contracts or verdicts.
 

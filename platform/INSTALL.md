@@ -35,7 +35,7 @@ git -C computemesh checkout 0a8c35c && cargo build --release --manifest-path com
 git -C sandbox worktree add --detach ../sandbox-wt 1893840 && cargo build --locked --workspace --bins --manifest-path ../sandbox-wt/code/Cargo.toml
 ```
 
-To check the released ComputeMesh behaviour as well, build `v1.2.1` (4108eea) into a second binary.
+The acceptance suite (revision 2) does not use this build. It needs the official ComputeMesh 1.6.1 release file, whose digest is in `noetform.lock.yaml`.
 
 llama.cpp at `e1c548b6be9366e4186d13419877fcdf4cf3e9aa`:
 
@@ -109,9 +109,10 @@ Then run the steps, in this order:
 ## 6. Run the acceptance suite
 
 ```bash
-INTELOS=… CMESH=… CMESH_MAIN=… BROKER=/path/to/sandbox-wt/code/target/debug/broker PILOT_WS=$PWD/platform/pilot LLAMA_SERVER=… BASE_GGUF=… SELECTED_GGUF=… platform/acceptance/run_acceptance.sh
+INTELOS=… CMESH=… BROKER=/path/to/sandbox-wt/code/target/debug/broker PILOT_WS=$PWD/platform/pilot LLAMA_SERVER=… BASE_GGUF=… SELECTED_GGUF=… platform/acceptance/run_acceptance.sh
 ```
 
+- `CMESH` is the `cmesh` from the official 1.6.1 release. `BROKER` must not be under `/tmp`, which the sandbox hides.
 - It exits 1 unless every case passes. A component that is missing counts as a failure, not a skip.
 - Results go to `platform/acceptance/results/acceptance.tsv`.
 - Check the suite against `platform/acceptance/CONTRACTS.sha256` first.
