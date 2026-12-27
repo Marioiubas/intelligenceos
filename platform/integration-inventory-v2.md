@@ -1,7 +1,8 @@
 # Integration inventory v2
 
 **Written:** 2026-12-25, against IntelligenceOS `d6717c7`. **Updated** the same
-day, after PR 12 was merged (`2e02f52`).
+day, after PR 12 was merged (`2e02f52`), and on 2026-12-27 for CodeProof
+1.0.0-rc.10 and the state of PRs 15 and 17.
 **Machine-readable:** [`integration-inventory-v2.json`](integration-inventory-v2.json), checked by `tests/integration_inventory.rs`.
 
 This is an engineering inventory. It has no authority: it accepts nothing and
@@ -21,12 +22,12 @@ as the record of what the pilot used.
    NeuralSurgeon run whose status is not `ok`.
 3. **Studio showed any JSON as an AegisQ report.** Fixed too: it refuses
    another tool or `schema_version`, and says when a scan was incomplete.
-4. **`codeproof export intelos` can never pass our gate.** For a verification
-   report, CodeProof puts the SHA-256 of the report's canonical JSON in
-   `detail.binds.files`. IntelligenceOS hashes the file's bytes, as its
-   [spec](../docs/INTEGRATION_SPEC.md) says, so the record is stale as soon as
-   it is made. The gate stays closed, which is safe. The fix belongs in
-   CodeProof. `intelos ingest codeproof` is not affected.
+4. **`codeproof export intelos` could never pass our gate.** For a
+   verification report, CodeProof bound the SHA-256 of the report's canonical
+   JSON, not of the file's bytes as the [spec](../docs/INTEGRATION_SPEC.md)
+   says, so the record was stale at once. Fixed in CodeProof 1.0.0-rc.9.
+   Checked with 1.0.0-rc.10 (`2bcf0c0`): the gate exits 0 on a fresh export,
+   and 3 after the report is edited.
 5. **CI never tests a real ComputeMesh.** `evaluation_on_a_real_computemesh`
    prints "skipped" and counts as passed unless `INTELOS_ITEST_CMESH` is set,
    and CI does not set it. It passed here with 1.5.1.
@@ -56,7 +57,7 @@ developer runs, not independent acceptance evidence.
 |---|---|---|---|
 | ComputeMesh `computemesh.cli/v1` | `intelos mesh`, `eval --mesh` | Real binary: success, failure and two kinds of cancellation | inconclusive |
 | CodeProof report 0.4 to 0.8 | `ingest codeproof` | Real binary: report 0.8.3 passes, an edited one is inconclusive | inconclusive (**fixed**) |
-| CodeProof `export intelos` | `ingest envelope` | Real binary: accepted, but stale at once (finding 4) | refused |
+| CodeProof `export intelos` | `ingest envelope` | Real binary: passes the gate from 1.0.0-rc.9 on (finding 4) | refused |
 | NeuralSurgeon run format 1 | `ingest neuralsurgeon` | Real binary: a run with a known bug fails | inconclusive (**fixed**) |
 | Sandbox `broker.evidence/v1` and capabilities | `intelos sandbox` | Real binary: success, failure, timeout and refusals | refused |
 | Chronos `chronos.simulation-evidence/1` | `ingest envelope`, with its own verdict | Fixtures only: Chronos wrote them, but its writer is on an unmerged branch | inconclusive |
@@ -102,11 +103,10 @@ default branches, and both ran here against the real broker at `af65c4d`.
 PR 12, which both build on, is merged.
 
 1. **PR 15**: joint AegisQ, Sandbox and IntelligenceOS review of the authority
-   semantics. Refresh it first: it was copied from Sandbox `97bfe18`, and the
-   contract on Sandbox's main has changed since. Its CI failed at
-   `cargo fmt --check` on 2026-12-20, so its tests did not run there.
+   semantics. It was refreshed from Sandbox `126c2ca`; on 2026-12-27 it matched
+   Sandbox's main except for its own note on the source. Its CI passes.
 2. **PR 17**: its own text says not to merge it before IntelligenceOS reads the
-   campaign format. Its last CI run was cancelled.
+   campaign format. Its CI passes.
 
 ## Not tested
 

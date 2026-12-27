@@ -46,7 +46,7 @@
           "consumer": "src/evidence.rs (intelos ingest envelope)",
           "requires": null,
           "evidence": "real_binary",
-          "unsupported": ["a verification report cannot pass the gate: binds.files holds the digest of its canonical JSON, not of the file, so the record is stale at once", "check-proof is not run on an envelope"]
+          "unsupported": ["needs CodeProof 1.0.0-rc.9 or later: an export of a verification report by an older version is stale at once", "check-proof is not run on an envelope"]
         },
         {
           "schema": "gate decision 1.2.0",
@@ -126,7 +126,7 @@
           "consumer": null,
           "requires": "joint AegisQ, Sandbox and IntelligenceOS review",
           "evidence": "none",
-          "unsupported": ["the draft copy in intelligenceos PR 15 is older than the contract on Sandbox's main"]
+          "unsupported": ["draft copy in intelligenceos PR 15, not jointly reviewed"]
         }
       ]
     },
