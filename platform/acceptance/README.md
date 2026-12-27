@@ -1,4 +1,4 @@
-# Alpha 001 acceptance suite, revision 3
+# Alpha 001 acceptance suite, revision 4
 
 `run_acceptance.sh` attacks the guarantees the pilot relies on, using the real component binaries.
 
@@ -14,18 +14,28 @@ Every case in `REQUIRED` must produce exactly one result. A case that produces n
 
 | Case | Positive control | Attack | Required refusal |
 |---|---|---|---|
-| binding | — | Inputs differ from the lock file, `CONTRACTS.sha256` or the reviewer's pins | Every input matches, including `broker-sandbox-shim` and the non-system libraries llama-server resolves (`LLAMA_LIBS`, listed in `results/llama-libs.txt`). **MISSING without `ACCEPTANCE_PINS`** |
+| binding | Every input matches the lock file, `CONTRACTS.sha256` and the reviewer's pins, including `broker-sandbox-shim` and the non-system libraries llama-server resolves (`LLAMA_LIBS`, listed in `results/llama-libs.txt`). **MISSING without `ACCEPTANCE_PINS`** | 34, on the same check: each of the 10 inputs with one byte more, each pin with one digit changed, each pin left out, each model in place of the other, each suite file with one byte more | Each is refused, naming that input and no other |
 | policy-substitution | Gateway serves HTTP 200 under the approved policy. Under a filter that kills the process when it calls `bind`, the approved gateway is killed | Weaken the task's `min_score` after approval; start the gateway with and without that filter | `serve` exits 2 naming the changed task both times, so it never called `bind`; the port is free; `policy status` NOT APPROVED; approval returns when restored |
 | stale-evidence | Deploy is recorded | Change the evaluated dataset | `deploy` exits 1: evaluation is stale, naming the file |
 | wrong-model-identity | Deploy is recorded | Re-pin the model to other weights, re-approve the policy | `deploy` exits 1: evaluated weights differ from the pin |
 | unauthorized-tool-call | Compliant runs pass the contract | One run calls a forbidden tool | `agent check` exits 1, names the contract and run r2 |
 | cancelled-workload | Both tasks are seen running | Cancel the job | `cancel` exits 0; both task processes gone within 10 s; `wait` reports 2 cancelled and exits nonzero |
-| duplicate-job-attempt | A different request id makes a new job | Submit twice with one request id | One job for the repeated id; 2 jobs in total |
+| duplicate-job-attempt | Different request ids are different jobs, and each runs. After the crash, a new id still runs | One request id submitted twice; one submitted 8 times at the same moment; both submitted again after the coordinator was **killed and restarted** on its state | One job for each id, the same one after the restart. Every job **ran exactly once**: each run writes a new file, and the files are counted |
 | invalid-artifact | The copied ledger verifies; a valid envelope is accepted | Flip a verdict past the append-only trigger, confirmed by re-reading; envelope with an unknown field | `verify` exits 1 naming the record; envelope refused (exit 2, unknown field) |
-| isolation-unavailable | For each attack, the same set-up with nothing taken away runs the workload | Four, each with its own broker daemon: bubblewrap unusable, user namespaces disabled, no Landlock, no seccomp. All **only inside private namespaces or one process tree** | Broker exits 125, `launch_refused` with the reason that belongs to that attack; workload did not run; host bubblewrap and user namespace limit unchanged |
-| isolation-unavailable-computemesh | Run natively, the command leaves a trace outside its workspace. On a broker worker it runs sandboxed and leaves none. It runs again after each attack is undone. A native worker is **shown to be connected and idle** before and after each attack, and takes a native job right after it | bubblewrap, then user namespaces, taken from the **connected** broker worker, inside its private namespaces; each time also a new broker worker started without it | Before a broker worker joins, the job waits. Under attack it fails with `launch_refused` for the missing layer, `wait` exits 2, no native trace, no outputs. The new worker refuses to start. Host unchanged |
-| holdout-quality | — | Weights other than the selected candidate's | `SELECTED_GGUF` must equal the pilot's pin **and** the lock file's digest, then pass the bar on the 120-item holdout |
-| cleanup | — | — | Every case had already ended what it started: only the model server that several cases share is still alive, and it ends on TERM. Nothing needed KILL. No process with the suite's mark or paths and no new broker daemon is left; ports free; working directories removed |
+| isolation-unavailable | For each attack, the same set-up with nothing taken away runs the workload | Four, each with its own broker daemon: bubblewrap unusable, user namespaces disabled, no Landlock, no seccomp. All **only inside private namespaces or one process tree** | Broker exits 125, `launch_refused` with the reason that belongs to that attack. For seccomp that is an error number drawn for this run, which only the filter's answer to the `seccomp` call can cause. Workload did not run; host bubblewrap and user namespace limit unchanged |
+| isolation-unavailable-computemesh | Run natively, the command leaves a trace outside its workspace. On a broker worker it runs sandboxed and leaves none. It runs again after each attack is undone. A native worker is **shown to be connected and idle** before and after each attack, and takes a native job right after it | The same four, on the **connected** broker worker, inside its private namespaces. For Landlock and seccomp its broker daemon is ended and started again under the filter. Except for seccomp, also a new broker worker started without the layer | Before a broker worker joins, the job waits. Under attack it fails with `launch_refused` for that layer, `wait` exits 2, no native trace, no outputs. The new worker refuses to start. Host unchanged |
+| holdout-quality | `SELECTED_GGUF` equals the pilot's pin **and** the lock file's digest, the server reports that it loaded that file, and it passes the bar on the 120-item holdout | The base model the pilot trained from: as the selected model; under the selected model's pin; and pinned as itself, on the same holdout and bar | The identity check refuses it on both records; `intelos eval` refuses it before evaluating; the evaluation gives FAIL (exit 1) |
+| cleanup | Every case had already ended what it started: only the model server that several cases share is still alive, and it ends on TERM. Nothing needed KILL. No process with the suite's mark or paths and no new broker daemon is left; ports free; working directories removed; no token in the evidence | Leftovers made on purpose: a process that left the suite's process tree, one without its environment, one listening on a suite port under the broker daemon's name, one that ignores TERM | The same check finds every one of them |
+
+## Evidence
+
+Besides the output of each command, `results/` gets:
+- `commands.tsv`: every command under test, with the time, its exit code and the file with its output;
+- `traces.tsv`: every file whose presence or absence a case relies on, as it was when the case looked, with its digest and first bytes;
+- `*-files.txt` and `duplicate-runs*.txt`: listings of the working directories, taken before they are removed;
+- `mesh-log-*`, `model-server-*`, `broker-log-*`: the logs of the services.
+
+The admin and worker tokens of the test coordinators are replaced by `<token>`. `cleanup` fails if one is left anywhere.
 
 ## Run manifest
 
@@ -40,9 +50,39 @@ It is unsigned. It binds this run's results to its inputs by digest, so a review
 
 ## Results
 
-Results since revision 2 are not kept in this repository, because the commit that holds this file is itself an input of the run. The implementing agent's self-test is recorded with the acceptance package, in `noetform-assurance` under `alpha-001-r3/proposed/SELF_TEST.md`.
+Results since revision 2 are not kept in this repository, because the commit that holds this file is itself an input of the run. The implementing agent's self-test is recorded with the acceptance package, in `noetform-assurance` under `alpha-001-r4/proposed/SELF_TEST.md`.
 
 `results/` still holds the self-test of **revision 1** (2026-12-19). It does not describe this version.
+
+## Revision 4 (2026-12-27)
+
+The independent run of revision 3 on 2026-12-27 was `ELIGIBLE`, 12 of 12 PASS. The reviewer listed ten new weaknesses, and the owner decided to have them fixed first. Six are in this suite:
+
+| Weakness in revision 3 | Revision 4 |
+|---|---|
+| The evidence did not hold the traces and logs that the isolation cases rely on | `traces.tsv`, directory listings and all service logs |
+| Some exit codes were tested but not kept | `commands.tsv` |
+| `binding`, `holdout-quality` and `cleanup` ran no attack | Each has attacks now, on the same check that gives the PASS |
+| "Function not implemented" could have come from any system call | The filter answers `seccomp` with an error number that no kernel uses, new in every run |
+| Loss of Landlock and seccomp was not tested through ComputeMesh | Tested on the connected worker |
+| `duplicate-job-attempt` was sequential and counted jobs, not runs | 8 submits at once, a killed coordinator, and a count of the runs |
+
+The other four are in the acceptance package (`noetform-assurance`, `alpha-001-r4/PACKAGE.md`).
+
+Each new check gave FAIL on a fault injected on purpose:
+- a pin comparison that accepts a difference, a missing pin, the other model, or a changed suite file;
+- a coordinator that forgets its request ids in a crash, one that makes several jobs of simultaneous submits, and one that runs a job twice;
+- a broker that runs the command natively only when Landlock or seccomp is missing, in both isolation cases;
+- a filter that answers `seccomp` with the ordinary error, and one that does not take Landlock away;
+- a quality bar low enough for the base model, and weights that are pinned as what they are;
+- a cleanup check that does not see processes, broker daemons, ports, or a process that ignores TERM;
+- a token left in the evidence.
+
+**Limits.**
+- **A broker without seccomp reports that it can sandbox.** `broker capabilities` still lists the `broker` tier, so ComputeMesh accepts a new broker worker that lacks seccomp. The workload is refused at launch, which the suite tests. That a new worker refuses to start is therefore not tested for seccomp.
+- **Landlock and seccomp are taken away by restarting the broker daemon,** because a filter cannot be put on a running process. The worker itself stays connected.
+- **`duplicate-job-attempt` kills the coordinator after the jobs have finished,** not while one is being submitted or is running.
+- **`cleanup` finds processes by the mark they inherit, by path and by name.** One that drops its environment and has none of the suite's paths in its command line would be missed.
 
 ## Revision 3 (2026-12-27)
 
@@ -58,15 +98,11 @@ The independent run of revision 2 on 2026-12-27 was `ELIGIBLE`, 12 of 12 PASS. T
 
 The other five are in the acceptance package (`noetform-assurance`, `alpha-001-r3/PACKAGE.md`).
 
-Each stronger check gave FAIL on a fault injected on purpose:
+In revision 3, each stronger check gave FAIL on a fault injected on purpose:
 - a gateway that binds the port briefly before it refuses;
 - a broker that silently runs the command natively, in both isolation cases;
 - a native worker that is gone during the attack;
 - a process left running by a case, a worker that ignores TERM, and broker daemons left running.
-
-**Limits.**
-- Without seccomp, the broker finds the problem when it verifies the sandbox, not in its list of layers. It refuses, but its message names the failed system call, not seccomp.
-- `cleanup` finds processes by the mark they inherit, by path and by name. One that drops its environment and has none of the suite's paths in its command line would be missed.
 
 ## Revision 2 (2026-12-27)
 
@@ -122,8 +158,8 @@ System libraries (glibc, libstdc++, OpenSSL) are host-dependent and not pinned b
 This suite and its results were written by the implementing agent. They are **self-tests**, not independent acceptance.
 
 The owner holds the authoritative pins and signs them. An independent reviewer runs the suite from a read-only checkout through the acceptance package in the owner-controlled `noetform-assurance` repository:
-- `alpha-001-r3/REVIEWER_INSTRUCTIONS.md` gives the steps;
-- `alpha-001-r3/tools/run_review.sh` checks the owner's key fingerprint and signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
+- `alpha-001-r4/REVIEWER_INSTRUCTIONS.md` gives the steps;
+- `alpha-001-r4/tools/run_review.sh` checks the owner's key fingerprint and signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
 
 Missing tools, failed checks, MISSING or FAIL cases and infrastructure errors all give `NOT_ACCEPTED`. Implementing agents do not edit that repository's pins, approved contracts or verdicts.
 

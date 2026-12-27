@@ -15,6 +15,14 @@ The pilot ran end to end with real binaries and a real open-weight model, and mo
 
 Evidence is in `pilot/results/` and `acceptance/results/`. The ledger chain verifies at 25 records (head `e0e15099…`). Deviations from the pre-registered plan are in `pilot/results/DEVIATIONS.md`.
 
+## Update, 2026-12-27: revision 3 was `ELIGIBLE`, revision 4 fixes the new weaknesses found
+
+- **Independent run of revision 3: `ELIGIBLE`.** All 12 required cases PASS and all four cross-checks MATCH, against owner-signed pins. The reviewer was again a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
+- **The reviewer listed ten new weaknesses** in the suite and the package. None changed that result.
+- **The owner's decision:** fix them before accepting.
+- **Revision 4 fixes them.** It changes the suite and the signed tools, so it needs new signed pins and a new independent run. See `acceptance/README.md`.
+- **The verdict stays NOT ACCEPTED** until the owner records one. No human security or cryptographic review has been done, and no physical workers were used.
+
 ## Update, 2026-12-27: revision 2 was `ELIGIBLE`, revision 3 fixes the weaknesses found
 
 - **Independent run of revision 2: `ELIGIBLE`.** All 12 required cases PASS and all four cross-checks MATCH, against owner-signed pins. The reviewer was a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
