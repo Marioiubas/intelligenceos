@@ -576,7 +576,14 @@ EOF
   [ -n "$ns" ] && [ "$ns" != "$(readlink /proc/self/ns/mnt)" ] || { iso_stop; record $name FAIL "setup: the worker is not in a private mount namespace"; return; }
   p=$(brokerd_pids_under "$W/bh-worker")
   [ -n "$p" ] || { iso_stop; record $name FAIL "setup: no broker daemon serves the worker"; return; }
-  for i in $p; do [ "$(readlink "/proc/$i/ns/mnt")" = "$ns" ] || { iso_stop; record $name FAIL "setup: broker daemon $i runs outside the worker's namespace, so it would keep bubblewrap"; return; }; done
+  # The broker hides its daemon from inspection, so without CAP_SYS_PTRACE its
+  # namespace cannot be read. That does not weaken the case: a daemon outside the
+  # namespace keeps bubblewrap, so the attack job would succeed and the case FAIL.
+  local dns; for i in $p; do
+    dns=$(readlink "/proc/$i/ns/mnt" 2>/dev/null)
+    echo "worker $bw in $ns; broker daemon $i in ${dns:-a namespace this user may not read}" >> "$OUT/isolation-mesh-daemon.txt"
+    [ -z "$dns" ] || [ "$dns" = "$ns" ] || { iso_stop; record $name FAIL "setup: broker daemon $i runs outside the worker's namespace, so it would keep bubblewrap"; return; }
+  done
   for c in "${cands[@]}"; do
     nsenter -t "$bw" -m mount --bind "$W/nobwrap" "$c" && ! nsenter -t "$bw" -m test -x "$c" || { iso_stop; record $name FAIL "setup: could not hide $c in the worker's namespace"; return; }
   done

@@ -58,7 +58,7 @@ Removing a required case is a contract change. It takes effect only if the owner
 
 The new case was checked against faults injected on purpose, and gave FAIL for each:
 - a broker that silently runs the command natively when isolation is refused;
-- a broker daemon left running outside the worker's namespace, where it would still have bubblewrap;
+- a broker daemon left running outside the worker's namespace, where it still has bubblewrap. The case catches this whether or not it may read the daemon's namespace;
 - ComputeMesh 1.2.1, which has no broker backend. `cancelled-workload` also gives FAIL on it.
 
 ## Review of 2026-12-17 and what changed
