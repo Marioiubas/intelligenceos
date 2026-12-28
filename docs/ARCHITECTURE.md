@@ -52,7 +52,7 @@ It does **not** detect, on its own:
 - the newest records being dropped;
 - the whole chain being rewritten from the tampered record onward.
 
-Both need the head hash kept outside the file. `verify` prints it; phase 2 signs it.
+Both need the head hash kept outside the file. `verify` prints it, and `verify --expect-head HASH` exits 1 unless the intact chain still holds the record with that hash, so it also works after the ledger has grown. Nothing signs or stores the hash for you; phase 2 signs it.
 
 ## 3. Adapters
 

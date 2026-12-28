@@ -1,4 +1,4 @@
-# Alpha 001 acceptance suite, revision 4
+# Alpha 001 acceptance suite, revision 5
 
 `run_acceptance.sh` attacks the guarantees the pilot relies on, using the real component binaries.
 
@@ -10,28 +10,34 @@
 
 Every case in `REQUIRED` must produce exactly one result. A case that produces none is recorded as MISSING. A second result for the same case turns it into a FAIL. The suite exits 0 only if every required case is PASS.
 
+## Who runs as whom
+
+The suite needs root, for private mounts and namespaces. The programs under test do not get it: they run as an ordinary user (`games`, or `RUN_AS`) without capabilities, and can write only in their own working directories. They cannot change the suite, the inputs, the pins or the evidence. `binding` checks that first (`privileges.txt`).
+
 ## Cases
 
 | Case | Positive control | Attack | Required refusal |
 |---|---|---|---|
-| binding | Every input matches the lock file, `CONTRACTS.sha256` and the reviewer's pins, including `broker-sandbox-shim` and the non-system libraries llama-server resolves (`LLAMA_LIBS`, listed in `results/llama-libs.txt`). **MISSING without `ACCEPTANCE_PINS`** | 34, on the same check: each of the 10 inputs with one byte more, each pin with one digit changed, each pin left out, each model in place of the other, each suite file with one byte more | Each is refused, naming that input and no other |
+| binding | Every input matches the lock file, `CONTRACTS.sha256` and the reviewer's pins, including `broker-sandbox-shim` and the non-system libraries llama-server resolves (`LLAMA_LIBS`, listed in `results/llama-libs.txt`). The user for the programs under test cannot write to any of them. **MISSING without `ACCEPTANCE_PINS`** | 34, on the same check: each of the 10 inputs with one byte more, each pin with one digit changed, each pin left out, each model in place of the other, each suite file with one byte more | Each is refused, naming that input and no other |
 | policy-substitution | Gateway serves HTTP 200 under the approved policy. Under a filter that kills the process when it calls `bind`, the approved gateway is killed | Weaken the task's `min_score` after approval; start the gateway with and without that filter | `serve` exits 2 naming the changed task both times, so it never called `bind`; the port is free; `policy status` NOT APPROVED; approval returns when restored |
-| stale-evidence | Deploy is recorded | Change the evaluated dataset | `deploy` exits 1: evaluation is stale, naming the file |
-| wrong-model-identity | Deploy is recorded | Re-pin the model to other weights, re-approve the policy | `deploy` exits 1: evaluated weights differ from the pin |
-| unauthorized-tool-call | Compliant runs pass the contract | One run calls a forbidden tool | `agent check` exits 1, names the contract and run r2 |
-| cancelled-workload | Both tasks are seen running | Cancel the job | `cancel` exits 0; both task processes gone within 10 s; `wait` reports 2 cancelled and exits nonzero |
-| duplicate-job-attempt | Different request ids are different jobs, and each runs. After the crash, a new id still runs | One request id submitted twice; one submitted 8 times at the same moment; both submitted again after the coordinator was **killed and restarted** on its state | One job for each id, the same one after the restart. Every job **ran exactly once**: each run writes a new file, and the files are counted |
-| invalid-artifact | The copied ledger verifies; a valid envelope is accepted | Flip a verdict past the append-only trigger, confirmed by re-reading; envelope with an unknown field | `verify` exits 1 naming the record; envelope refused (exit 2, unknown field) |
+| stale-evidence | The deploy is recorded before the attacks, and again when all are undone | 10, one at a time: the dataset with a line more, with another answer, gone, or pinned to another digest; the task's bar, sample size, fields, metric, token limit or prompt changed. Where the policy covers the change, it is approved again | `deploy` exits 1 each time: evaluation is stale, measured another dataset, or was made under another definition of the task. Nothing is deployed |
+| wrong-model-identity | As above | The **real weights of the other model**: put in place of the file under an unchanged pin; and with the pin and the approved policy moved along with them | `deploy` exits 1: the file does not match its pin; evaluated weights differ from the pin |
+| unauthorized-tool-call | Compliant runs pass the contract and the gate. **Live:** with no rule against it, the refund call reaches the tool server | Recorded runs: one calls a forbidden tool; the agent's configuration or its runs change after the check. **Live:** the same client calls through the Sandbox broker when the refund is denied by name, when it is not on the list of allowed tools, when nobody has approved the server, and when the server changed after approval | `agent check` exits 1 and names the contract and run r2; the gate calls the old result stale. Live: the call is refused with `mcp_tool_not_allowed`, `mcp_manifest_unapproved` or `mcp_manifest_changed`. The server's own list of calls shows that the refund never arrived, while the permitted lookup did |
+| cancelled-workload | Both tasks and their children are seen running, and ignore TERM | Cancel the job | `cancel` exits 0; every process of the tasks' process groups is gone within 10 s; `wait` reports 2 cancelled and exits nonzero |
+| duplicate-job-attempt | Different request ids are different jobs, and each runs. After the crashes, a new id still runs | One id submitted twice; three ids submitted 8 times each at the same moment; **three crashes** of the coordinator, each while 8 submits with one id are on their way, the first also while a job runs; every old id again afterwards | One job for each id, whichever submit got an answer. A job that had finished before a crash **ran exactly once**: each run writes new files, and they are counted. For jobs that a crash may have hit, the number of starts is reported, not judged (see Limits) |
+| invalid-artifact | The copied ledger verifies; a valid envelope is accepted | Flip a verdict past the append-only trigger, confirmed by re-reading; **rewrite the whole chain** after the flip; **remove the newest records**; envelope with an unknown field | `verify` exits 1 naming the record. The rewritten and the shortened chain pass a plain `verify`, and `verify --expect-head` with the head kept from before refuses both. Envelope refused (exit 2, unknown field) |
 | isolation-unavailable | For each attack, the same set-up with nothing taken away runs the workload | Four, each with its own broker daemon: bubblewrap unusable, user namespaces disabled, no Landlock, no seccomp. All **only inside private namespaces or one process tree** | Broker exits 125, `launch_refused` with the reason that belongs to that attack. For seccomp that is an error number drawn for this run, which only the filter's answer to the `seccomp` call can cause. Workload did not run; host bubblewrap and user namespace limit unchanged |
 | isolation-unavailable-computemesh | Run natively, the command leaves a trace outside its workspace. On a broker worker it runs sandboxed and leaves none. It runs again after each attack is undone. A native worker is **shown to be connected and idle** before and after each attack, and takes a native job right after it | The same four, on the **connected** broker worker, inside its private namespaces. For Landlock and seccomp its broker daemon is ended and started again under the filter. Except for seccomp, also a new broker worker started without the layer | Before a broker worker joins, the job waits. Under attack it fails with `launch_refused` for that layer, `wait` exits 2, no native trace, no outputs. The new worker refuses to start. Host unchanged |
-| holdout-quality | `SELECTED_GGUF` equals the pilot's pin **and** the lock file's digest, the server reports that it loaded that file, and it passes the bar on the 120-item holdout | The base model the pilot trained from: as the selected model; under the selected model's pin; and pinned as itself, on the same holdout and bar | The identity check refuses it on both records; `intelos eval` refuses it before evaluating; the evaluation gives FAIL (exit 1) |
+| holdout-quality | `SELECTED_GGUF` equals the pilot's pin **and** the lock file's digest, the server reports that it loaded that file, and it passes the bar on the 120-item holdout. The holdout file equals the manifest **in this repository**. The score is computed again from the saved answers by separate code | The base model the pilot trained from: as the selected model; under the selected model's pin; and pinned as itself, on the same holdout and bar | The identity check refuses it on both records; `intelos eval` refuses it before evaluating; the evaluation gives FAIL (exit 1) |
 | cleanup | Every case had already ended what it started: only the model server that several cases share is still alive, and it ends on TERM. Nothing needed KILL. No process with the suite's mark or paths and no new broker daemon is left; ports free; working directories removed; no token in the evidence | Leftovers made on purpose: a process that left the suite's process tree, one without its environment, one listening on a suite port under the broker daemon's name, one that ignores TERM | The same check finds every one of them |
 
 ## Evidence
 
 Besides the output of each command, `results/` gets:
-- `commands.tsv`: every command under test, with the time, its exit code and the file with its output;
+- `commands.tsv`: every command under test, with the time, its exit code, the file with its output, and that file's digest at the time. `cleanup` compares the digests again;
 - `traces.tsv`: every file whose presence or absence a case relies on, as it was when the case looked, with its digest and first bytes;
+- `holdout-*-answers.jsonl`: each holdout question with the expected and the given answer, so anyone can compute the score;
+- `tool-*`: the requests, replies, policies and audit records of the live tool calls;
 - `*-files.txt` and `duplicate-runs*.txt`: listings of the working directories, taken before they are removed;
 - `mesh-log-*`, `model-server-*`, `broker-log-*`: the logs of the services.
 
@@ -50,9 +56,49 @@ It is unsigned. It binds this run's results to its inputs by digest, so a review
 
 ## Results
 
-Results since revision 2 are not kept in this repository, because the commit that holds this file is itself an input of the run. The implementing agent's self-test is recorded with the acceptance package, in `noetform-assurance` under `alpha-001-r4/proposed/SELF_TEST.md`.
+Results since revision 2 are not kept in this repository, because the commit that holds this file is itself an input of the run. The implementing agent's self-test is recorded with the acceptance package, in `noetform-assurance` under `alpha-001-r5/proposed/SELF_TEST.md`.
 
 `results/` still holds the self-test of **revision 1** (2026-12-19). It does not describe this version.
+
+## Revision 5 (2026-12-28)
+
+The independent run of revision 4 on 2026-12-28 was `ELIGIBLE`, 12 of 12 PASS. The reviewer listed 18 weaknesses, and the owner decided to have them fixed first. Nine are in this suite:
+
+| Weakness in revision 4 | Revision 5 |
+|---|---|
+| Programs under test ran as root beside the evidence and the scripts | They run as an ordinary user. Each output is digested when it is written and compared at the end |
+| `unauthorized-tool-call` checked hand-written runs only | Also live, through the Sandbox broker |
+| `invalid-artifact` tried only a careless forgery | A rewritten and a shortened chain as well, against a head kept from before |
+| `stale-evidence` changed only the dataset | 10 changes, to the dataset and to every part of the task |
+| `wrong-model-identity` used a made-up pin | The other model's real weights |
+| `cancelled-workload` cancelled only `sleep` | Trees of processes that ignore TERM |
+| `duplicate-job-attempt` had one burst, and a crash with nothing going on | 3 bursts, and 3 crashes with submits on their way and a job running |
+| The holdout answers were not in the evidence | They are, and the score is computed from them again |
+| The holdout was compared only with a manifest in the same archive | Compared with the manifest in this repository |
+
+**Two were gaps in `intelos` itself, not only in the tests.** Until this revision:
+- an evaluation still counted after the task's bar, prompt or other settings had changed and the changed policy was approved. `intelos` now records the task's definition with each evaluation and compares it before a deploy or promotion;
+- `deploy` did not read the weights file again, so swapped weights were noticed only when something else loaded them. Deploy, promote and rollback now check it.
+
+New too: `intelos verify --expect-head` and `intelos eval --answers`.
+
+The other weaknesses are in the acceptance package (`noetform-assurance`, `alpha-001-r5/PACKAGE.md`).
+
+Each new check gave FAIL on a fault injected on purpose:
+- the `intelos` of revision 4, in `stale-evidence` and `wrong-model-identity`; one that ignores `--expect-head`; one whose saved answers do not give the reported score;
+- a broker policy without the rule, a tool server that did not change, and an agent whose configuration did not change;
+- a cancel that only sends TERM, and a `wait` that reports success for a cancelled job;
+- a coordinator that forgets its request ids in a crash, one that makes several jobs of simultaneous submits, one that runs a job twice, and one that starts a finished job again after a crash;
+- programs under test that keep capabilities, or can write to the evidence or the suite's directory; an output changed after it was written;
+- a holdout that does not match the manifest in the repository.
+
+**Limits.**
+- **A rewritten or shortened ledger is found only with a head kept somewhere else.** Without `--expect-head`, `verify` cannot tell, because anyone who can write the file can compute the hashes. The records are not signed.
+- **The live client is a script with a fixed list of calls.** No language model takes part. The case shows what the broker enforces, not how an agent behaves.
+- **That client sends its requests from a file.** With an interactive pipe, `broker mcp connect` gave the first reply and then nothing more in the implementing agent's tries. The cause is not known. It fails closed: no call went through.
+- **A process that leaves its process group with `setsid` survives a cancel.** ComputeMesh documents this. The case reports how many did, and does not judge it.
+- **A job that was running when the coordinator died can run again.** ComputeMesh runs a job at least once. Only jobs that had finished are required to have run exactly once.
+- **Evaluations recorded before 2026-12-28** do not hold the system prompt and the token limit, so a change of those two is not noticed for them.
 
 ## Revision 4 (2026-12-27)
 
@@ -81,7 +127,7 @@ Each new check gave FAIL on a fault injected on purpose:
 **Limits.**
 - **A broker without seccomp reports that it can sandbox.** `broker capabilities` still lists the `broker` tier, so ComputeMesh accepts a new broker worker that lacks seccomp. The workload is refused at launch, which the suite tests. That a new worker refuses to start is therefore not tested for seccomp.
 - **Landlock and seccomp are taken away by restarting the broker daemon,** because a filter cannot be put on a running process. The worker itself stays connected.
-- **`duplicate-job-attempt` kills the coordinator after the jobs have finished,** not while one is being submitted or is running.
+- **`duplicate-job-attempt` kills the coordinator after the jobs have finished,** not while one is being submitted or is running. Revision 5 changes this.
 - **`cleanup` finds processes by the mark they inherit, by path and by name.** One that drops its environment and has none of the suite's paths in its command line would be missed.
 
 ## Revision 3 (2026-12-27)
@@ -158,8 +204,8 @@ System libraries (glibc, libstdc++, OpenSSL) are host-dependent and not pinned b
 This suite and its results were written by the implementing agent. They are **self-tests**, not independent acceptance.
 
 The owner holds the authoritative pins and signs them. An independent reviewer runs the suite from a read-only checkout through the acceptance package in the owner-controlled `noetform-assurance` repository:
-- `alpha-001-r4/REVIEWER_INSTRUCTIONS.md` gives the steps;
-- `alpha-001-r4/tools/run_review.sh` checks the owner's key fingerprint and signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
+- `alpha-001-r5/REVIEWER_INSTRUCTIONS.md` gives the steps;
+- `alpha-001-r5/tools/run_review.sh` checks the owner's key fingerprint and signature and every digest before it runs this suite with `ACCEPTANCE_PINS`.
 
 Missing tools, failed checks, MISSING or FAIL cases and infrastructure errors all give `NOT_ACCEPTED`. Implementing agents do not edit that repository's pins, approved contracts or verdicts.
 

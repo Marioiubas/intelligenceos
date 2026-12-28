@@ -45,9 +45,13 @@ pub fn eval(
     model: &str,
     concurrency: usize,
     limit: Option<usize>,
+    answers: Option<&std::path::Path>,
     as_json: bool,
 ) -> Result<i32> {
     let cfg = &ws.config;
+    if let Some(p) = answers.filter(|p| p.exists()) {
+        bail!("--answers {}: the file exists already", p.display());
+    }
     let t = cfg
         .task(task)
         .with_context(|| format!("unknown task {task:?} (declare it in [[tasks]])"))?;
@@ -83,6 +87,9 @@ pub fn eval(
         &ds,
         &eval::Options { concurrency, limit },
     ))?;
+    if let Some(p) = answers {
+        eval::write_answers(p, &ds, &outcome.results)?;
+    }
     let mut ledger = ws.open_ledger()?;
     let mut record = outcome.record;
     record.detail["policy"] = policy_detail(&policy::check(
@@ -814,13 +821,17 @@ pub fn promote(
             "{candidate} is not significantly better than {incumbent} (needs more wins than losses and p < {alpha})"
         ));
     }
+    let weights = match control::check_weights(ws, candidate) {
+        Ok(w) => w,
+        Err(e) => return refuse(format!("{e:#}")),
+    };
     let a = ledger.append(deployment_record(
         alias,
         candidate,
         Some(task),
         json!({"evaluation_seq": cand_seq, "policy": policy_detail(&pol),
                "previous": {"model": incumbent, "seq": current.seq},
-               "training": training,
+               "training": training, "weights_sha256": weights,
                "promotion": {"incumbent_evaluation_seq": inc_eval.seq, "comparison": cmp}}),
     ))?;
     if !as_json {

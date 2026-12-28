@@ -40,6 +40,11 @@ pub struct EvalSummary {
     pub usd_per_request: Option<f64>,
     pub p50_latency_ms: Option<f64>,
     pub model_sha256: Option<String>,
+    /// The dataset it measured on.
+    pub dataset_sha256: Option<String>,
+    /// What the task's definition was then (`eval::recorded_definition`).
+    #[serde(skip)]
+    pub definition: Value,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -89,6 +94,11 @@ impl Evidence {
                     .pointer("/model/sha256")
                     .and_then(Value::as_str)
                     .map(str::to_string),
+                dataset_sha256: detail
+                    .pointer("/dataset/sha256")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                definition: crate::eval::recorded_definition(&detail),
             };
             // Several sources may evaluate the same pair; the newest wins.
             let key = (task.to_string(), model.to_string());
@@ -257,12 +267,36 @@ pub fn route(cfg: &Config, ev: &Evidence, req: &Request) -> Result<Decision, Bad
             (Some(t), None) if policy.require_evaluation => {
                 reasons.push(format!("no evaluation of {name} on task {t}"));
             }
-            (Some(_), Some(e)) if policy.require_evaluation => {
+            (Some(t), Some(e)) if policy.require_evaluation => {
                 if e.status != Status::Pass {
                     reasons.push(match &e.stale {
                         Some(why) => format!("evaluation #{} is stale: {why}", e.seq),
                         None => format!("evaluation #{} is {}", e.seq, e.status.as_str()),
                     });
+                }
+                // The verdict holds for the task as it was defined then. A
+                // changed bar, metric, prompt or dataset needs a new evaluation.
+                if let Some(spec) = cfg.task(t) {
+                    let changed = crate::eval::definition_changes(spec, &e.definition);
+                    if !changed.is_empty() {
+                        reasons.push(format!(
+                            "evaluation #{} was made under another definition of task {t} (changed: {})",
+                            e.seq,
+                            changed.join(", ")
+                        ));
+                    }
+                    if let (Some(pinned), Some(measured)) =
+                        (&spec.dataset_sha256, &e.dataset_sha256)
+                    {
+                        if !pinned.eq_ignore_ascii_case(measured) {
+                            reasons.push(format!(
+                                "evaluation #{} measured another dataset ({}…), task {t} pins {}…",
+                                e.seq,
+                                &measured[..12.min(measured.len())],
+                                &pinned[..12.min(pinned.len())]
+                            ));
+                        }
+                    }
                 }
                 if let (Some(pinned), Some(evaluated)) = (&m.sha256, &e.model_sha256) {
                     if !pinned.eq_ignore_ascii_case(evaluated) {
@@ -388,6 +422,8 @@ mod tests {
             usd_per_request: Some(usd),
             p50_latency_ms: Some(100.0),
             model_sha256: None,
+            dataset_sha256: None,
+            definition: Value::Null,
         }
     }
 

@@ -262,7 +262,7 @@ JSON-RPC 2.0 over stdio, one message per line. Protocol versions 2025-06-18, 202
 - Each record is hash-chained:
   - `hash = SHA-256({"v":1,"prev_hash","recorded_at","source","subject","kind","status","title","payload_sha256","detail":<canonical JSON>})`
   - The first record's `prev_hash` is 64 zeros.
-- `intelos verify` detects edited, removed or reordered records. It does not, on its own, detect truncation or a full rewrite: keep the printed head hash somewhere else.
+- `intelos verify` detects edited, removed or reordered records. It does not, on its own, detect truncation or a full rewrite: keep the printed head hash somewhere else and check against it with `--expect-head`.
 - `recorded_at` is the ingest time (RFC 3339 UTC, seconds). Put the tool's own timestamp in `detail.generated_at`.
 
 ## 10. Versioning and compatibility

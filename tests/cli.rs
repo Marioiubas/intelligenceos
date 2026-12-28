@@ -1186,6 +1186,80 @@ fn verify_detects_tampering() {
     assert!(stdout(&out).contains("TAMPERED"), "{}", stdout(&out));
 }
 
+/// `verify` alone cannot see a chain that was rewritten from the change on, or
+/// one that lost its newest records. With a head kept elsewhere it can.
+#[test]
+fn verify_against_a_kept_head_detects_a_rewritten_or_truncated_chain() {
+    let ws = Ws::new();
+    let add = |title: &str| {
+        let o = ws.run(&[
+            "record",
+            "--source",
+            "manual",
+            "--subject",
+            "s",
+            "--kind",
+            "k",
+            "--status",
+            "fail",
+            "--title",
+            title,
+        ]);
+        assert!(o.status.success());
+    };
+    let head = || {
+        let o = ws.run(&["verify"]);
+        assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+        let out = stdout(&o);
+        out.lines()
+            .find_map(|l| l.strip_prefix("head: "))
+            .unwrap()
+            .to_string()
+    };
+    add("one");
+    let middle = head();
+    add("two");
+    let kept = head();
+    // A head from before is still there after the ledger grew.
+    add("three");
+    for h in [&middle, &kept, &kept.to_uppercase()] {
+        assert_eq!(
+            ws.run(&["verify", "--expect-head", h]).status.code(),
+            Some(0)
+        );
+    }
+    let bad = |h: &str| {
+        let o = ws.run(&["verify", "--expect-head", h]);
+        assert_eq!(o.status.code(), Some(1), "{}", stdout(&o));
+        assert!(
+            stdout(&o).contains("no record has the expected head"),
+            "{}",
+            stdout(&o)
+        );
+    };
+    // Dropping the newest records leaves a valid chain.
+    let db = rusqlite::Connection::open(ws.path().join(".intelos/ledger.db")).unwrap();
+    db.execute_batch("DROP TRIGGER records_no_delete; DELETE FROM records WHERE seq > 1;")
+        .unwrap();
+    drop(db);
+    assert_eq!(head(), middle);
+    bad(&kept);
+    assert_eq!(
+        ws.run(&["verify", "--expect-head", &middle]).status.code(),
+        Some(0)
+    );
+    // So does writing other records in their place.
+    add("two, rewritten");
+    head();
+    bad(&kept);
+    for h in ["abc", &"0".repeat(64)] {
+        assert_eq!(
+            ws.run(&["verify", "--expect-head", h]).status.code(),
+            Some(2)
+        );
+    }
+}
+
 /// Drive the MCP server over stdio like an agent would.
 fn mcp(ws: &Ws, flags: &[&str], requests: &[Value]) -> Vec<Value> {
     let mut child = ws

@@ -9,7 +9,8 @@
 //! What this does **not** protect against: someone with write access to the
 //! file who rewrites the whole chain from the point they changed, or who drops
 //! the newest records. Detecting that needs the head hash stored somewhere
-//! else (a signed checkpoint, a commit); `intelos verify` prints it for that.
+//! else (a signed checkpoint, a commit): `intelos verify` prints it for that, and
+//! `intelos verify --expect-head HASH` checks the ledger against it.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -281,6 +282,17 @@ impl Ledger {
             head: expected_prev,
             error: None,
         })
+    }
+
+    /// Whether a record with this hash is in the ledger. Together with
+    /// [`verify`](Self::verify) and a head hash kept elsewhere this shows that
+    /// nothing up to that record was rewritten or dropped.
+    pub fn has_hash(&self, hash: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row("SELECT 1 FROM records WHERE hash = ?1", [hash], |_| Ok(()))
+            .optional()?
+            .is_some())
     }
 
     /// Raw connection, for tests that need to simulate tampering.

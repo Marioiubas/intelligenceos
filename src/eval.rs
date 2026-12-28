@@ -206,6 +206,10 @@ pub struct ItemResult {
     pub latency_ms: u64,
     pub prompt_tokens: Option<u64>,
     pub completion_tokens: Option<u64>,
+    /// The model's answer, for `eval --answers`. Never in the ledger, and
+    /// never sent by a `--mesh` worker.
+    #[serde(skip)]
+    pub output: Option<String>,
 }
 
 pub struct Options {
@@ -243,6 +247,83 @@ pub async fn run(
     summarize(task, model, provider, dataset, results, extra)
 }
 
+/// What an evaluation's verdict depends on in the task's definition. It is
+/// recorded with the evaluation, and the router counts the evaluation only
+/// while the task still says the same.
+pub fn task_definition(task: &TaskSpec) -> Value {
+    json!({
+        "metric": task.metric.as_str(),
+        "fields": task.fields,
+        "min_score": task.min_score,
+        "min_samples": task.min_samples,
+        "confidence": task.confidence,
+        "max_tokens": task.max_tokens,
+        "system_sha256": sha256_hex(task.system.as_deref().unwrap_or("").as_bytes()),
+    })
+}
+
+/// The definition an evaluation record was made under. Records from before
+/// `task_definition` existed hold only part of it: not the system prompt and
+/// not `max_tokens`.
+pub fn recorded_definition(detail: &Value) -> Value {
+    if let Some(d) = detail.get("task_definition") {
+        return d.clone();
+    }
+    let mut out = serde_json::Map::new();
+    for (key, ptr) in [
+        ("metric", "/metric/name"),
+        ("fields", "/metric/fields"),
+        ("min_score", "/threshold/min_score"),
+        ("min_samples", "/threshold/min_samples"),
+        ("confidence", "/result/ci/confidence"),
+    ] {
+        if let Some(v) = detail.pointer(ptr) {
+            out.insert(key.into(), v.clone());
+        }
+    }
+    Value::Object(out)
+}
+
+/// The parts of the task's definition that differ from what was recorded.
+pub fn definition_changes(task: &TaskSpec, recorded: &Value) -> Vec<String> {
+    let now = task_definition(task);
+    recorded
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(k, v)| now.get(k.as_str()).is_some_and(|n| n != *v))
+        .map(|(k, _)| k.trim_end_matches("_sha256").to_string())
+        .collect()
+}
+
+/// Write each item's expected answer, the model's answer and its score, one
+/// JSON object per line. Refuses to replace a file.
+pub fn write_answers(
+    path: &std::path::Path,
+    dataset: &Dataset,
+    results: &[ItemResult],
+) -> Result<()> {
+    use std::io::Write;
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .with_context(|| format!("creating {}", path.display()))?;
+    let mut w = std::io::BufWriter::new(file);
+    for r in results {
+        let item = dataset
+            .items
+            .iter()
+            .find(|i| i.id == r.id)
+            .with_context(|| format!("no dataset item {:?}", r.id))?;
+        let line = json!({"id": r.id, "input": item.input, "expected": item.expected,
+                          "output": r.output, "correct": r.correct, "error": r.error});
+        writeln!(w, "{line}")?;
+    }
+    w.flush()?;
+    Ok(())
+}
+
 /// Ask the provider about each item and score the answers.
 pub async fn run_items(
     task: &TaskSpec,
@@ -275,9 +356,10 @@ pub async fn run_items(
         match res {
             Ok(v) => {
                 let (pt, ct) = usage(&v);
-                let correct = completion_text(&v)
-                    .map(|out| score(task.metric, &task.fields, out, &item.expected))
-                    .unwrap_or(false);
+                let output = completion_text(&v).map(str::to_string);
+                let correct = output
+                    .as_deref()
+                    .is_some_and(|out| score(task.metric, &task.fields, out, &item.expected));
                 ItemResult {
                     id: item.id.clone(),
                     correct,
@@ -285,6 +367,7 @@ pub async fn run_items(
                     latency_ms,
                     prompt_tokens: pt,
                     completion_tokens: ct,
+                    output,
                 }
             }
             Err(e) => ItemResult {
@@ -294,6 +377,7 @@ pub async fn run_items(
                 latency_ms,
                 prompt_tokens: None,
                 completion_tokens: None,
+                output: None,
             },
         }
     }))
@@ -413,6 +497,7 @@ pub fn summarize(
             "first_error": first_error,
         },
         "threshold": {"min_score": task.min_score, "min_samples": task.min_samples},
+        "task_definition": task_definition(task),
         "cost": {"usd_per_request": usd_per_request, "p50_latency_ms": p50},
         "binds": {"files": {abs_dataset.display().to_string(): dataset.sha256}},
         "limitations": limitations,

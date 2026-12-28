@@ -239,15 +239,15 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos gate [-r SOURCE[/SUBJECT]]...` | Exit 0 pass, 1 fail, 3 inconclusive; without `-r`, operational evidence only |
 | `intelos log [--source] [--subject] [--status] [-n 20]` | Records, newest first |
 | `intelos show <SEQ>` | One record with full detail and hashes |
-| `intelos verify` | Recompute the hash chain; exit 1 on tampering |
+| `intelos verify [--expect-head SHA256]` | Recompute the hash chain; exit 1 on tampering. With a head hash that an earlier `verify` printed and that was kept elsewhere, also exit 1 if the chain was rewritten or its newest records were dropped |
 | `intelos models [--hash]` | Registered models, weight pins and evaluation status |
-| `intelos eval --task T --model M [-j 4] [--limit N] [--mesh --shards N [--worker-bin ship|installed]]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh |
+| `intelos eval --task T --model M [-j 4] [--limit N] [--answers FILE] [--mesh --shards N [--worker-bin ship|installed]]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh. `--answers` also writes every item's expected and actual answer to a new file, so the score can be recomputed; that file holds the dataset's content |
 | `intelos policy status` / `approve --by NAME [--key K]` / `keygen PREFIX` | Show, approve or sign the routing policy |
 | `intelos train --task T --base M --as NAME --data F -- <command>` | Run a fine-tune and record it with its lineage |
 | `intelos promote ALIAS --candidate M --task T [--alpha 0.05]` | Move an alias to a candidate only if it is significantly better on the same items |
 | `intelos route [--task T] [--class C] [--model M]` | Explain which model a request would go to, and why the others were rejected |
 | `intelos serve [--listen ADDR] [--policy-key PUB]` | OpenAI-compatible gateway; refuses an unapproved policy |
-| `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases |
+| `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases. The evaluation must be of the pinned weights, on the pinned dataset, under the task's current definition; weights that are on this machine are hashed again |
 | `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost, per day |
 | `intelos agent check NAME --traces runs.jsonl` | Check an agent's recorded runs against its `[[agents]]` contracts (forbidden or allowed tools, step limit, approval before a tool, output fields) and record `agent_contract` evidence |
 | `intelos api [--listen ADDR]` | Control-plane HTTP API for Noetform Studio: reads, plus deploy and rollback with the CLI's checks. Writes need `$INTELOS_API_TOKEN` ([docs/CONTROL_API.md](docs/CONTROL_API.md)) |

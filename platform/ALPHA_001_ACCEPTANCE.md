@@ -15,6 +15,14 @@ The pilot ran end to end with real binaries and a real open-weight model, and mo
 
 Evidence is in `pilot/results/` and `acceptance/results/`. The ledger chain verifies at 25 records (head `e0e15099…`). Deviations from the pre-registered plan are in `pilot/results/DEVIATIONS.md`.
 
+## Update, 2026-12-28: revision 4 was `ELIGIBLE`, revision 5 fixes the weaknesses found
+
+- **Independent run of revision 4: `ELIGIBLE`.** All 12 required cases PASS and all five cross-checks MATCH, against owner-signed pins. The reviewer was again a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
+- **The reviewer listed 18 weaknesses,** two of them already disclosed. None is known to have changed that result.
+- **The owner's decision:** fix them before deciding.
+- **Revision 5 fixes 15 and discloses 3** that this repository cannot fix. Two were real gaps in `intelos`: an evaluation still counted after the task's bar or prompt changed, and `deploy` did not check the weights file again. See `acceptance/README.md`.
+- **It needs new signed pins and a new independent run.** The verdict stays NOT ACCEPTED until the owner records one. No human security or cryptographic review has been done, and no physical workers were used.
+
 ## Update, 2026-12-27: revision 3 was `ELIGIBLE`, revision 4 fixes the new weaknesses found
 
 - **Independent run of revision 3: `ELIGIBLE`.** All 12 required cases PASS and all four cross-checks MATCH, against owner-signed pins. The reviewer was again a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
