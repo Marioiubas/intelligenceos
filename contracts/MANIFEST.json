@@ -268,6 +268,67 @@
           }
         }
       }
+    },
+    {
+      "id": "chronos.campaign/2",
+      "status": "draft",
+      "note": "No consumer yet: nothing in IntelligenceOS reads this format. Merge only when something does.",
+      "owner": "chronos",
+      "owner_repository": "Marioiubas/chronos",
+      "semantics": [
+        "contracts/chronos/campaign/2/README.md",
+        "contracts/chronos/campaign/1/README.md",
+        "Chronos docs/05-decisions/0074-commit-names-of-64-digits.md"
+      ],
+      "schema": "contracts/chronos/campaign/2/campaign.schema.json",
+      "extends": {},
+      "consumer": null,
+      "posture_group": null,
+      "producer": {
+        "command": "written by hand; read by chronos campaign FILE OBSERVATIONS DIR",
+        "fixtures_from": "version 1's valid fixture with only its schema field changed; no real file with 64 digits exists yet"
+      },
+      "files": {
+        "contracts/chronos/campaign/2/campaign.schema.json": "a32772e1f5338ec7cd3d6a7f913854583a32fefb9a4f20bd77ce5ad23c9668f6",
+        "contracts/chronos/campaign/2/README.md": "54acefc0343952d97b712b43043e06d88a7b397dcdca5ab6a9072b308395a16b"
+      },
+      "fixtures": {
+        "valid": {
+          "contracts/chronos/campaign/2/fixtures/valid/computemesh-1.3.0-services.json": "749d93a12d9a7b407e18318447aa08a63604389524a305de1081c6cf62ba6fc0"
+        },
+        "invalid": {
+          "contracts/chronos/campaign/2/fixtures/invalid/accepts-a-release.json": {
+            "sha256": "fc3573146537fd0ffea960c43f6aa77ddd8e967a541db311e7e75394d0f87e87",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "accepts is \"ComputeMesh 1.3.0\", but it can only be \"nothing\""
+          },
+          "contracts/chronos/campaign/2/fixtures/invalid/harness-revision-of-65-digits.json": {
+            "sha256": "343751b2d98fc8ce16e42766dfa1b4a8ed7f40619137a7ae12223e93aa60ef90",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "revision in harness is not 40 or 64 lowercase hex digits"
+          },
+          "contracts/chronos/campaign/2/fixtures/invalid/revision-in-capitals.json": {
+            "sha256": "4f6a0bb99dbd3ef2de93c2c9b2efc23af142279595768ead0cea0168068a449f",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "revision in target is not 40 or 64 lowercase hex digits"
+          },
+          "contracts/chronos/campaign/2/fixtures/invalid/revision-of-50-digits.json": {
+            "sha256": "d7500a52a2349d64ff827ebcecb5229af1f6dea6ba14878546c5d312cf846139",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "revision in target is not 40 or 64 lowercase hex digits"
+          },
+          "contracts/chronos/campaign/2/fixtures/invalid/version-1.json": {
+            "sha256": "829d4b82208d6678f0f2b8359238915d8ae803067d54e764831936e567b5d2e0",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "schema is not chronos-campaign/2"
+          }
+        }
+      }
     }
   ]
 }

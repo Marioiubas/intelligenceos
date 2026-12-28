@@ -8,6 +8,7 @@ semantic documentation, an owner, and SHA-256 pins.
 |---|---|---|---|
 | [`chronos.simulation-evidence/1`](chronos/simulation-evidence/1/README.md) | Chronos | `src/contracts.rs` | simulation |
 | [`chronos.campaign/1`](chronos/campaign/1/README.md) (**draft**) | Chronos | none yet | none |
+| [`chronos.campaign/2`](chronos/campaign/2/README.md) (**draft**) | Chronos | none yet | none |
 
 A draft is a proposal. Nothing reads it, and it should not be merged before something does.
 
