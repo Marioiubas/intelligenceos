@@ -89,6 +89,21 @@ fn the_schema_judges_each_fixture_as_stated() {
     }
 }
 
+/// The first campaign of a program whose repository names commits with 64 digits. It accepts nothing.
+#[test]
+fn a_real_campaign_with_64_digits_is_valid_here_and_not_in_version_1() {
+    let path = "contracts/chronos/campaign/2/fixtures/valid/neuralsurgeon-run-6f4e202.json";
+    let mut campaign = read(path);
+    for owner in ["target", "harness"] {
+        assert_eq!(campaign[owner]["revision"].as_str().unwrap().len(), 64);
+    }
+    assert_eq!(campaign["accepts"], "nothing");
+    assert_eq!(campaign["pins"], "research");
+    assert_eq!(campaign["written"]["when"], "before any run");
+    campaign["schema"] = "chronos-campaign/1".into();
+    assert!(!validator("chronos.campaign/1").is_valid(&campaign));
+}
+
 #[test]
 fn a_commits_name_has_40_or_64_lowercase_digits_and_version_1_takes_40_alone() {
     let (one, two) = (validator("chronos.campaign/1"), validator(ID));
