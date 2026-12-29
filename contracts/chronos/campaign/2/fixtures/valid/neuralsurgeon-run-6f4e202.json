@@ -705,7 +705,7 @@
     "binary_sha256 is the digest of the source files as they were run, and archive_sha256 that of the archive they came from.",
     "A run that is inconclusive stays, and makes the campaign incomplete.",
     "The pin is 6f4e202, before any of the repairs. The campaign says nothing about a later version, which has a campaign of its own.",
-    "The model of this commit is wrong in three places, and no scenario comes to one of them: a training that starts on a full disk, a late error, and two programs that write into one open file.",
+    "The model of this commit is wrong in three places, and no scenario comes to one of them: a training that starts on a full disk, a late error, and two programs that write into one open file. In a fourth, on a full disk, the real program stops at tensors.json before it comes to meta.json; no prediction depends on that.",
     "In the scenarios with a full disk a tick is a millisecond, so that a training writes no heartbeat after its first."
   ]
 }
