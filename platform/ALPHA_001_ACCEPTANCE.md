@@ -1,6 +1,27 @@
 # Alpha 001 acceptance
 
-**Verdict: NOT ACCEPTED.**
+**Verdict: ACCEPTED by the owner on 2026-12-31, for revision 6 of the acceptance package only.** This file reports that decision. The authoritative record is the owner's verdict in the private `noetform-assurance` repository (`alpha-001-r6/verdicts/2026-12-31.md`).
+
+## Update, 2026-12-31: revision 6 was `ELIGIBLE`, and the owner accepted it
+
+- **Independent run of revision 6: `ELIGIBLE`.** All 12 required cases PASS and all five cross-checks MATCH, against owner-signed pins, with no failed attempts. The reviewer was a separate session of the same kind of AI agent as the implementer, and the implementer wrote its task text.
+- **The acceptance covers one build:** `intelos` at `a480c2bc…` with the other artifacts pinned for revision 6. A later commit, including this one, is not covered.
+- **No human security or cryptographic review was done.** The owner waived both for Alpha 001 only.
+- **The owner accepted these known limits:**
+  - Everything ran on one machine, with synthetic data. No two physical machines were used.
+  - A job hit by a coordinator crash can be started twice.
+  - A process that leaves its process group can survive a cancel.
+  - Without seccomp, the refusal by a new broker worker is not tested.
+- **The reviewer listed six new weaknesses of the package,** and the owner accepted them as known issues. The verdict has the full list. These concern what the run shows:
+  - `duplicate-job-attempt` miscounts coordinator crashes, and could pass without any.
+  - The `LLAMA_LIBS` attacks change a list of digests, not a library.
+  - The `base-gguf` check went through a proxy that re-signs TLS, so it does not prove by itself where the file came from.
+  - Some Docker settings are recorded but not judged.
+- **What an acceptance does not say:** that the software is free of faults, or that it is ready for production.
+
+## The first assessment: NOT ACCEPTED (2026-12-17 to 2026-12-19)
+
+This is the original assessment, kept as it was written. The updates say what has changed since.
 
 The pilot ran end to end with real binaries and a real open-weight model, and most gates behaved as designed. Alpha 001 cannot be accepted, for five reasons:
 
@@ -138,6 +159,14 @@ The harness was also checked against faults injected on purpose, with output kep
 - **The wrong LoRA passed as `SELECTED_GGUF`:** `holdout-quality` FAIL and `binding` FAIL.
 
 ## What would be needed to accept
+
+This list is from the first assessment. On 2026-12-31:
+
+- Item 1 is done, for revision 6.
+- Item 2 is done differently: since revision 2 the package uses a released ComputeMesh with the broker backend.
+- Item 3 is not done. The owner accepted it as a known limit.
+- Item 4 did not arise, because no AegisQ capability is in the path. AegisQ's own review gates still apply.
+- Item 5 is done for this repository: its CI runs again.
 
 1. The owner verifies and signs the pins. The independent reviewer then runs `run_review.sh` from the `noetform-assurance` package and reports `ELIGIBLE`, with its evidence. The current required cases include one known FAIL and one known MISSING (both covered by item 2 below), so an independent run today is expected to report `NOT_ACCEPTED`.
 2. ComputeMesh: either fix the cancelled-job exit code in a release or lock the alpha line as released, after review. Then merge the broker backend so the MISSING case can run.

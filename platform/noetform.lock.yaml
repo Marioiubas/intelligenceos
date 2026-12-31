@@ -24,8 +24,9 @@ revision: 6          # 1: 2026-12-17 to 2026-12-19 (intelligenceos d31db280); in
                      # 3: 2026-12-27 (intelligenceos a52dc162); independently run 2026-12-27, ELIGIBLE
                      # 4: 2026-12-27 (intelligenceos 1a6f3e2c); independently run 2026-12-28, ELIGIBLE
                      # 5: 2026-12-28 (intelligenceos f07b1282); independently run 2026-12-31, NOT_ACCEPTED
+                     # 6: 2026-12-31 (intelligenceos a480c2bc); independently run 2026-12-31, ELIGIBLE; accepted by the owner 2026-12-31
 written: 2026-12-31
-status: not-accepted   # see ALPHA_001_ACCEPTANCE.md: independent acceptance is outstanding
+status: accepted   # by the owner, revision 6 only, as pinned at intelligenceos a480c2bc; see ALPHA_001_ACCEPTANCE.md for the limits
 
 components:
   intelligenceos:
@@ -35,7 +36,7 @@ components:
     default_branch: claude/sharp-ritchie-udj99b
     default_commit: 209ae9fa5ff3c442b82ed1c0ed72d6d4bc505f85d23f33e1a994f5f63a733af0   # revisions 2 to 6 are based on it
     alpha_branch: claude/busy-rubin-p01pxq   # revisions 2 to 6 of the acceptance suite, unmerged when written
-    alpha_commit: self   # the commit that contains this file
+    alpha_commit: self   # the commit that contains this file; for the accepted revision 6 that is a480c2bc
     released: false      # no tags exist
     binary: intelos
 

@@ -1,16 +1,15 @@
 # Noetform platform status: Alpha 001
 
-**Written:** 2026-12-17.
+**Written:** 2026-12-17. The verdict and the "Independent acceptance" blocker were updated on 2026-12-31. The rest describes the state in the week it was written.
 **Revisions:** pinned in [`noetform.lock.yaml`](noetform.lock.yaml).
 **Integration contracts:** [`NOETFORM_INTEGRATION_MATRIX.md`](NOETFORM_INTEGRATION_MATRIX.md).
 **Pilot and acceptance results:** [`ALPHA_001_ACCEPTANCE.md`](ALPHA_001_ACCEPTANCE.md).
 
-**Verdict: Alpha 001 is not accepted.**
-- The pilot ran end to end on one host with a real model.
-- Two things are outstanding:
-  - Independent acceptance: someone other than the implementing agent has to hold the acceptance contracts and keys.
-  - Two-machine placement.
-- Several integrations exist only on unmerged branches.
+**Verdict: the owner accepted Alpha 001 on 2026-12-31, for revision 6 of the acceptance package only.**
+- An independent run against owner-signed pins reported `ELIGIBLE` the same day. The reviewer was a separate session of the same kind of AI agent as the implementer.
+- No human security or cryptographic review was done. The owner waived both for this release only.
+- Everything ran on one host with synthetic data. Placement on two machines is still not demonstrated.
+- Details and known limits are in [`ALPHA_001_ACCEPTANCE.md`](ALPHA_001_ACCEPTANCE.md).
 
 ## How this was established
 
@@ -89,7 +88,7 @@ These ran in this campaign. Details and logs are in `ALPHA_001_ACCEPTANCE.md` an
 |---|---|---|
 | No two physical workers or GPU in this campaign | Placement across machines and GPU serving are not demonstrated. Everything ran on one host | The owner provides two machines (ROADMAP next #3) |
 | GitHub billing block on hosted runners | Chronos, AegisQ Perf/Fuzz and IntelligenceOS PR #7 have no CI. The Chronos Rust port has never been CI-verified | The account owner |
-| Independent acceptance | The acceptance suite and its results come from the implementing agent. They are self-tests until someone else reviews `acceptance/` and holds the signing keys | The owner or a reviewer they name |
+| Independent acceptance | **Cleared on 2026-12-31** for revision 6: owner-signed pins, an independent run, and the owner's verdict. The results in `acceptance/results/` are still self-tests | Done |
 | AegisQ human reviews (P0a, P0b, G-CRYPTO, G-SEC) | Nothing review-gated is used. The gateway has no DLP or pseudonymisation | Named human reviewers; an agent must not record these |
 | Unmerged integrations | ComputeMesh `--json`/services (PR #8) and broker backend (PR #9, conflicting), CodeProof brokered execution (PR #35), IntelligenceOS Sandbox import (PR #7) and agent contracts (PR #8) | Review and merge by the owner |
 

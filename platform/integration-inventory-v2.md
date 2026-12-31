@@ -6,7 +6,9 @@ day, after PR 12 was merged (`2e02f52`), and on 2026-12-27 for CodeProof
 **Machine-readable:** [`integration-inventory-v2.json`](integration-inventory-v2.json), checked by `tests/integration_inventory.rs`.
 
 This is an engineering inventory. It has no authority: it accepts nothing and
-changes no pin, contract or verdict. Alpha 001 is still **not accepted**. Its
+changes no pin, contract or verdict. When this was written Alpha 001 was not
+accepted. The owner accepted its revision 6 on 2026-12-31
+([details](ALPHA_001_ACCEPTANCE.md)). Its
 [lock](noetform.lock.yaml) and [matrix](NOETFORM_INTEGRATION_MATRIX.md) stay
 as the record of what the pilot used.
 
