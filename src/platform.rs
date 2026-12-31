@@ -466,6 +466,12 @@ pub fn usage(ws: &Workspace, since: Option<String>, as_json: bool) -> Result<i32
         );
     };
     line("decision", &report["by_decision"]);
+    if let Some(n) = report["without_outcome"].as_u64().filter(|n| *n > 0) {
+        println!(
+            "  GAP        {n} request(s) with a recorded decision and no outcome: sent or about to be,\n             \
+             the answer, tokens and cost are unknown (or still running)"
+        );
+    }
     line("location", &report["by_location"]);
     line("class", &report["by_class"]);
     line("model", &report["by_model"]);

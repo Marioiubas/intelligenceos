@@ -40,13 +40,13 @@ Scope: `intelos serve`, `intelos api`, `intelos eval`, `intelos deploy`, and the
 
 ## When the ledger fails
 
-The gateway **refuses rather than serves without a record**. An audit trail with silent gaps cannot show what was sent where, which is what it is for.
+The gateway **refuses rather than serves without a record**, by decision of the owner (2026-12-31). An audit trail with silent gaps cannot show what was sent where, which is what it is for.
 
-- For each request that a model may serve, a `routing_decision` record (class, task, model, location) is written first, then the request is sent, then an `inference` record with the outcome follows. Both have the same `request_id`. A refusal has only the `inference` record.
-- The price is availability: with a full disk or a locked or damaged ledger, the gateway answers 503 until the ledger works again. It then resumes by itself. Each routed request also costs a second small write.
-- If only the *second* write fails, the client still gets the answer. The decision is in the ledger; its outcome is not. A `routing_decision` without an `inference` record of the same `request_id` means: sent, or about to be sent, outcome unknown. The same is left behind when the gateway is killed or the client goes away while the model answers. `intelos usage` counts `inference` records only.
-- A *refusal* that cannot be recorded is still a refusal.
-- `GET /healthz` says `"status": "degraded"` and which of `ledger.read` and `ledger.write` fails. `ledger.unwritten_records` counts the records lost since the gateway started. The HTTP status stays 200 (the process is alive), so monitor the `status` field. `ledger.write` is what the last request saw.
+- For each request that a model may serve, a `routing_decision` record (class, task, model, location) is written first, then the request is sent, then an `inference` record with the outcome (status, tokens, latency) follows. If the first write fails, nothing is sent to the model. Both have the same `request_id`. A refusal has only the `inference` record.
+- **A full disk stops the gateway.** That is the price: with a full disk, or a locked or damaged ledger, it answers 503 until the ledger works again. Monitor free space. It then resumes by itself. Each routed request also costs a second small write.
+- If only the *second* write fails, the client still gets the answer. The decision is in the ledger; its outcome is not. A `routing_decision` without an `inference` record of the same `request_id` means: sent, or about to be sent, outcome unknown. The same is left behind when the gateway is killed or the client goes away while the model answers. `intelos usage` counts each request once, and shows these as `without_outcome` (`outcome_unknown` in `by_decision`); a request that is still running is among them.
+- A request that the policy refuses stays refused, also if that refusal cannot be recorded.
+- `GET /healthz` says `"status": "degraded"` and which of `ledger.read` and `ledger.write` fails. `ledger.unwritten` counts the records lost since the gateway started: `decisions` (not sent), `refusals`, and `outcomes` (sent and answered, outcome not recorded). The HTTP status stays 200 (the process is alive), so monitor the `status` field. `ledger.write` is what the last request saw.
 
 ## What it does not guarantee
 

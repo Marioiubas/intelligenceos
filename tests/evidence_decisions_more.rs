@@ -182,9 +182,15 @@ fn the_decision_is_recorded_before_the_request_is_sent() {
     assert_eq!(id(&decided[0]), id(&done[0]));
     let all = serde_json::to_string(&(&decided, &done)).unwrap();
     assert!(!all.contains("number 7"), "no content: {all}");
+    let o = &done[0].record.detail;
+    assert_eq!(o["upstream_status"], 200);
+    assert!(o["latency_ms"].is_u64() && o.get("completion_tokens").is_some());
     // One request, although it has two records.
     let usage: Value = serde_json::from_str(&ws.ok(&["usage", "--format", "json"])).unwrap();
-    assert_eq!(usage["requests"], 1);
+    assert_eq!(
+        (&usage["requests"], &usage["without_outcome"]),
+        (&json!(1), &json!(0))
+    );
 }
 
 #[test]
@@ -206,7 +212,8 @@ fn nothing_is_sent_that_cannot_be_recorded() {
     let h = ws.http(&g, "/healthz", None).1;
     assert_eq!(h["status"], "degraded", "{h}");
     assert_eq!(h["ledger"]["write"], "failing");
-    assert_eq!(h["ledger"]["unwritten_records"], 1);
+    let unwritten = json!({"decisions": 1, "refusals": 0, "outcomes": 0});
+    assert_eq!(h["ledger"]["unwritten"], unwritten);
     // It serves again as soon as the ledger can be written.
     ws.sql("DROP TRIGGER full");
     assert_eq!(ws.ask(&g).0, 200);
@@ -215,7 +222,66 @@ fn nothing_is_sent_that_cannot_be_recorded() {
         (&h["status"], &h["ledger"]["write"]),
         (&json!("ok"), &json!("ok"))
     );
-    assert_eq!(h["ledger"]["unwritten_records"], 1, "the gap stays visible");
+    assert_eq!(h["ledger"]["unwritten"], unwritten, "the count stays");
+}
+
+#[test]
+fn an_answer_whose_outcome_cannot_be_recorded_is_returned_and_shows_as_a_gap() {
+    let ws = Ws::new(&["a"]);
+    ws.pass("a");
+    ws.deploy("a");
+    let g = ws.start("serve");
+    assert_eq!(ws.ask(&g).0, 200);
+    ws.sql(
+        "CREATE TRIGGER full BEFORE INSERT ON records WHEN NEW.kind = 'inference'
+         BEGIN SELECT RAISE(ABORT, 'no space'); END",
+    );
+    let (code, v) = ws.ask(&g);
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["choices"][0]["message"]["content"], "7");
+    let streamed = json!({"model": "x", "stream": true,
+        "messages": [{"role": "user", "content": "number 7"}]});
+    assert_eq!(
+        ws.http(&g, "/v1/chat/completions", Some(streamed)).0,
+        200,
+        "a stream too"
+    );
+    assert_eq!(ws.sent.load(Ordering::SeqCst), 3);
+    let h = ws.http(&g, "/healthz", None).1;
+    assert_eq!(h["status"], "degraded");
+    let unwritten = json!({"decisions": 0, "refusals": 0, "outcomes": 2});
+    assert_eq!(h["ledger"]["unwritten"], unwritten);
+    // Three requests with four records: each counts once.
+    let usage: Value = serde_json::from_str(&ws.ok(&["usage", "--format", "json"])).unwrap();
+    assert_eq!(usage["requests"], 3);
+    assert_eq!(usage["without_outcome"], 2);
+    assert_eq!(
+        usage["by_decision"],
+        json!({"routed": 1, "outcome_unknown": 2})
+    );
+    assert_eq!(usage["by_day"][0]["requests"], 3);
+    let text = ws.ok(&["usage"]);
+    assert!(text.contains("GAP        2 request(s)"), "{text}");
+}
+
+#[test]
+fn a_refusal_stays_a_refusal_when_it_cannot_be_recorded() {
+    let ws = Ws::new(&["a", "b"]);
+    ws.pass("a");
+    let g = ws.start("serve");
+    ws.sql(
+        "CREATE TRIGGER full BEFORE INSERT ON records BEGIN SELECT RAISE(ABORT, 'no space'); END",
+    );
+    // Nobody evaluated b.
+    let body = json!({"model": "b", "intelos": {"task": "t"},
+        "messages": [{"role": "user", "content": "number 7"}]});
+    let (code, v) = ws.http(&g, "/v1/chat/completions", Some(body));
+    assert_eq!((code, &v["error"]["type"]), (403, &json!("policy_denied")));
+    assert_eq!(ws.sent.load(Ordering::SeqCst), 0);
+    let h = ws.http(&g, "/healthz", None).1;
+    assert_eq!(h["status"], "degraded");
+    let unwritten = json!({"decisions": 0, "refusals": 1, "outcomes": 0});
+    assert_eq!(h["ledger"]["unwritten"], unwritten);
 }
 
 #[test]

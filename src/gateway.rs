@@ -66,8 +66,18 @@ pub struct Gateway {
     unreadable: AtomicBool,
     /// The last attempt to write an audit record failed.
     unwritable: AtomicBool,
-    /// Audit records that could not be written since the start.
-    unwritten: AtomicU64,
+    unwritten: Unwritten,
+}
+
+/// Audit records that could not be written since the start.
+#[derive(Default)]
+struct Unwritten {
+    /// The request was not sent.
+    decisions: AtomicU64,
+    /// The request was refused all the same.
+    refusals: AtomicU64,
+    /// The request was sent and answered; only its decision is recorded.
+    outcomes: AtomicU64,
 }
 
 pub struct Options {
@@ -112,7 +122,7 @@ impl Gateway {
             policy,
             unreadable: AtomicBool::new(false),
             unwritable: AtomicBool::new(false),
-            unwritten: AtomicU64::new(0),
+            unwritten: Unwritten::default(),
             ws,
         }))
     }
@@ -188,6 +198,11 @@ impl Gateway {
             .as_str()
             .unwrap_or_default()
             .to_string();
+        let lost = match (kind, detail["decision"].as_str()) {
+            (DECISION_KIND, _) => &self.unwritten.decisions,
+            (_, Some("refused")) => &self.unwritten.refusals,
+            _ => &self.unwritten.outcomes,
+        };
         let rec = NewRecord {
             source: crate::eval::SOURCE.into(),
             subject,
@@ -201,10 +216,11 @@ impl Gateway {
         let res =
             tokio::task::spawn_blocking(move || ledger.lock().expect("ledger lock").append(rec))
                 .await;
-        let written = matches!(res, Ok(Ok(_)));
+        // A duplicate is an older record: this one was not written.
+        let written = matches!(&res, Ok(Ok(a)) if !a.duplicate);
         self.unwritable.store(!written, Ordering::Relaxed);
         if !written {
-            self.unwritten.fetch_add(1, Ordering::Relaxed);
+            lost.fetch_add(1, Ordering::Relaxed);
             eprintln!("intelos gateway: AUDIT WRITE FAILED: {res:?}");
         }
         written
@@ -275,6 +291,7 @@ async fn healthz(State(gw): State<Arc<Gateway>>) -> Json<Value> {
             "ok"
         }
     };
+    let lost = |n: &AtomicU64| n.load(Ordering::Relaxed);
     let (read, write) = (state(&gw.unreadable), state(&gw.unwritable));
     let status = if (read, write) == ("ok", "ok") {
         "ok"
@@ -285,7 +302,9 @@ async fn healthz(State(gw): State<Arc<Gateway>>) -> Json<Value> {
         json!({"status": status, "policy_sha256": gw.policy.policy_sha256,
                 "policy_approval_seq": gw.policy.approval_seq,
                 "ledger": {"read": read, "write": write,
-                           "unwritten_records": gw.unwritten.load(Ordering::Relaxed)}}),
+                           "unwritten": {"decisions": lost(&gw.unwritten.decisions),
+                                         "refusals": lost(&gw.unwritten.refusals),
+                                         "outcomes": lost(&gw.unwritten.outcomes)}}}),
     )
 }
 

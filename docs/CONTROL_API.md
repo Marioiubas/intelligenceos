@@ -52,6 +52,8 @@ The token is compared in constant time. It is a single operator credential, not 
 
 `owned` counts routed requests that ran on owned hardware. `usd` excludes requests with unknown token usage.
 
+Each request counts once in `requests`. `without_outcome` counts those with a recorded decision and no recorded outcome (also `outcome_unknown` in `by_decision`): sent or about to be sent, or still running ([THREAT_MODEL.md](THREAT_MODEL.md), "When the ledger fails"). They are in `requests` of `by_day`, but not in `routed`, `by_model`, `by_location` or the cost.
+
 ### Writes
 
 | Method and path | Body | Same rules as |

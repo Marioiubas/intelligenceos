@@ -12,7 +12,7 @@
 //! So the decision is checked again at the moment it is recorded
 //! ([`record_decision`]): if newer evidence has arrived, it is made anew.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 
 use anyhow::{bail, Context, Result};
@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 
 use crate::eval;
 use crate::evidence::{sha256_hex, validate_name, NewRecord, Status};
-use crate::gateway::AUDIT_KIND;
+use crate::gateway::{AUDIT_KIND, DECISION_KIND};
 use crate::ledger::{Appended, Ledger, Query};
 use crate::policy;
 use crate::posture;
@@ -647,12 +647,30 @@ struct Day {
 /// decision, location, class and model, the owned share, cost, and the same
 /// per UTC day in `by_day`.
 pub fn usage_report(ledger: &Ledger, cutoff: Option<SystemTime>) -> Result<Value> {
-    let rows = ledger.query(&Query {
-        source: Some(eval::SOURCE.into()),
-        kind: Some(AUDIT_KIND.into()),
-        limit: Some(1_000_000),
-        ..Default::default()
-    })?;
+    let of_kind = |kind: &str| {
+        ledger.query(&Query {
+            source: Some(eval::SOURCE.into()),
+            kind: Some(kind.into()),
+            limit: Some(1_000_000),
+            ..Default::default()
+        })
+    };
+    // A routed request has a decision, written before it was sent, and then an
+    // outcome of the same request_id. The outcome counts; the decision counts
+    // only when there is none. Decisions are read first: an outcome written
+    // meanwhile is then found.
+    let decisions = of_kind(DECISION_KIND)?;
+    let mut rows = of_kind(AUDIT_KIND)?;
+    let finished: BTreeSet<String> = rows
+        .iter()
+        .filter_map(|r| r.record.detail["request_id"].as_str())
+        .map(str::to_string)
+        .collect();
+    rows.extend(decisions.into_iter().filter(|r| {
+        let id = r.record.detail["request_id"].as_str();
+        !id.is_some_and(|id| finished.contains(id))
+    }));
+    let mut without_outcome = 0u64;
     let mut total = 0u64;
     let mut by_decision: BTreeMap<String, u64> = BTreeMap::new();
     let mut by_location: BTreeMap<String, u64> = BTreeMap::new();
@@ -670,7 +688,13 @@ pub fn usage_report(ledger: &Ledger, cutoff: Option<SystemTime>) -> Result<Value
         let d = &r.record.detail;
         total += 1;
         let s = |k: &str| d[k].as_str().unwrap_or("-").to_string();
-        *by_decision.entry(s("decision")).or_default() += 1;
+        let decision = if r.record.kind == DECISION_KIND {
+            without_outcome += 1;
+            "outcome_unknown".to_string()
+        } else {
+            s("decision")
+        };
+        *by_decision.entry(decision).or_default() += 1;
         *by_class.entry(s("data_class")).or_default() += 1;
         // recorded_at is RFC 3339 in UTC, so its first ten characters are the day.
         let day = days
@@ -705,7 +729,7 @@ pub fn usage_report(ledger: &Ledger, cutoff: Option<SystemTime>) -> Result<Value
         })
         .collect();
     Ok(json!({
-        "requests": total, "by_decision": by_decision, "by_location": by_location,
+        "requests": total, "without_outcome": without_outcome, "by_decision": by_decision, "by_location": by_location,
         "by_class": by_class, "by_model": by_model,
         "owned_share": if routed > 0 { Some(owned as f64 / routed as f64) } else { None },
         "usd": usd, "usd_unknown_requests": usd_unknown,
