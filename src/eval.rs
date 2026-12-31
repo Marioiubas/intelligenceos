@@ -234,6 +234,9 @@ pub async fn run(
     let results = run_items(task, model, provider, clients, &items, opts.concurrency).await;
     let mut extra = Summary::default();
     if opts.limit.is_some_and(|l| l < dataset.items.len()) {
+        // A part of the data is a partial run: it can show that a model fails,
+        // never that it passes (docs/INTEGRATION_SPEC.md §3).
+        extra.inconclusive = true;
         extra.limitations.push(format!(
             "Limited run: {} of {} items.",
             results.len(),
@@ -308,8 +311,8 @@ pub async fn run_items(
 #[derive(Default)]
 pub struct Summary {
     pub limitations: Vec<String>,
-    /// Something went wrong outside the items (e.g. a shard was lost):
-    /// never better than inconclusive.
+    /// The run is not complete (a shard was lost, or `--limit` left items
+    /// out): never better than inconclusive.
     pub inconclusive: bool,
     /// Merged into the record's detail (e.g. `execution`).
     pub detail: Option<Value>,

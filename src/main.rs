@@ -186,7 +186,7 @@ enum Cmd {
         /// Concurrent requests.
         #[arg(long, short = 'j', default_value_t = 4)]
         concurrency: usize,
-        /// Only the first N items (the record says so).
+        /// Only the first N items. Such a run can fail but never pass.
         #[arg(long, conflicts_with = "mesh")]
         limit: Option<usize>,
         /// Split the items across a ComputeMesh cluster (cmesh on PATH or
@@ -313,7 +313,13 @@ enum Cmd {
         waiver: WaiverArgs,
     },
     /// Point a deployment alias back at the model it served before.
-    Rollback { alias: String },
+    Rollback {
+        alias: String,
+        /// The deployment to undo (its number in `intelos deployments`).
+        /// Refused if another one is in force by now.
+        #[arg(long, value_name = "SEQ")]
+        undo: Option<i64>,
+    },
     /// Current deployments and their history.
     Deployments {
         #[arg(long, value_enum, default_value = "text")]
@@ -427,6 +433,12 @@ fn print_appended(a: &intelligenceos::ledger::Appended) {
     let r = &a.record;
     if a.duplicate {
         println!("already recorded as #{} ({})", r.seq, r.record.title);
+        if let Some(newer) = a.superseded_by {
+            println!(
+                "  it does not count: #{newer} is newer evidence about {}/{}",
+                r.record.source, r.record.subject
+            );
+        }
     } else {
         println!("recorded #{}: {}", r.seq, r.record.title);
     }
@@ -467,13 +479,15 @@ fn run(cli: Cli) -> Result<i32> {
                         binary: None,
                         approved_config: approved_config.or_else(|| ws.approved_codeproof_config()),
                     };
-                    print_appended(&ledger.append(codeproof::ingest(&path, &opts)?)?);
+                    let reading = codeproof::ingest(&path, &opts)?;
+                    for a in ledger.append_readings(vec![reading], None)? {
+                        print_appended(&a);
+                    }
                 }
                 Ingest::Neuralsurgeon { path, fail_on } => {
-                    let fail_on = fail_on.parse()?;
-                    for run in neuralsurgeon::discover(&path)? {
-                        print_appended(&ledger.append(neuralsurgeon::ingest_run(&run, fail_on)?)?);
-                    }
+                    let (runs, res) = neuralsurgeon::ingest(&mut ledger, &path, fail_on.parse()?)?;
+                    runs.iter().for_each(print_appended);
+                    res?;
                 }
                 Ingest::Envelope { file } => {
                     let raw = if file == "-" {
@@ -546,8 +560,7 @@ fn run(cli: Cli) -> Result<i32> {
             let ws = workspace(&cli.workspace)?;
             let mut ledger = ws.open_ledger()?;
             let (mut added, mut seen) = (0, 0);
-            for rec in sandbox::import(limit)? {
-                let a = ledger.append(rec)?;
+            for a in ledger.append_readings(sandbox::import(limit)?, Some("session_id"))? {
                 if a.duplicate {
                     seen += 1;
                 } else {
@@ -780,9 +793,9 @@ fn run(cli: Cli) -> Result<i32> {
                 platform::agent_check(&ws, &name, &traces, matches!(format, Format::Json))
             }
         },
-        Cmd::Rollback { alias } => {
+        Cmd::Rollback { alias, undo } => {
             let ws = workspace(&cli.workspace)?;
-            platform::rollback(&ws, &alias)
+            platform::rollback(&ws, &alias, undo)
         }
         Cmd::Deployments { format } => {
             let ws = workspace(&cli.workspace)?;

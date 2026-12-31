@@ -113,7 +113,7 @@ fn err(status: StatusCode, kind: &str, message: impl Into<String>) -> Response {
 }
 
 fn internal(e: anyhow::Error) -> Response {
-    eprintln!("intelos api: {e:#}");
+    crate::log(format_args!("intelos api: {e:#}"));
     err(
         StatusCode::INTERNAL_SERVER_ERROR,
         "internal",
@@ -433,23 +433,29 @@ async fn rollback(
     if let Some(r) = write_allowed(&api, &headers) {
         return r;
     }
-    // The body is optional, but if present it must be an empty object.
-    if !body.iter().all(u8::is_ascii_whitespace) {
+    // The body is optional. A field that is not understood is refused, never
+    // ignored: the caller may have meant to name the deployment to undo.
+    let undo = if body.iter().all(u8::is_ascii_whitespace) {
+        None
+    } else {
         match serde_json::from_slice::<Value>(&body) {
-            Ok(Value::Object(m)) if m.is_empty() => {}
+            Ok(Value::Object(m)) if m.is_empty() => None,
+            Ok(Value::Object(m)) if m.len() == 1 && m.get("undo").is_some_and(Value::is_i64) => {
+                m["undo"].as_i64()
+            }
             _ => {
                 return err(
                     StatusCode::BAD_REQUEST,
                     "bad_request",
-                    "body must be {} or empty",
+                    "body must be empty, {} or {\"undo\": SEQ}",
                 )
             }
         }
-    }
+    };
     let extra = write_detail(&headers);
     let _guard = api.write_lock.lock().await;
     match api
-        .with_ws(move |ws| control::rollback(&ws, &alias, &extra))
+        .with_ws(move |ws| control::rollback(&ws, &alias, undo, &extra))
         .await
     {
         Ok(o) => outcome_response(o),
@@ -466,7 +472,7 @@ pub async fn serve(api: Arc<Api>, listen: &str) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("binding {addr}"))?;
-    eprintln!(
+    crate::log(format_args!(
         "intelos control API on http://{}/api/v1  (workspace {}, writes {})",
         listener.local_addr()?,
         api.root.display(),
@@ -475,7 +481,7 @@ pub async fn serve(api: Arc<Api>, listen: &str) -> Result<()> {
         } else {
             "disabled: set INTELOS_API_TOKEN"
         }
-    );
+    ));
     axum::serve(listener, api.router())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

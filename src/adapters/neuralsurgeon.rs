@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 
 use super::codeproof::strip_nulls;
 use crate::evidence::{sha256_hex, source, NewRecord, Status};
+use crate::ledger::{Appended, Ledger};
 
 pub const KIND: &str = "training_run";
 /// The run format read here (NeuralSurgeon docs/FORMAT.md). A run without the
@@ -93,6 +94,27 @@ pub fn discover(path: &Path) -> Result<Vec<PathBuf>> {
     // the latest evidence (directory names like run-10 / run-2 do not sort by time).
     runs.sort();
     Ok(runs.into_iter().map(|(_, p)| p).collect())
+}
+
+/// Record every run under `path`. Runs of one name are compared together, so
+/// reading a `runs/` directory twice adds nothing. If one cannot be read, the
+/// runs before it are recorded and the error is returned.
+pub fn ingest(
+    ledger: &mut Ledger,
+    path: &Path,
+    fail_on: FailOn,
+) -> Result<(Vec<Appended>, Result<()>)> {
+    let (mut readings, mut res) = (Vec::new(), Ok(()));
+    for run in discover(path)? {
+        match ingest_run(&run, fail_on) {
+            Ok(r) => readings.push(r),
+            Err(e) => {
+                res = Err(e);
+                break;
+            }
+        }
+    }
+    Ok((ledger.append_readings(readings, None)?, res))
 }
 
 /// `meta.json` "created" (ISO 8601, sorts as text); empty if missing.
@@ -237,9 +259,12 @@ pub fn from_run_bytes(
     );
 
     // Hash both files: re-analysis with new detectors yields a new record.
+    // The threshold too: the same run under another one is another verdict.
     let mut payload = meta_raw.to_vec();
     payload.push(0);
     payload.extend_from_slice(findings_raw.unwrap_or(b"<none>"));
+    payload.extend_from_slice(b"\0fail-on=");
+    payload.extend_from_slice(fail_on.as_str().as_bytes());
 
     let detail = json!({
         "run_dir": run_dir.display().to_string(),

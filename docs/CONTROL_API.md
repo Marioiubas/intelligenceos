@@ -52,12 +52,16 @@ The token is compared in constant time. It is a single operator credential, not 
 
 `owned` counts routed requests that ran on owned hardware. `usd` excludes requests with unknown token usage.
 
+Each request counts once in `requests`. `without_outcome` counts those with a recorded decision and no recorded outcome (also `outcome_unknown` in `by_decision`): sent or about to be sent, or still running ([THREAT_MODEL.md](THREAT_MODEL.md), "When the ledger fails"). They are in `requests` of `by_day`, but not in `routed`, `by_model`, `by_location` or the cost.
+
 ### Writes
 
 | Method and path | Body | Same rules as |
 |---|---|---|
 | `POST /api/v1/deployments` | `{"alias": "orders", "model": "qwen-0.5b", "task": "order-extraction"}` (`task` optional only when the policy does not require evaluation) | `intelos deploy` |
-| `POST /api/v1/deployments/{alias}/rollback` | `{}` | `intelos rollback` |
+| `POST /api/v1/deployments/{alias}/rollback` | Empty, `{}`, or `{"undo": 42}` | `intelos rollback [--undo SEQ]` |
+
+`undo` is the `seq` of the deployment to undo, as the client last saw it. If another deployment is in force by now, the rollback is refused (409) and nothing changes. **Send it whenever a person decides:** without it, the deployment in force at that moment is undone, so of two people who each press "roll back" once, the second undoes the first one's rollback. Any other field, or an `undo` that is not a whole number, is a 400.
 
 Responses:
 
@@ -67,6 +71,8 @@ Responses:
 409 {"error": {"type": "refused", "message": "not deploying qwen-0.5b for order-extraction: …"}}
 ```
 
-Refusal reasons come from the same checks as the CLI: unapproved policy, unknown model or task, failing, stale or inconclusive evaluation, fine-tune without a matching passing training run, or no earlier model to roll back to.
+Refusal reasons come from the same checks as the CLI: unapproved policy, unknown model or task, failing, stale or inconclusive evaluation, fine-tune without a matching passing training run, no earlier model to roll back to, a deployment to undo that is no longer in force, or evidence that kept changing while it was checked (try again).
+
+A rollback to a fine-tune that was deployed with a waiver repeats that waiver, with its reason and the name of the person who gave it, as long as the model's newest training run is still the one it was given for. After a later run, deploy it on the CLI and decide again.
 
 These are **not** exposed: NeuralSurgeon waivers (`--waive`), `promote`, policy approval, model registration, training and evaluation. They stay operator actions on the CLI. Approving a policy in particular should stay a separate, deliberate step that can be signed with a key the API server never holds.

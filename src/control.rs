@@ -7,8 +7,12 @@
 //! fine-tuned model has a passing training run that produced its pinned
 //! weights. Everything else is a [`Outcome::Refused`] with the reason, and
 //! nothing is written.
+//!
+//! Reading the evidence takes time, and another program may write meanwhile.
+//! So the decision is checked again at the moment it is recorded
+//! ([`record_decision`]): if newer evidence has arrived, it is made anew.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 
 use anyhow::{bail, Context, Result};
@@ -16,8 +20,8 @@ use serde_json::{json, Value};
 
 use crate::eval;
 use crate::evidence::{sha256_hex, validate_name, NewRecord, Status};
-use crate::gateway::AUDIT_KIND;
-use crate::ledger::{Ledger, Query};
+use crate::gateway::{AUDIT_KIND, DECISION_KIND};
+use crate::ledger::{Appended, Ledger, Query};
 use crate::policy;
 use crate::posture;
 use crate::router::{self, Evidence, DEPLOYMENT_KIND};
@@ -52,6 +56,33 @@ pub enum Refusal {
     NotFound,
     /// A safety rule said no: policy, evidence or training lineage.
     Rule,
+}
+
+/// How often a decision is made before giving up on a ledger that keeps
+/// changing meanwhile.
+pub const ATTEMPTS: usize = 3;
+
+pub const KEEPS_CHANGING: &str =
+    "other programs kept writing new evidence while this was being checked; nothing was recorded, try again";
+
+/// Record a deployment decided from the ledger as it was at `since`
+/// ([`Ledger::newest_seq`], read before the evidence). `None`: an evaluation,
+/// a deployment, a training run or a policy approval was recorded since, so
+/// nothing was written and the decision must be made again.
+pub fn record_decision(
+    ledger: &mut Ledger,
+    record: NewRecord,
+    since: i64,
+) -> Result<Option<Appended>> {
+    let decided_from = [
+        eval::KIND,
+        DEPLOYMENT_KIND,
+        crate::train::KIND,
+        policy::KIND,
+    ];
+    Ok(ledger
+        .append_unless_newer(record, since, &decided_from)?
+        .ok())
 }
 
 /// NeuralSurgeon warnings a person accepts for one deployment decision.
@@ -308,17 +339,36 @@ pub fn deploy(
     waiver: &Waiver,
     extra: &Value,
 ) -> Result<Outcome> {
-    let rule = |e: anyhow::Error| Ok(Outcome::Refused(Refusal::Rule, format!("{e:#}")));
+    for _ in 0..ATTEMPTS {
+        if let Some(o) = deploy_once(ws, alias, model, task, waiver, extra)? {
+            return Ok(o);
+        }
+    }
+    Ok(Outcome::Refused(Refusal::Rule, KEEPS_CHANGING.into()))
+}
+
+/// `None`: the evidence changed before the deployment could be recorded.
+fn deploy_once(
+    ws: &Workspace,
+    alias: &str,
+    model: &str,
+    task: Option<&str>,
+    waiver: &Waiver,
+    extra: &Value,
+) -> Result<Option<Outcome>> {
+    let refused = |r: Refusal, m: String| Ok(Some(Outcome::Refused(r, m)));
+    let rule = |e: anyhow::Error| refused(Refusal::Rule, format!("{e:#}"));
     if let Err(e) = validate_name("deployment alias", alias) {
-        return Ok(Outcome::Refused(Refusal::BadRequest, format!("{e:#}")));
+        return refused(Refusal::BadRequest, format!("{e:#}"));
     }
     if ws.config.model(alias).is_some() {
-        return Ok(Outcome::Refused(
+        return refused(
             Refusal::BadRequest,
             format!("alias {alias:?} is also a model name; pick another"),
-        ));
+        );
     }
     let mut ledger = ws.open_ledger()?;
+    let since = ledger.newest_seq()?;
     let pol = match approved_policy(ws, &ledger) {
         Ok(p) => p,
         Err(e) => return rule(e),
@@ -328,26 +378,17 @@ pub fn deploy(
         Ok(s) => s,
         Err(e) => return rule(e),
     };
-    let training = if ws.config.model(model).is_some_and(|m| m.base.is_some()) {
-        let Some(t) = task else {
-            return rule(anyhow::anyhow!(
-                "{model} is a fine-tune; deploy it for the task it was trained on (--task)"
-            ));
-        };
-        match lineage(ws, &ledger, model, t, waiver) {
-            Ok(l) => l,
-            Err(e) => return rule(e),
-        }
-    } else {
-        None
+    let training = match training(ws, &ledger, model, task, waiver) {
+        Ok(t) => t,
+        Err(e) => return rule(e),
     };
     let previous = ev.deployments.get(alias);
     if previous.is_some_and(|p| p.model == model && p.task.as_deref() == task) {
-        return Ok(Outcome::Unchanged(format!(
+        return Ok(Some(Outcome::Unchanged(format!(
             "{alias} already serves {model}"
-        )));
+        ))));
     }
-    let a = ledger.append(deployment_record(
+    let record = deployment_record(
         alias,
         model,
         task,
@@ -356,18 +397,95 @@ pub fn deploy(
                    "previous": previous.map(|p| json!({"model": p.model, "seq": p.seq}))}),
             extra,
         ),
-    ))?;
-    Ok(Outcome::Recorded {
-        seq: a.record.seq,
-        title: a.record.record.title,
-        evaluation_seq: eval_seq,
+    );
+    Ok(
+        record_decision(&mut ledger, record, since)?.map(|a| Outcome::Recorded {
+            seq: a.record.seq,
+            title: a.record.record.title,
+            evaluation_seq: eval_seq,
+        }),
+    )
+}
+
+/// [`lineage`] for a fine-tune, which needs a task; `None` for other models.
+fn training(
+    ws: &Workspace,
+    ledger: &Ledger,
+    model: &str,
+    task: Option<&str>,
+    waiver: &Waiver,
+) -> Result<Option<Value>> {
+    if ws.config.model(model).is_none_or(|m| m.base.is_none()) {
+        return Ok(None);
+    }
+    let Some(t) = task else {
+        bail!("{model} is a fine-tune; deploy it for the task it was trained on (--task)");
+    };
+    lineage(ws, ledger, model, t, waiver)
+}
+
+/// The waiver a person gave with an earlier deployment of this model, whose
+/// recorded `training` this is, if the model's newest training run is still
+/// the one it was given for. Going back repeats their decision; a later
+/// training run needs a new one.
+fn earlier_waiver(ledger: &Ledger, model: &str, task: &str, training: &Value) -> Result<Waiver> {
+    let newest = ledger.query(&Query {
+        source: Some(eval::SOURCE.into()),
+        subject: Some(format!("{task}/{model}")),
+        kind: Some(crate::train::KIND.into()),
+        limit: Some(1),
+        ..Default::default()
+    })?;
+    let same_run = newest
+        .first()
+        .is_some_and(|r| training["seq"].as_i64() == Some(r.seq));
+    let waived = &training["waived"];
+    if !same_run || !waived.is_object() {
+        return Ok(Waiver::default());
+    }
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+    Ok(Waiver {
+        detectors: waived["findings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|f| text(&f["detector"]))
+            .collect(),
+        reason: text(&waived["reason"]),
+        by: text(&waived["by"]),
     })
 }
 
 /// Point `alias` back at the model it served before its current one, if that
-/// model may still serve the task.
-pub fn rollback(ws: &Workspace, alias: &str, extra: &Value) -> Result<Outcome> {
+/// model may still serve the task. `undo` names the deployment the caller
+/// wants to undo (its seq): if another one is in force by now, nothing is
+/// rolled back. Without it, that is the one in force when this is called.
+pub fn rollback(
+    ws: &Workspace,
+    alias: &str,
+    mut undo: Option<i64>,
+    extra: &Value,
+) -> Result<Outcome> {
+    for _ in 0..ATTEMPTS {
+        if let Some(o) = rollback_once(ws, alias, &mut undo, extra)? {
+            return Ok(o);
+        }
+    }
+    Ok(Outcome::Refused(Refusal::Rule, KEEPS_CHANGING.into()))
+}
+
+/// `None`: the evidence changed before the rollback could be recorded. `undo`
+/// then names the deployment this attempt was about, so that a repetition
+/// never undoes another one.
+fn rollback_once(
+    ws: &Workspace,
+    alias: &str,
+    undo: &mut Option<i64>,
+    extra: &Value,
+) -> Result<Option<Outcome>> {
+    let refused = |r: Refusal, m: String| Ok(Some(Outcome::Refused(r, m)));
     let mut ledger = ws.open_ledger()?;
+    let since = ledger.newest_seq()?;
     let history = ledger.query(&Query {
         source: Some(eval::SOURCE.into()),
         subject: Some(alias.into()),
@@ -376,23 +494,30 @@ pub fn rollback(ws: &Workspace, alias: &str, extra: &Value) -> Result<Outcome> {
         ..Default::default()
     })?;
     let Some(current) = history.first() else {
-        return Ok(Outcome::Refused(
-            Refusal::NotFound,
-            format!("no deployment named {alias:?}"),
-        ));
+        return refused(Refusal::NotFound, format!("no deployment named {alias:?}"));
     };
     let cur_model = current.record.detail["model"]
         .as_str()
         .unwrap_or_default()
         .to_string();
+    let undo = *undo.get_or_insert(current.seq);
+    if undo != current.seq {
+        return refused(
+            Refusal::Rule,
+            format!(
+                "{alias} now serves {cur_model} (deployment #{}), not deployment #{undo}; nothing was rolled back",
+                current.seq
+            ),
+        );
+    }
     let Some(prev) = history
         .iter()
         .find(|r| r.record.detail["model"].as_str() != Some(cur_model.as_str()))
     else {
-        return Ok(Outcome::Refused(
+        return refused(
             Refusal::Rule,
             format!("{alias} has only ever served {cur_model}; nothing to roll back to"),
-        ));
+        );
     };
     let model = prev.record.detail["model"]
         .as_str()
@@ -401,32 +526,55 @@ pub fn rollback(ws: &Workspace, alias: &str, extra: &Value) -> Result<Outcome> {
     let task = prev.record.detail["task"].as_str().map(str::to_string);
     let pol = match approved_policy(ws, &ledger) {
         Ok(p) => p,
-        Err(e) => return Ok(Outcome::Refused(Refusal::Rule, format!("{e:#}"))),
+        Err(e) => return refused(Refusal::Rule, format!("{e:#}")),
     };
     let ev = Evidence::load(&ledger, &posture_opts(ws)?)?;
     // The router would refuse to serve it anyway: say so now.
     let eval_seq = match check_deployable(ws, &ev, &model, task.as_deref()) {
         Ok(s) => s,
-        Err(e) => return Ok(Outcome::Refused(Refusal::Rule, format!("{e:#}"))),
+        Err(e) => return refused(Refusal::Rule, format!("{e:#}")),
     };
-    let a = ledger.append(deployment_record(
+    // The router does not know about training runs, so this must be checked
+    // here: the weights may have been replaced since that deployment.
+    let earlier = history.iter().map(|r| &r.record.detail).find(|d| {
+        d["model"] == prev.record.detail["model"]
+            && d["task"] == prev.record.detail["task"]
+            && d["training"].is_object()
+    });
+    let waiver = match (&task, earlier) {
+        (Some(t), Some(d)) => earlier_waiver(&ledger, &model, t, &d["training"])?,
+        _ => Waiver::default(),
+    };
+    let training = match training(ws, &ledger, &model, task.as_deref(), &waiver) {
+        Ok(t) => t,
+        Err(e) => {
+            return refused(
+                Refusal::Rule,
+                format!("not rolling {alias} back to {model}: {e:#}"),
+            )
+        }
+    };
+    let record = deployment_record(
         alias,
         &model,
         task.as_deref(),
         merge(
-            json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "rollback_of": current.seq,
+            json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "training": training,
+                   "rollback_of": current.seq,
                    "previous": {"model": cur_model, "seq": current.seq}}),
             extra,
         ),
-    ))?;
-    Ok(Outcome::Recorded {
-        seq: a.record.seq,
-        title: format!(
-            "{} (rollback from {cur_model}, #{})",
-            a.record.record.title, current.seq
-        ),
-        evaluation_seq: eval_seq,
-    })
+    );
+    Ok(
+        record_decision(&mut ledger, record, since)?.map(|a| Outcome::Recorded {
+            seq: a.record.seq,
+            title: format!(
+                "{} (rollback from {cur_model}, #{})",
+                a.record.record.title, current.seq
+            ),
+            evaluation_seq: eval_seq,
+        }),
+    )
 }
 
 /// Declared models with providers, locations and their evaluation per task.
@@ -499,12 +647,30 @@ struct Day {
 /// decision, location, class and model, the owned share, cost, and the same
 /// per UTC day in `by_day`.
 pub fn usage_report(ledger: &Ledger, cutoff: Option<SystemTime>) -> Result<Value> {
-    let rows = ledger.query(&Query {
-        source: Some(eval::SOURCE.into()),
-        kind: Some(AUDIT_KIND.into()),
-        limit: Some(1_000_000),
-        ..Default::default()
-    })?;
+    let of_kind = |kind: &str| {
+        ledger.query(&Query {
+            source: Some(eval::SOURCE.into()),
+            kind: Some(kind.into()),
+            limit: Some(1_000_000),
+            ..Default::default()
+        })
+    };
+    // A routed request has a decision, written before it was sent, and then an
+    // outcome of the same request_id. The outcome counts; the decision counts
+    // only when there is none. Decisions are read first: an outcome written
+    // meanwhile is then found.
+    let decisions = of_kind(DECISION_KIND)?;
+    let mut rows = of_kind(AUDIT_KIND)?;
+    let finished: BTreeSet<String> = rows
+        .iter()
+        .filter_map(|r| r.record.detail["request_id"].as_str())
+        .map(str::to_string)
+        .collect();
+    rows.extend(decisions.into_iter().filter(|r| {
+        let id = r.record.detail["request_id"].as_str();
+        !id.is_some_and(|id| finished.contains(id))
+    }));
+    let mut without_outcome = 0u64;
     let mut total = 0u64;
     let mut by_decision: BTreeMap<String, u64> = BTreeMap::new();
     let mut by_location: BTreeMap<String, u64> = BTreeMap::new();
@@ -522,7 +688,13 @@ pub fn usage_report(ledger: &Ledger, cutoff: Option<SystemTime>) -> Result<Value
         let d = &r.record.detail;
         total += 1;
         let s = |k: &str| d[k].as_str().unwrap_or("-").to_string();
-        *by_decision.entry(s("decision")).or_default() += 1;
+        let decision = if r.record.kind == DECISION_KIND {
+            without_outcome += 1;
+            "outcome_unknown".to_string()
+        } else {
+            s("decision")
+        };
+        *by_decision.entry(decision).or_default() += 1;
         *by_class.entry(s("data_class")).or_default() += 1;
         // recorded_at is RFC 3339 in UTC, so its first ten characters are the day.
         let day = days
@@ -557,7 +729,7 @@ pub fn usage_report(ledger: &Ledger, cutoff: Option<SystemTime>) -> Result<Value
         })
         .collect();
     Ok(json!({
-        "requests": total, "by_decision": by_decision, "by_location": by_location,
+        "requests": total, "without_outcome": without_outcome, "by_decision": by_decision, "by_location": by_location,
         "by_class": by_class, "by_model": by_model,
         "owned_share": if routed > 0 { Some(owned as f64 / routed as f64) } else { None },
         "usd": usd, "usd_unknown_requests": usd_unknown,

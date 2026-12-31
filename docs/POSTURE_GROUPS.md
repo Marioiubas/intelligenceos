@@ -1,6 +1,6 @@
 # Posture groups: operational and simulation evidence
 
-Status: **proposed** in a draft pull request; not merged, not deployed.
+Status: **implemented**; merged on 2026-12-25.
 
 ## The problem
 
@@ -137,7 +137,7 @@ Who relies on the requirement-less gate, as found in this repository:
 
 Workspaces outside this repository (other Noetform repositories, release
 pipelines) were not inspected; their owners should check for a bare
-`intelos gate` before this is merged. Release acceptance is controlled
+`intelos gate` before they update. Release acceptance is controlled
 separately (Noetform Assurance) and may require simulation regressions
 explicitly; this change does not alter any acceptance pin.
 
