@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Marioiubas/intelligenceos/contracts/chronos/campaign/1/campaign.schema.json",
+  "title": "Chronos campaign file, chronos-campaign/1 (draft: no consumer yet)",
+  "description": "States what a campaign of real runs must contain, so that a missing run cannot go unnoticed. Read by `chronos campaign FILE OBSERVATIONS DIR`. Semantics: README.md beside this file, which also lists the rules JSON Schema cannot express. Owner: Chronos. IntelligenceOS does not read this format yet.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "title",
+    "evidence_class",
+    "accepts",
+    "pins",
+    "written",
+    "target",
+    "harness",
+    "platforms",
+    "runs_per_scenario",
+    "scenarios",
+    "evidence",
+    "review",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "chronos-campaign/1"
+    },
+    "name": {
+      "$ref": "#/$defs/name"
+    },
+    "title": {
+      "$ref": "#/$defs/text"
+    },
+    "evidence_class": {
+      "type": "string",
+      "pattern": "^implementation test \\(.+, local host\\)$"
+    },
+    "accepts": {
+      "const": "nothing"
+    },
+    "pins": {
+      "const": "research"
+    },
+    "written": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "when",
+        "note"
+      ],
+      "properties": {
+        "when": {
+          "enum": [
+            "before any run",
+            "afterwards"
+          ]
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system",
+        "repository",
+        "version",
+        "revision"
+      ],
+      "properties": {
+        "system": {
+          "$ref": "#/$defs/text"
+        },
+        "repository": {
+          "$ref": "#/$defs/text"
+        },
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      }
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "name",
+        "revision"
+      ],
+      "properties": {
+        "repository": {
+          "$ref": "#/$defs/text"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "observations",
+          "binary_sha256",
+          "archive_sha256"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/name"
+          },
+          "observations": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "not": {
+                  "pattern": "^/|(^|/)\\.\\.(/|$)|^\\.(/|$)"
+                }
+              }
+            ]
+          },
+          "binary_sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "archive_sha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "runs_per_scenario": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "scenario",
+          "prediction"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/name"
+          },
+          "scenario": {
+            "$ref": "#/$defs/pinned_file"
+          },
+          "prediction": {
+            "$ref": "#/$defs/pinned_file"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retention_days",
+        "kept_in"
+      ],
+      "properties": {
+        "retention_days": {
+          "type": "integer",
+          "minimum": 30
+        },
+        "kept_in": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "review": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "who",
+          "what"
+        ],
+        "properties": {
+          "who": {
+            "$ref": "#/$defs/text"
+          },
+          "what": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "not": {
+        "const": "not recorded"
+      }
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*$",
+      "not": {
+        "const": "not recorded"
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "relative_file": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "not": {
+            "pattern": "^/"
+          }
+        }
+      ]
+    },
+    "pinned_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/relative_file"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

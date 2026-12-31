@@ -136,6 +136,138 @@
           }
         }
       }
+    },
+    {
+      "id": "chronos.campaign/1",
+      "status": "draft",
+      "note": "No consumer yet: nothing in IntelligenceOS reads this format. Merge only when something does.",
+      "owner": "chronos",
+      "owner_repository": "Marioiubas/chronos",
+      "semantics": [
+        "contracts/chronos/campaign/1/README.md",
+        "Chronos docs/05-decisions/0066-shared-reliability-infrastructure.md (P6) and docs/06-experiments/EXP-0073-campaign-file.md"
+      ],
+      "schema": "contracts/chronos/campaign/1/campaign.schema.json",
+      "extends": {},
+      "consumer": null,
+      "posture_group": null,
+      "producer": {
+        "command": "written by hand; read by chronos campaign FILE OBSERVATIONS DIR",
+        "fixtures_from_revision": "2a41a7d8b64be4115aa4562a0fe0aeae4e528ea6"
+      },
+      "files": {
+        "contracts/chronos/campaign/1/campaign.schema.json": "cd5b411bf0bc071b3862e0c1b257e86220c0f46eb62148becced0d7858627638",
+        "contracts/chronos/campaign/1/README.md": "a7bee6182c4dfe204432f10140d7c7d6ad6f2b85709bcc3ae086f8288ae33220"
+      },
+      "fixtures": {
+        "valid": {
+          "contracts/chronos/campaign/1/fixtures/valid/computemesh-1.3.0-services.json": "829d4b82208d6678f0f2b8359238915d8ae803067d54e764831936e567b5d2e0"
+        },
+        "invalid": {
+          "contracts/chronos/campaign/1/fixtures/invalid/accepts-a-release.json": {
+            "sha256": "2a614a7dfdc77b949b718c6813c9a9b2593f2cdbe741ded1259c8d943b93e490",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "accepts is \"ComputeMesh 1.3.0\", but it can only be \"nothing\""
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/binary-not-recorded.json": {
+            "sha256": "3ffbfadc4e8403fa9b2843c22453873ec80f4a84a1bc45a53ae9c5c5400951f1",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "binary_sha256 in platforms[1] cannot be \"not recorded\""
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/claims-a-review.json": {
+            "sha256": "553b5f8bba74c433854e73e7d86749184590f49d50f2b5587eccf39f1c4b9108",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "unknown key reviewed_by"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/kept-too-short.json": {
+            "sha256": "c7d004f3cd73466d44060b407dff30a072f5233a403bf70d5c5b35b7495f2020",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "retention_days in evidence is not a number of at least 30"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/name-is-not-the-predictions.json": {
+            "sha256": "907a1cb3c152f3df5a8e9416e3d1cc82f2b81406540f680472f5b12e4a33b589",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C4: but its prediction is replica-coordinator-restart"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/no-reviewers.json": {
+            "sha256": "0d157518d1e22437cf2f79818c768e0340ab65d573379567e30cfd5b30667e8c",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "review is not a list of at least one item"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/no-runs.json": {
+            "sha256": "8689e103b3a1e8d77f1d49ad5f79515d75ddfa2336827f52e107c0663b670886",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "runs_per_scenario is not from 1 to 1000"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/no-written.json": {
+            "sha256": "5d61788dbf1737a18e775fa87edaae73adccb39f77ad61ed561813d5c5d3b806",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "the campaign has no written"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/observations-outside.json": {
+            "sha256": "c28145a821326b8bdedf6b99b70842a93b095642fbf95959e4cf2adc67bda53b",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "a directory below the observations"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/platforms-share-a-directory.json": {
+            "sha256": "4de502a944596190803ac46da8dd181e34f9de6e78b43749acb403a9c5b6d61e",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C1: platforms[1] shares its name or directory with another platform"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/prediction-of-another-revision.json": {
+            "sha256": "3af95103227a7beb3e1d622aa2569ef041f0154288f378f14a42a00ad835d429",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C4: not the target"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/production-evidence.json": {
+            "sha256": "d022d97cbefa36d7821d5beb20913c6d52e241dda1dfb5d0e95c2e27c206442a",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "evidence_class is \"production observation (ComputeMesh)\""
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/release-pins.json": {
+            "sha256": "df96c67ccaaa4a02d72848d85d03cffbca30c040ed7b34b61546247da57217be",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "pins is \"release\", but it can only be \"research\""
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/scenario-given-twice.json": {
+            "sha256": "7d65233be00d212a3cb274fa5acce0a649ad62e3d7d1f8ab0b8f94a2c5565097",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C2: replica-coordinator-restart is given twice in scenarios"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/short-revision.json": {
+            "sha256": "2bdf4350d4da83e826ab52e338b1d8af1b1875f31f9b7fd67bab3e5b705ff7b3",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "revision in target is not 40 lowercase hex digits"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/unknown-version.json": {
+            "sha256": "749d93a12d9a7b407e18318447aa08a63604389524a305de1081c6cf62ba6fc0",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "schema is not chronos-campaign/1"
+          },
+          "contracts/chronos/campaign/1/fixtures/invalid/wrong-scenario-digest.json": {
+            "sha256": "2cb57af5395d7ed651355568efacea104a16029a59d7f0e4d486cc21f5c8d5cb",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C3: has the SHA-256"
+          }
+        }
+      }
     }
   ]
 }

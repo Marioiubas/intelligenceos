@@ -7,6 +7,9 @@ semantic documentation, an owner, and SHA-256 pins.
 | Contract | Owner (semantics) | Consumer | Posture group |
 |---|---|---|---|
 | [`chronos.simulation-evidence/1`](chronos/simulation-evidence/1/README.md) | Chronos | `src/contracts.rs` | simulation |
+| [`chronos.campaign/1`](chronos/campaign/1/README.md) (**draft**) | Chronos | none yet | none |
+
+A draft is a proposal. Nothing reads it, and it should not be merged before something does.
 
 The base format every contract extends, the evidence envelope v1, stays where it
 is ([`schemas/evidence-envelope.v1.schema.json`](../schemas/evidence-envelope.v1.schema.json),
