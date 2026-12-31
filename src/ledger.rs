@@ -151,7 +151,8 @@ impl Ledger {
         self.insert(new, &now, Some((since, kinds)))
     }
 
-    /// Append what a built-in reader read just now, oldest first. Unlike an
+    /// Append what a built-in reader read, or an agent reported, just now,
+    /// oldest first. Unlike an
     /// envelope, a reading is a check that ran again: it is a repetition only
     /// if the *newest* records of its (source, subject, kind) already say the
     /// same, with the same status. A result that comes back after another one

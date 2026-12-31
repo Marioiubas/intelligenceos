@@ -31,7 +31,7 @@ Every piece of evidence becomes one record (`src/evidence.rs`):
 
 `info` records something that happened without a verdict (a job was submitted). It never affects the posture.
 
-Records are **idempotent** on `(source, subject, kind, payload_sha256)`: ingesting the same report twice in a row, with the same result, returns the existing record. If another result was recorded in between, a built-in reader appends a new record (`Ledger::append_readings`), because the check ran again; an envelope with the same bytes stays the record it was.
+Records are **idempotent** on `(source, subject, kind, payload_sha256)`: ingesting the same report twice in a row, with the same result, returns the existing record. If another result was recorded in between, a built-in reader or the MCP tool `record_evidence` appends a new record (`Ledger::append_readings`), because the check ran again; an envelope with the same bytes stays the record it was.
 
 ## 2. The ledger and its hash chain
 

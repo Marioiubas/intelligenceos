@@ -93,7 +93,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "record_evidence",
-            "description": "Record a piece of evidence from any other source (for example AegisQ or a custom check).",
+            "description": "Record a piece of evidence from any other source (for example AegisQ or a custom check). The newest result about a source, subject and kind counts; reporting the same one twice in a row records it once.",
             "inputSchema": {"type": "object", "properties": {
                 "source": {"type": "string"}, "subject": {"type": "string"}, "kind": {"type": "string"},
                 "status": {"type": "string", "enum": ["pass", "fail", "inconclusive", "info"]},
@@ -304,7 +304,8 @@ impl Server {
                 let status: Status = s("status")?.parse()?;
                 let detail = args.get("detail").cloned().unwrap_or(json!({}));
                 let payload = serde_json::to_vec(args)?;
-                let a = self.ledger.append(NewRecord {
+                // Reported just now, like a reading: see `append_readings`.
+                let new = NewRecord {
                     source,
                     subject,
                     kind,
@@ -312,8 +313,9 @@ impl Server {
                     title,
                     detail,
                     payload_sha256: sha256_hex(&payload),
-                })?;
-                Ok(json!({"seq": a.record.seq, "duplicate": a.duplicate}))
+                };
+                let a = self.ledger.append_readings(vec![new], None)?;
+                Ok(appended(&a[0]))
             }
             other => bail!("unknown tool {other:?}"),
         }
@@ -354,7 +356,7 @@ impl Server {
         Ok(canon)
     }
 }
-/// What an ingest tool answers. `superseded_by` is set when this artifact was
+/// What a tool that records evidence answers. `superseded_by` is set when this artifact was
 /// recorded before and newer evidence counts instead.
 fn appended(a: &crate::ledger::Appended) -> Value {
     json!({"seq": a.record.seq, "duplicate": a.duplicate, "superseded_by": a.superseded_by,
