@@ -183,7 +183,7 @@ You can also put the hints in the body as `"intelos": {"task": …, "data_class"
 
 Responses carry `x-intelos-model`, `x-intelos-location` and `x-intelos-data-class`. A request no eligible model can serve gets `403 policy_denied` with the reasons. `POST /v1/route` explains a decision without sending anything.
 
-Each decision is recorded in the ledger: class, model, location, tokens, latency and cost. No prompt or completion text is stored.
+Each decision is recorded in the ledger before the request is sent, and its outcome afterwards: class, model, location, tokens, latency and cost. No prompt or completion text is stored. If the ledger cannot be written, or not read for 15 seconds, the gateway answers 503 instead of serving, and `/healthz` says `degraded` ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)).
 
 The gateway listens on loopback by default. To listen on any other address it needs `[gateway] token_env`. The client's `Authorization` header is never passed to a provider; provider keys stay in the gateway's environment.
 
@@ -241,13 +241,13 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos show <SEQ>` | One record with full detail and hashes |
 | `intelos verify` | Recompute the hash chain; exit 1 on tampering |
 | `intelos models [--hash]` | Registered models, weight pins and evaluation status |
-| `intelos eval --task T --model M [-j 4] [--limit N] [--mesh --shards N [--worker-bin ship|installed]]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh |
+| `intelos eval --task T --model M [-j 4] [--limit N] [--mesh --shards N [--worker-bin ship|installed]]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh. With `--limit` the result can fail but never pass: it measured only a part of the data |
 | `intelos policy status` / `approve --by NAME [--key K]` / `keygen PREFIX` | Show, approve or sign the routing policy |
 | `intelos train --task T --base M --as NAME --data F -- <command>` | Run a fine-tune and record it with its lineage |
 | `intelos promote ALIAS --candidate M --task T [--alpha 0.05]` | Move an alias to a candidate only if it is significantly better on the same items |
 | `intelos route [--task T] [--class C] [--model M]` | Explain which model a request would go to, and why the others were rejected |
 | `intelos serve [--listen ADDR] [--policy-key PUB]` | OpenAI-compatible gateway; refuses an unapproved policy |
-| `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases |
+| `intelos deploy ALIAS --model M --task T` / `rollback ALIAS [--undo SEQ]` / `deployments` | Evidence-gated aliases. `--undo` names the deployment to undo and refuses if another one is in force by now |
 | `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost, per day |
 | `intelos agent check NAME --traces runs.jsonl` | Check an agent's recorded runs against its `[[agents]]` contracts (forbidden or allowed tools, step limit, approval before a tool, output fields) and record `agent_contract` evidence |
 | `intelos api [--listen ADDR]` | Control-plane HTTP API for Noetform Studio: reads, plus deploy and rollback with the CLI's checks. Writes need `$INTELOS_API_TOKEN` ([docs/CONTROL_API.md](docs/CONTROL_API.md)) |

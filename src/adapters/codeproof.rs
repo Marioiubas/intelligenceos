@@ -69,6 +69,7 @@ pub fn ingest(path: &Path, opts: &Options) -> Result<NewRecord> {
     let raw = std::fs::read(&report_path)
         .with_context(|| format!("reading {}", report_path.display()))?;
     let mut record = from_report_bytes(&raw, opts.subject.as_deref())?;
+    let integrity;
     if opts.check_proof {
         let project_root = report_path
             .parent()
@@ -79,6 +80,7 @@ pub fn ingest(path: &Path, opts: &Options) -> Result<NewRecord> {
         if let Value::Object(map) = &mut record.detail {
             map.insert("check_proof".into(), check.detail.clone());
         }
+        integrity = if check.ok { "ok" } else { "failed" };
         if !check.ok {
             // The report itself may say pass, but it is stale or was edited:
             // the evidence no longer stands.
@@ -86,6 +88,7 @@ pub fn ingest(path: &Path, opts: &Options) -> Result<NewRecord> {
             record.title = format!("{} · check-proof failed", record.title);
         }
     } else {
+        integrity = "skipped";
         if let Value::Object(map) = &mut record.detail {
             map.insert("check_proof".into(), json!({"skipped": true}));
         }
@@ -94,6 +97,10 @@ pub fn ingest(path: &Path, opts: &Options) -> Result<NewRecord> {
         record.status = Status::combine(record.status, Status::Inconclusive);
         record.title = format!("{} · integrity not checked", record.title);
     }
+    // The verdict depends on the report and on this check, so both identify
+    // the record: the same report whose check now fails is new evidence.
+    record.payload_sha256 =
+        sha256_hex(&[&raw[..], b"\0check-proof=", integrity.as_bytes()].concat());
     Ok(record)
 }
 

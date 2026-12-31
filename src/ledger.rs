@@ -36,6 +36,18 @@ pub struct Appended {
     /// True when an identical record (same source, subject, kind and payload)
     /// already existed; `record` is then that existing record.
     pub duplicate: bool,
+    /// For a duplicate: the newer record with a verdict about the same
+    /// (source, subject, kind), if there is one. That record counts, not this
+    /// one, and reading the same artifact again does not change it.
+    pub superseded_by: Option<i64>,
+}
+
+/// A record that appeared while a decision was being made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Newer {
+    pub seq: i64,
+    pub kind: String,
+    pub subject: String,
 }
 
 /// Filter for [`Ledger::query`].
@@ -118,11 +130,61 @@ impl Ledger {
     /// Append a record with an explicit `recorded_at` (RFC 3339). Idempotent:
     /// an identical (source, subject, kind, payload) returns the existing record.
     pub fn append_at(&mut self, new: NewRecord, recorded_at: &str) -> Result<Appended> {
+        self.insert(new, recorded_at, None)?
+            .map_err(|n| anyhow::anyhow!("unexpected conflict with record #{}", n.seq))
+    }
+
+    /// Append a decision that was made from the records up to `since`
+    /// ([`newest_seq`](Self::newest_seq), read before anything else). If a
+    /// record of one of `kinds` was added after that, nothing is written and
+    /// the first such record is returned: the decision may no longer hold.
+    /// The check and the append are one transaction, so no other program can
+    /// write between them.
+    pub fn append_unless_newer(
+        &mut self,
+        new: NewRecord,
+        since: i64,
+        kinds: &[&str],
+    ) -> Result<std::result::Result<Appended, Newer>> {
+        let now = humantime::format_rfc3339_seconds(SystemTime::now()).to_string();
+        self.insert(new, &now, Some((since, kinds)))
+    }
+
+    /// `seq` of the newest record; 0 for an empty ledger.
+    pub fn newest_seq(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .query_row("SELECT COALESCE(MAX(seq), 0) FROM records", [], |r| {
+                r.get(0)
+            })?)
+    }
+
+    fn insert(
+        &mut self,
+        new: NewRecord,
+        recorded_at: &str,
+        unless_newer: Option<(i64, &[&str])>,
+    ) -> Result<std::result::Result<Appended, Newer>> {
         humantime::parse_rfc3339(recorded_at)
             .with_context(|| format!("invalid timestamp {recorded_at:?}"))?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if let Some((since, kinds)) = unless_newer {
+            let mut stmt =
+                tx.prepare("SELECT seq, kind, subject FROM records WHERE seq > ?1 ORDER BY seq")?;
+            let mut rows = stmt.query([since])?;
+            while let Some(r) = rows.next()? {
+                let kind: String = r.get(1)?;
+                if kinds.contains(&kind.as_str()) {
+                    return Ok(Err(Newer {
+                        seq: r.get(0)?,
+                        kind,
+                        subject: r.get(2)?,
+                    }));
+                }
+            }
+        }
         let existing = tx
             .query_row(
                 "SELECT * FROM records WHERE source = ?1 AND subject = ?2 AND kind = ?3 AND payload_sha256 = ?4",
@@ -131,10 +193,18 @@ impl Ledger {
             )
             .optional()?;
         if let Some(record) = existing {
-            return Ok(Appended {
-                record: record?,
+            let record = record?;
+            let superseded_by = tx.query_row(
+                "SELECT MAX(seq) FROM records
+                 WHERE source = ?1 AND subject = ?2 AND kind = ?3 AND status != 'info' AND seq > ?4",
+                params![new.source, new.subject, new.kind, record.seq],
+                |r| r.get(0),
+            )?;
+            return Ok(Ok(Appended {
+                record,
                 duplicate: true,
-            });
+                superseded_by,
+            }));
         }
         let prev_hash: String = tx
             .query_row(
@@ -164,7 +234,7 @@ impl Ledger {
         )?;
         let seq = tx.last_insert_rowid();
         tx.commit()?;
-        Ok(Appended {
+        Ok(Ok(Appended {
             record: Record {
                 seq,
                 hash,
@@ -173,7 +243,8 @@ impl Ledger {
                 record: new,
             },
             duplicate: false,
-        })
+            superseded_by: None,
+        }))
     }
 
     pub fn get(&self, seq: i64) -> Result<Option<Record>> {
@@ -433,6 +504,39 @@ mod tests {
         assert!(v.ok, "{v:?}");
         assert_eq!(v.records, 2);
         assert_eq!(v.head, b.record.hash);
+    }
+
+    #[test]
+    fn a_decision_is_not_recorded_after_newer_evidence() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        assert_eq!(l.newest_seq().unwrap(), 0);
+        l.append(rec("a", Status::Pass, "1")).unwrap();
+        let since = l.newest_seq().unwrap();
+        let mut other = rec("a", Status::Info, "2");
+        other.kind = "inference".into();
+        l.append(other).unwrap();
+        // Records of other kinds do not matter.
+        let new = rec("a", Status::Pass, "3");
+        let ok = l.append_unless_newer(new, since, &["verification"]);
+        assert_eq!(ok.unwrap().unwrap().record.seq, 3);
+        // One of these kinds does, and nothing is written.
+        let new = rec("a", Status::Pass, "4");
+        let newer = l.append_unless_newer(new, since, &["verification"]);
+        assert_eq!(newer.unwrap().unwrap_err().seq, 3);
+        assert_eq!(l.count().unwrap(), 3);
+        assert!(l.verify().unwrap().ok);
+    }
+
+    #[test]
+    fn a_repeated_record_names_the_newer_one_that_counts() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        l.append(rec("a", Status::Fail, "1")).unwrap();
+        let again = l.append(rec("a", Status::Fail, "1")).unwrap();
+        assert!(again.duplicate && again.superseded_by.is_none());
+        l.append(rec("a", Status::Pass, "2")).unwrap();
+        l.append(rec("b", Status::Pass, "3")).unwrap();
+        let again = l.append(rec("a", Status::Fail, "1")).unwrap();
+        assert_eq!((again.record.seq, again.superseded_by), (1, Some(2)));
     }
 
     #[test]

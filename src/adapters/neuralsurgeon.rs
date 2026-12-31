@@ -237,9 +237,12 @@ pub fn from_run_bytes(
     );
 
     // Hash both files: re-analysis with new detectors yields a new record.
+    // The threshold too: the same run under another one is another verdict.
     let mut payload = meta_raw.to_vec();
     payload.push(0);
     payload.extend_from_slice(findings_raw.unwrap_or(b"<none>"));
+    payload.extend_from_slice(b"\0fail-on=");
+    payload.extend_from_slice(fail_on.as_str().as_bytes());
 
     let detail = json!({
         "run_dir": run_dir.display().to_string(),

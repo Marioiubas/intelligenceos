@@ -15,7 +15,7 @@ import { useStudio } from "@/lib/hooks/use-studio";
 import type { LedgerQuery } from "@/lib/services/contract";
 
 const SOURCES = ["intelos", "codeproof", "neuralsurgeon", "computemesh", "aegisq", "sandbox"];
-const KINDS = ["model_evaluation", "deployment", "policy_approval", "verification_report", "training_run", "mesh_job", "crypto_inventory", "inference", "sandbox_session", "sandbox_host"];
+const KINDS = ["model_evaluation", "deployment", "policy_approval", "verification_report", "training_run", "mesh_job", "crypto_inventory", "inference", "routing_decision", "sandbox_session", "sandbox_host"];
 const STATUSES = ["pass", "fail", "inconclusive", "info"];
 
 function Ledger() {

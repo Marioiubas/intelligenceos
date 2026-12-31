@@ -276,9 +276,7 @@ impl Server {
                     ..Default::default()
                 };
                 let a = self.ledger.append(codeproof::ingest(&path, &opts)?)?;
-                Ok(
-                    json!({"seq": a.record.seq, "duplicate": a.duplicate, "status": a.record.record.status, "title": a.record.record.title}),
-                )
+                Ok(appended(&a))
             }
             "ingest_neuralsurgeon" => {
                 let path = self.confined_path(args)?;
@@ -292,7 +290,7 @@ impl Server {
                     let a = self
                         .ledger
                         .append(neuralsurgeon::ingest_run(&run, fail_on)?)?;
-                    out.push(json!({"seq": a.record.seq, "duplicate": a.duplicate, "status": a.record.record.status, "title": a.record.record.title}));
+                    out.push(appended(&a));
                 }
                 Ok(json!({"records": out}))
             }
@@ -359,4 +357,10 @@ impl Server {
         }
         Ok(canon)
     }
+}
+/// What an ingest tool answers. `superseded_by` is set when this artifact was
+/// recorded before and newer evidence counts instead.
+fn appended(a: &crate::ledger::Appended) -> Value {
+    json!({"seq": a.record.seq, "duplicate": a.duplicate, "superseded_by": a.superseded_by,
+           "status": a.record.record.status, "title": a.record.record.title})
 }

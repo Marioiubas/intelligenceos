@@ -1,0 +1,326 @@
+//! More on decisions from the ledger, beside `evidence_decisions.rs`: what the
+//! gateway writes before it sends a request, what it says while it refuses,
+//! naming the deployment to undo, waivers after a new training run, and
+//! evaluations of a part of the data that were recorded as a pass.
+
+#![cfg(unix)]
+
+use std::fs;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::routing::post;
+use axum::{Json, Router};
+use intelligenceos::evidence::{sha256_hex, Envelope, Record};
+use intelligenceos::ledger::{Ledger, Query};
+use serde_json::{json, Value};
+
+struct Ws {
+    dir: tempfile::TempDir,
+    rt: tokio::runtime::Runtime,
+    /// Requests that reached the model server.
+    sent: Arc<AtomicUsize>,
+}
+
+struct Server(Child, u16);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+const TOKEN: &str = "0123456789abcdef0123";
+
+impl Ws {
+    fn new(models: &[&str]) -> Ws {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.set_nonblocking(true).unwrap();
+        let port = l.local_addr().unwrap().port();
+        let sent = Arc::new(AtomicUsize::new(0));
+        let n = sent.clone();
+        rt.spawn(async move {
+            let answer = move || {
+                n.fetch_add(1, Ordering::SeqCst);
+                async { Json(json!({"choices": [{"message": {"content": "7"}}], "usage": {}})) }
+            };
+            let app = Router::new().route("/v1/chat/completions", post(answer));
+            let l = tokio::net::TcpListener::from_std(l).unwrap();
+            axum::serve(l, app).await.unwrap();
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Ws { dir, rt, sent };
+        ws.ok(&["init"]);
+        let mut cfg = format!(
+            "[[providers]]\nname = \"gpu\"\nbase_url = \"http://127.0.0.1:{port}/v1\"\nlocation = \"owned\"\n\
+             [[tasks]]\nname = \"t\"\ndataset = \"d.jsonl\"\nmetric = \"exact_match\"\nmin_score = 0.5\nmin_samples = 1\n"
+        );
+        for m in models {
+            cfg += &format!("[[models]]\nname = \"{m}\"\nprovider = \"gpu\"\nupstream = \"{m}\"\n");
+            if *m == "ft" {
+                cfg += &format!("base = \"a\"\nsha256 = \"{}\"\n", sha256_hex(b"v1"));
+            }
+        }
+        fs::write(ws.dir.path().join("intelos.toml"), cfg).unwrap();
+        let item = "{\"id\":\"1\",\"input\":\"number 7\",\"expected\":\"7\"}\n";
+        fs::write(ws.dir.path().join("d.jsonl"), item).unwrap();
+        ws.ok(&["policy", "approve", "--by", "test"]);
+        ws
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_intelos"));
+        c.args(args).current_dir(self.dir.path());
+        c.env_remove("INTELOS_WORKSPACE").stdin(Stdio::null());
+        c
+    }
+
+    fn run(&self, args: &[&str]) -> (i32, String) {
+        let o = self.command(args).output().unwrap();
+        let text =
+            String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
+        (o.status.code().unwrap_or(-1), text)
+    }
+
+    fn ok(&self, args: &[&str]) -> String {
+        let (code, text) = self.run(args);
+        assert_eq!(code, 0, "{args:?}: {text}");
+        text
+    }
+
+    fn ledger(&self) -> Ledger {
+        Ledger::open(&self.dir.path().join(".intelos/ledger.db")).unwrap()
+    }
+
+    /// Records an envelope; `n` makes it differ from others.
+    fn record(&self, subject: &str, kind: &str, status: &str, n: u32, mut detail: Value) -> i64 {
+        detail["run"] = json!(n);
+        let raw = json!({"source": "intelos", "subject": subject, "kind": kind,
+            "status": status, "title": "a record", "detail": detail})
+        .to_string();
+        let e: Envelope = serde_json::from_str(&raw).unwrap();
+        let r = e.into_record(raw.as_bytes()).unwrap();
+        self.ledger().append(r).unwrap().record.seq
+    }
+
+    fn pass(&self, model: &str) {
+        let detail = json!({"model": {"sha256": sha256_hex(b"v1")}});
+        self.record(&format!("t/{model}"), "model_evaluation", "pass", 1, detail);
+    }
+
+    fn deploy(&self, model: &str) {
+        self.ok(&["deploy", "x", "--model", model, "--task", "t"]);
+    }
+
+    fn of_kind(&self, kind: &str) -> Vec<Record> {
+        let q = Query {
+            kind: Some(kind.into()),
+            ..Default::default()
+        };
+        self.ledger().query(&q).unwrap()
+    }
+
+    fn sql(&self, sql: &str) {
+        // Not through `Ledger::open`, which would create a missing table.
+        let db = self.dir.path().join(".intelos/ledger.db");
+        let c = rusqlite::Connection::open(db).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        c.execute_batch(sql).unwrap();
+    }
+
+    fn start(&self, command: &str) -> Server {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        drop(l);
+        let mut c = self.command(&[command, "--listen", &format!("127.0.0.1:{port}")]);
+        c.env("INTELOS_API_TOKEN", TOKEN);
+        c.stdout(Stdio::null()).stderr(Stdio::null());
+        let s = Server(c.spawn().unwrap(), port);
+        for _ in 0..200 {
+            if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                return s;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("intelos {command} did not start");
+    }
+
+    fn http(&self, s: &Server, path: &str, body: Option<Value>) -> (u16, Value) {
+        let url = format!("http://127.0.0.1:{}{path}", s.1);
+        self.rt.block_on(async {
+            let c = reqwest::Client::builder().no_proxy().build().unwrap();
+            let r = match body {
+                Some(b) => c.post(url).bearer_auth(TOKEN).json(&b),
+                None => c.get(url),
+            };
+            let r = r.send().await.unwrap();
+            (r.status().as_u16(), r.json().await.unwrap())
+        })
+    }
+
+    fn ask(&self, s: &Server) -> (u16, Value) {
+        let body = json!({"model": "x", "messages": [{"role": "user", "content": "number 7"}]});
+        self.http(s, "/v1/chat/completions", Some(body))
+    }
+}
+
+#[test]
+fn the_decision_is_recorded_before_the_request_is_sent() {
+    let ws = Ws::new(&["a"]);
+    ws.pass("a");
+    ws.deploy("a");
+    let g = ws.start("serve");
+    assert_eq!(ws.ask(&g).0, 200);
+    let (decided, done) = (ws.of_kind("routing_decision"), ws.of_kind("inference"));
+    assert_eq!((decided.len(), done.len()), (1, 1));
+    assert!(decided[0].seq < done[0].seq);
+    let id = |r: &Record| r.record.detail["request_id"].clone();
+    assert_eq!(id(&decided[0]), id(&done[0]));
+    let all = serde_json::to_string(&(&decided, &done)).unwrap();
+    assert!(!all.contains("number 7"), "no content: {all}");
+    // One request, although it has two records.
+    let usage: Value = serde_json::from_str(&ws.ok(&["usage", "--format", "json"])).unwrap();
+    assert_eq!(usage["requests"], 1);
+}
+
+#[test]
+fn nothing_is_sent_that_cannot_be_recorded() {
+    let ws = Ws::new(&["a"]);
+    ws.pass("a");
+    ws.deploy("a");
+    let g = ws.start("serve");
+    assert_eq!(ws.http(&g, "/healthz", None).1["status"], "ok");
+    ws.sql(
+        "CREATE TRIGGER full BEFORE INSERT ON records BEGIN SELECT RAISE(ABORT, 'no space'); END",
+    );
+    let (code, v) = ws.ask(&g);
+    assert_eq!(
+        (code, &v["error"]["type"]),
+        (503, &json!("audit_unavailable"))
+    );
+    assert_eq!(ws.sent.load(Ordering::SeqCst), 0, "the model was asked");
+    let h = ws.http(&g, "/healthz", None).1;
+    assert_eq!(h["status"], "degraded", "{h}");
+    assert_eq!(h["ledger"]["write"], "failing");
+    assert_eq!(h["ledger"]["unwritten_records"], 1);
+    // It serves again as soon as the ledger can be written.
+    ws.sql("DROP TRIGGER full");
+    assert_eq!(ws.ask(&g).0, 200);
+    let h = ws.http(&g, "/healthz", None).1;
+    assert_eq!(
+        (&h["status"], &h["ledger"]["write"]),
+        (&json!("ok"), &json!("ok"))
+    );
+    assert_eq!(h["ledger"]["unwritten_records"], 1, "the gap stays visible");
+}
+
+#[test]
+fn a_gateway_that_could_not_read_serves_again_when_it_can() {
+    let ws = Ws::new(&["a"]);
+    ws.pass("a");
+    ws.deploy("a");
+    let g = ws.start("serve");
+    ws.sql("ALTER TABLE records RENAME TO hidden");
+    // Three refreshes of five seconds each.
+    std::thread::sleep(Duration::from_secs(16));
+    let (code, v) = ws.ask(&g);
+    assert_eq!(
+        (code, &v["error"]["type"]),
+        (503, &json!("evidence_unavailable"))
+    );
+    let explain = ws.http(&g, "/v1/route", Some(json!({"model": "x"})));
+    assert_eq!(explain.0, 503);
+    let h = ws.http(&g, "/healthz", None).1;
+    assert_eq!(
+        (&h["status"], &h["ledger"]["read"]),
+        (&json!("degraded"), &json!("failing"))
+    );
+    ws.sql("ALTER TABLE hidden RENAME TO records");
+    assert_eq!(ws.ask(&g).0, 200);
+    assert_eq!(ws.http(&g, "/healthz", None).1["status"], "ok");
+}
+
+#[test]
+fn a_rollback_can_name_the_deployment_to_undo() {
+    let ws = Ws::new(&["a", "b"]);
+    for m in ["a", "b"] {
+        ws.pass(m);
+        ws.deploy(m);
+    }
+    let seq = ws.of_kind("deployment")[0].seq;
+    let api = ws.start("api");
+    let path = "/api/v1/deployments/x/rollback";
+    for wrong in [
+        json!({"undo": "4"}),
+        json!({"undo": 1.5}),
+        json!({"undo": null}),
+        json!({"Undo": seq}),
+        json!({"undo": seq, "x": 1}),
+        json!([]),
+    ] {
+        assert_eq!(ws.http(&api, path, Some(wrong.clone())).0, 400, "{wrong}");
+    }
+    // Two people want to undo the same deployment. The second changes nothing.
+    let (code, v) = ws.http(&api, path, Some(json!({"undo": seq})));
+    assert_eq!(code, 201, "{v}");
+    let (code, v) = ws.http(&api, path, Some(json!({"undo": seq})));
+    assert_eq!((code, &v["error"]["type"]), (409, &json!("refused")), "{v}");
+    let (code, text) = ws.run(&["rollback", "x", "--undo", &seq.to_string()]);
+    assert_eq!(code, 1, "{text}");
+    assert_eq!(ws.of_kind("deployment").len(), 3);
+    // Without a number it is the one in force, as before.
+    ws.ok(&["rollback", "x"]);
+    assert_eq!(ws.of_kind("deployment")[0].record.detail["model"], "b");
+}
+
+#[test]
+fn a_waiver_is_only_repeated_for_the_same_training_run() {
+    let ws = Ws::new(&["a", "ft"]);
+    ws.pass("a");
+    ws.pass("ft");
+    let run = |n: u32| {
+        let found = json!({"run_status": "ok", "findings": [{"severity": "warning", "detector": "spike",
+            "title": "loss spike", "id": "1"}]});
+        let ns = ws.record("runs/r", "training_run", "fail", n, found);
+        let detail = json!({"exit_code": 0, "problems": [], "weights_sha256": sha256_hex(b"v1"),
+            "neuralsurgeon": {"seq": ns, "status": "fail"}});
+        ws.record("t/ft", "training_run", "fail", n, detail)
+    };
+    let first = run(1);
+    let waived = "deploy x --model ft --task t --waive spike --reason known --waived-by test";
+    ws.ok(&waived.split(' ').collect::<Vec<_>>());
+    ws.deploy("a");
+    // Back to ft, on to a, and back again: the rollback keeps the waiver too.
+    for _ in 0..3 {
+        ws.ok(&["rollback", "x"]);
+    }
+    let d = &ws.of_kind("deployment")[0].record.detail;
+    assert_eq!(d["model"], "ft");
+    assert_eq!(d["training"]["seq"], first);
+    assert_eq!(d["training"]["waived"]["by"], "test");
+    ws.deploy("a");
+    // A later run has the same warning. Nobody has accepted that one.
+    run(2);
+    let (code, text) = ws.run(&["rollback", "x"]);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("not rolling x back to ft"), "{text}");
+    assert_eq!(ws.of_kind("deployment")[0].record.detail["model"], "a");
+}
+
+#[test]
+fn a_recorded_pass_over_a_part_of_the_data_does_not_count() {
+    // As an earlier version of `intelos eval --limit` recorded it.
+    let ws = Ws::new(&["a"]);
+    let part = json!({"result": {"n": 60}, "dataset": {"n": 200}});
+    ws.record("t/a", "model_evaluation", "pass", 1, part);
+    let (code, text) = ws.run(&["deploy", "x", "--model", "a", "--task", "t"]);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("60 of 200 items"), "{text}");
+    let whole = json!({"result": {"n": 200}, "dataset": {"n": 200}});
+    ws.record("t/a", "model_evaluation", "pass", 2, whole);
+    ws.deploy("a");
+}

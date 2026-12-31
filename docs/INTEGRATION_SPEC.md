@@ -48,6 +48,8 @@ Schema: [`schemas/evidence-envelope.v1.schema.json`](../schemas/evidence-envelop
 **Idempotency.** A record is unique on `(source, subject, kind, payload_sha256)`.
 - For an envelope, `payload_sha256` = SHA-256 of the raw envelope bytes. Re-ingesting the same bytes returns the existing record (`already recorded as #N`) and appends nothing.
 - Two genuinely different runs that happen to produce identical output would be deduplicated. If that matters, put a run id or timestamp in `detail`.
+- **A repeated record does not move to the top.** After `fail`, `pass`, and the first `fail` once more, the `pass` still counts: the third envelope is the first one again, not a new result. `ingest` then says `it does not count: #N is newer evidence`. An envelope from a tool that runs repeatedly should therefore always carry a run id or timestamp.
+- The built-in readers also hash what their verdict depends on besides the artifact: the result of `check-proof` (ok, failed or skipped) for CodeProof, and `--fail-on` for NeuralSurgeon. The same report with another result is a new record. Reports recorded before this rule was introduced are recorded once more when they are read again.
 
 ## 3. Status semantics: the never-fake-a-pass rule
 
@@ -63,6 +65,7 @@ The mapping rules every adapter must follow:
 2. If integrity verification (a signature, digest or freshness check) fails or was skipped, the result can be **at best `inconclusive`**. Say which in `title`.
 3. A finite test set is never proof that something is absent. "0 violations in 200 trials" is a `pass` *against a stated threshold*. Report `n` and the threshold (§7).
 4. Coverage gaps count. An empty scan, an unreachable target or zero tests discovered is `inconclusive`.
+5. A part of the data is a partial run. `intelos eval --limit` records at best `inconclusive` (it can still `fail`), and routing and deployment do not count an evaluation whose `detail.result.n` is smaller than its `detail.dataset.n`, whatever its status.
 
 ## 4. Subjects, requirements and gates
 
@@ -89,8 +92,8 @@ The mapping rules every adapter must follow:
 
 Evidence becomes **stale**, which makes its effective status `inconclusive`, when:
 
-1. it is older than `max_age` (from `intelos.toml [posture] max_age` or `--max-age`); **implemented**
-2. the built-in CodeProof reader's `detail.git_commit` ≠ the current `HEAD` of `detail.root_path`; **implemented** (source `codeproof` only)
+1. it is older than `max_age` (from `intelos.toml [posture] max_age` or `--max-age`), or was recorded more than 5 minutes in the future, so that its age is unknown; **implemented**
+2. the built-in CodeProof reader's `detail.git_commit` ≠ the current `HEAD` of `detail.root_path`, or that folder exists and its `HEAD` cannot be read; **implemented** (source `codeproof` only)
 3. **generic bindings**, for any source; **implemented**:
 
 ```json
@@ -106,7 +109,9 @@ Evidence becomes **stale**, which makes its effective status `inconclusive`, whe
 Binding rules:
 - **`git`:** stale when `git rev-parse HEAD` in `repo` ≠ `commit`.
   - Ignored when `repo` is not a directory on this machine, so evidence can be recorded in CI and read elsewhere.
+  - Stale when `repo` is here but `HEAD` cannot be read (no `.git`, no `git`, no permission).
   - Skipped with `--no-git`.
+- **A binding of a wrong shape is stale**, never passed over: `binds` that is not an object, `git` without the texts `repo` and `commit`, `files` that is not an object of path and digest. `null` means "not bound". Other names under `binds` are ignored.
 - **`files`:** stale when a file's SHA-256 changed, or the file is missing.
   - Use absolute paths.
   - Bind what the verdict depends on: the evaluation dataset, the model weights, the policy file.

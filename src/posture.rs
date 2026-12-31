@@ -2,10 +2,12 @@
 //!
 //! The posture takes the newest verdict-bearing record per (source, subject,
 //! kind) and downgrades it to `inconclusive` when it is stale:
-//! * older than `max_age`, or
+//! * older than `max_age`, or recorded more than [`CLOCK_SKEW`] in the future
+//!   (its age is then unknown), or
 //! * a CodeProof report for a git commit that is no longer `HEAD` of the
 //!   project it was produced in (the code changed after it was verified), or
-//! * its `detail.binds` no longer match (a moved commit, a changed file).
+//! * its `detail.binds` no longer match (a moved commit, a changed file) or
+//!   cannot be checked (an unreadable commit, a binding of a wrong shape).
 //!
 //! Every entry belongs to one evidence group ([`Group`], docs/POSTURE_GROUPS.md):
 //! *operational* evidence about the real system, or *simulation* evidence that
@@ -29,6 +31,9 @@ use crate::contracts;
 pub use crate::contracts::Group;
 use crate::evidence::{source, Record, Status};
 use crate::ledger::Ledger;
+
+/// How far in the future a record may lie, for clocks that differ a little.
+pub const CLOCK_SKEW: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -236,15 +241,29 @@ fn entry(r: Record, opts: &Options) -> Entry {
 }
 
 fn staleness(r: &Record, opts: &Options) -> Option<String> {
-    if let (Some(max), Ok(at)) = (opts.max_age, humantime::parse_rfc3339(&r.recorded_at)) {
-        if let Ok(age) = opts.now.duration_since(at) {
-            if age > max {
+    if let Some(max) = opts.max_age {
+        let Ok(at) = humantime::parse_rfc3339(&r.recorded_at) else {
+            return Some(format!(
+                "recorded at {:?}, which is not a time",
+                r.recorded_at
+            ));
+        };
+        match opts.now.duration_since(at) {
+            Ok(age) if age > max => {
                 return Some(format!(
                     "recorded {} ago, older than max_age {}",
                     humantime::format_duration(Duration::from_secs(age.as_secs())),
                     humantime::format_duration(max)
                 ));
             }
+            // A clock was wrong, then or now: the real age is unknown.
+            Err(ahead) if ahead.duration() > CLOCK_SKEW => {
+                return Some(format!(
+                    "recorded at {}, which is in the future: its age cannot be checked",
+                    r.recorded_at
+                ));
+            }
+            _ => {}
         }
     }
     if opts.check_git && r.record.source == source::CODEPROOF {
@@ -253,17 +272,8 @@ fn staleness(r: &Record, opts: &Options) -> Option<String> {
             d.get("git_commit").and_then(Value::as_str),
             d.get("root_path").and_then(Value::as_str),
         ) {
-            let root = Path::new(root);
-            if root.is_dir() {
-                if let Some(head) = codeproof::git_head(root) {
-                    if head != commit {
-                        return Some(format!(
-                            "report is for commit {}, HEAD is now {}",
-                            short(commit),
-                            short(&head)
-                        ));
-                    }
-                }
+            if let Some(reason) = commit_moved("report", Path::new(root), commit) {
+                return Some(reason);
             }
         }
     }
@@ -288,31 +298,36 @@ fn staleness(r: &Record, opts: &Options) -> Option<String> {
 /// disappeared. A git binding whose repo is not on this machine is ignored (the
 /// evidence may come from CI); a missing *file* is stale, because file bindings
 /// are only meaningful on the machine that recorded them.
+///
+/// A binding that cannot be checked is stale too, never "unchanged": a repo
+/// that is here but whose HEAD cannot be read, or a field of another shape.
+/// `null` means "not bound".
 fn binds_stale(binds: &Value, check_git: bool) -> Option<String> {
-    if check_git {
-        if let Some(g) = binds.get("git") {
-            if let (Some(repo), Some(commit)) = (
-                g.get("repo").and_then(Value::as_str),
-                g.get("commit").and_then(Value::as_str),
-            ) {
-                let repo = Path::new(repo);
-                if repo.is_dir() {
-                    if let Some(head) = codeproof::git_head(repo) {
-                        if head != commit {
-                            return Some(format!(
-                                "evidence is for commit {}, HEAD is now {}",
-                                short(commit),
-                                short(&head)
-                            ));
-                        }
-                    }
-                }
-            }
+    let wrong = |what: &str| Some(format!("its binding cannot be checked: {what}"));
+    let binds = match binds {
+        Value::Null => return None,
+        Value::Object(m) => m,
+        _ => return wrong("`binds` is not an object"),
+    };
+    if let Some(g) = binds.get("git").filter(|g| check_git && !g.is_null()) {
+        let (Some(repo), Some(commit)) = (
+            g.get("repo").and_then(Value::as_str),
+            g.get("commit").and_then(Value::as_str),
+        ) else {
+            return wrong("`binds.git` needs the texts `repo` and `commit`");
+        };
+        if let Some(reason) = commit_moved("evidence", Path::new(repo), commit) {
+            return Some(reason);
         }
     }
-    if let Some(files) = binds.get("files").and_then(Value::as_object) {
+    if let Some(files) = binds.get("files").filter(|f| !f.is_null()) {
+        let Some(files) = files.as_object() else {
+            return wrong("`binds.files` is not an object of path and SHA-256");
+        };
         for (path, want) in files {
-            let Some(want) = want.as_str() else { continue };
+            let Some(want) = want.as_str() else {
+                return wrong(&format!("the digest of {path} is not a text"));
+            };
             match std::fs::read(path) {
                 Ok(bytes) => {
                     if crate::evidence::sha256_hex(&bytes) != want.to_ascii_lowercase() {
@@ -326,8 +341,33 @@ fn binds_stale(binds: &Value, check_git: bool) -> Option<String> {
     None
 }
 
+/// Why evidence for `commit` no longer describes the checkout in `dir`. A
+/// directory that is not on this machine is no reason (docs/INTEGRATION_SPEC.md
+/// §5); one that is here and cannot be compared is.
+fn commit_moved(what: &str, dir: &Path, commit: &str) -> Option<String> {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    match std::fs::metadata(dir) {
+        Ok(m) if !m.is_dir() => return None,
+        Err(e) if matches!(e.kind(), NotFound | NotADirectory) => return None,
+        _ => {}
+    }
+    match codeproof::git_head(dir) {
+        Some(head) if head == commit => None,
+        Some(head) => Some(format!(
+            "{what} is for commit {}, HEAD is now {}",
+            short(commit),
+            short(&head)
+        )),
+        None => Some(format!(
+            "{what} is for commit {}, and git cannot read HEAD of {}",
+            short(commit),
+            dir.display()
+        )),
+    }
+}
+
 fn short(c: &str) -> &str {
-    &c[..c.len().min(12)]
+    c.get(..12).unwrap_or(c)
 }
 
 /// One gate requirement: `SOURCE` or `SOURCE/SUBJECT`. Every matching entry must pass.
@@ -536,6 +576,81 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("missing"));
+    }
+
+    #[test]
+    fn a_binding_that_cannot_be_checked_is_stale() {
+        let stale = |b: Value| binds_stale(&b, true);
+        for b in [
+            json!("text"),
+            json!([]),
+            json!({"git": "/repo"}),
+            json!({"git": {"repo": "/repo"}}),
+            json!({"git": {"repo": "/repo", "commit": 1}}),
+            json!({"files": ["/f"]}),
+            json!({"files": {"/f": null}}),
+        ] {
+            let why = stale(b.clone()).unwrap_or_else(|| panic!("{b}"));
+            assert!(why.contains("cannot be checked"), "{why}");
+        }
+        for b in [
+            json!(null),
+            json!({}),
+            json!({"git": null, "files": null}),
+            json!({"files": {}}),
+            json!({"note": "other names are the source's own"}),
+            json!({"git": {"repo": "/not/on/this/machine", "commit": "abc"}}),
+        ] {
+            assert_eq!(stale(b.clone()), None, "{b}");
+        }
+        // A short commit that is not ASCII must not end the program.
+        let dir = tempfile::tempdir().unwrap();
+        let b = json!({"git": {"repo": dir.path(), "commit": "aaaaaaaaaaaé"}});
+        assert!(stale(b).is_some());
+    }
+
+    #[test]
+    fn a_codeproof_report_whose_commit_cannot_be_read_is_stale() {
+        let dir = tempfile::tempdir().unwrap(); // not a repository
+        let mut l = Ledger::open_in_memory().unwrap();
+        let mut r = |root: &Path, n: u8| {
+            l.append_at(
+                NewRecord {
+                    source: "codeproof".into(),
+                    subject: format!("p{n}"),
+                    kind: "verification".into(),
+                    status: Status::Pass,
+                    title: "t".into(),
+                    detail: json!({"git_commit": "abc", "root_path": root}),
+                    payload_sha256: sha256_hex(&[n]),
+                },
+                "2026-12-08T10:00:00Z",
+            )
+            .unwrap();
+        };
+        r(dir.path(), 1);
+        r(Path::new("/not/on/this/machine"), 2);
+        let mut o = opts("2026-12-08T11:00:00Z", None);
+        o.check_git = true;
+        let p = compute(&l, &o).unwrap();
+        let of = |s: &str| p.entries.iter().find(|e| e.subject == s).unwrap();
+        assert!(of("p1").stale.as_deref().unwrap().contains("cannot read"));
+        assert_eq!(of("p2").stale, None);
+    }
+
+    #[test]
+    fn a_time_in_the_future_is_only_a_little_ahead_or_stale() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        let at = "2026-12-08T10:05:00Z";
+        add(&mut l, "s", "a", Status::Pass, at, 1);
+        let verdict = |now: &str, max: Option<&str>| compute(&l, &opts(now, max)).unwrap().verdict;
+        assert_eq!(verdict("2026-12-08T10:00:00Z", Some("1h")), Status::Pass);
+        assert_eq!(
+            verdict("2026-12-08T09:59:59Z", Some("1h")),
+            Status::Inconclusive
+        );
+        // Without max_age no age is asked for.
+        assert_eq!(verdict("2026-12-08T09:00:00Z", None), Status::Pass);
     }
 
     #[test]

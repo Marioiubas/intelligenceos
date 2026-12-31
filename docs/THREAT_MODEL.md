@@ -15,7 +15,14 @@ Scope: `intelos serve`, `intelos api`, `intelos eval`, `intelos deploy`, and the
 | Threat | Mitigation | Test |
 |---|---|---|
 | Restricted data is sent to an external API | The data class allows only certain locations. A request that forces an external model gets `403 policy_denied`, and the refusal is audited. | `tests/platform.rs` gateway policy test |
-| A model with no evidence serves a task | Task requests need a passing, fresh evaluation of the same pinned weights. Otherwise they are refused (fail closed). | router unit tests, `tests/platform.rs` |
+| A model with no evidence serves a task | Task requests need a passing, fresh evaluation of the same pinned weights, over the whole dataset. Otherwise they are refused (fail closed). | router unit tests, `tests/platform.rs`, `tests/evidence_decisions*.rs` |
+| The gateway cannot read its ledger, so it misses a failed or expired evaluation | It re-reads the evidence every 5 s. After three refreshes without a good reading (15 s) it refuses every request with `503 evidence_unavailable`, until it can read again. | `tests/evidence_decisions*.rs` |
+| The ledger cannot be written, so requests leave no trace | The decision to send a request is recorded *before* it is sent. If that fails, nothing is sent and the answer is `503 audit_unavailable` (see "When the ledger fails" below). | `tests/evidence_decisions*.rs` |
+| Evidence changes between checking a deployment and recording it | `deploy`, `rollback` and `promote` record in one transaction with a check for newer evaluations, deployments, training runs and policy approvals. If there is one, the decision is made again, up to three times, and then refused. | `ledger.rs` unit test, `tests/evidence_decisions.rs` |
+| A rollback undoes a deployment that the operator never saw | The record names the deployment it replaces, and a repeated check never moves on to another one. A caller can name the deployment to undo (`--undo SEQ`, `{"undo": SEQ}`); another one in force is then a refusal. | `tests/evidence_decisions*.rs` |
+| A clock that was ahead keeps evidence fresh | With `max_age`, a record more than 5 minutes in the future is stale. | `posture.rs` unit test, `tests/evidence_decisions.rs` |
+| Bound inputs cannot be read, and count as unchanged | A bound repository that is here but whose `HEAD` cannot be read, and a binding of a wrong shape, are stale. | `posture.rs` unit tests, `tests/evidence_decisions.rs` |
+| A check that passed before fails now, for the same report | The result of `check-proof`, and NeuralSurgeon's `--fail-on`, are part of a record's identity, so the new result is recorded and counts. | `tests/evidence_decisions.rs` |
 | Evaluation on a swapped dataset | `dataset_sha256` is pinned in `intelos.toml`, and evaluation refuses a mismatch. The evaluation binds the file digest, so later edits make it stale. | `tests/platform.rs` pinned dataset |
 | Weights swapped after evaluation | The model's `sha256` pin is part of its identity. `intelos models --hash` checks it. | manual: `models --hash` |
 | Client steals the provider key | The client's `Authorization` header is never forwarded. Provider keys are read from the gateway's own environment. | `tests/platform.rs` |
@@ -24,15 +31,27 @@ Scope: `intelos serve`, `intelos api`, `intelos eval`, `intelos deploy`, and the
 | Audit trail leaks content | Audit records hold class, model, location, decision, token counts, latency and cost. They hold no text and no hash of the text, since a hash of a short prompt can be brute-forced. | `tests/platform.rs` no content leak; checked again in the real demo |
 | The policy is edited to send restricted data to a new external provider | The gateway refuses to start unless the newest `policy_approval` matches the policy digest; with `--policy-key` the approval must be signed by a trusted Ed25519 key that is not read from `intelos.toml`. Evaluations and deployments record the digest they ran under. | `tests/platform.rs` approved signed policy |
 | A fine-tune is evaluated on data it was trained on | `intelos train` refuses training data that shares an input or id with the evaluation set. | `train.rs` unit test, `tests/platform.rs` |
-| A worse or merely lucky fine-tune replaces the deployed model | `promote` needs a significant paired improvement on the same items, and the training run that produced exactly the candidate's pinned weights. | `train.rs` unit tests, `tests/platform.rs` |
+| A worse or merely lucky fine-tune replaces the deployed model | `promote` needs a significant paired improvement on the same items, against an evaluation of the weights the deployed model uses now, and the training run that produced exactly the candidate's pinned weights. `deploy` and `rollback` need that training run too. | `train.rs` unit tests, `tests/platform.rs` |
 | A mesh worker evaluates different weights or a different dataset | Each shard reports the dataset digest and, with `INTELOS_WEIGHTS_ROOT`, the weights digest; the merge refuses a mismatch. A missing shard is inconclusive. | `tests/platform.rs` mesh test |
 | A gateway client changes deployments | Deployment changes are only on the separate control API (`intelos api`), with its own operator token (`INTELOS_API_TOKEN`). Without the token it is read-only; it refuses a non-loopback address or a token under 16 characters. | `tests/platform.rs` api tests |
 | The control API bypasses the deployment checks | API writes call the same code as `intelos deploy`/`rollback` (`control.rs`), re-read `intelos.toml` per request, and need the approved policy. Waivers, `promote` and policy approval are not exposed. Refusals record nothing. | `tests/platform.rs` api deploy test |
 | An agent contract is loosened so a misbehaving agent passes | Contracts live under `[[agents]]` in `intelos.toml` and are part of the approved policy digest; raising a `max` or dropping a contract needs a new approval. Each `agent_contract` record binds the agent config and traces file, so editing either makes it stale. | `tests/cli.rs` agent contract tests, `policy.rs` unit test |
 | Audit records edited after the fact | Hash-chained ledger; SQLite triggers block UPDATE/DELETE; `intelos verify`. | `ledger.rs` tests |
 
+## When the ledger fails
+
+The gateway **refuses rather than serves without a record**. An audit trail with silent gaps cannot show what was sent where, which is what it is for.
+
+- For each request that a model may serve, a `routing_decision` record (class, task, model, location) is written first, then the request is sent, then an `inference` record with the outcome follows. Both have the same `request_id`. A refusal has only the `inference` record.
+- The price is availability: with a full disk or a locked or damaged ledger, the gateway answers 503 until the ledger works again. It then resumes by itself. Each routed request also costs a second small write.
+- If only the *second* write fails, the client still gets the answer. The decision is in the ledger; its outcome is not. A `routing_decision` without an `inference` record of the same `request_id` means: sent, or about to be sent, outcome unknown. The same is left behind when the gateway is killed or the client goes away while the model answers. `intelos usage` counts `inference` records only.
+- A *refusal* that cannot be recorded is still a refusal.
+- `GET /healthz` says `"status": "degraded"` and which of `ledger.read` and `ledger.write` fails. `ledger.unwritten_records` counts the records lost since the gateway started. The HTTP status stays 200 (the process is alive), so monitor the `status` field. `ledger.write` is what the last request saw.
+
 ## What it does not guarantee
 
+- **The gateway reads training runs only through deployments.** `deploy`, `rollback` and `promote` check that a training run made a fine-tune's weights. A request that names the model itself, or `auto`, needs only its evaluation.
+- **A partial evaluation from another tool is recognised only if it says so**, with `detail.result.n` smaller than `detail.dataset.n`. Otherwise its status is believed.
 - **The gateway is not a network boundary.** Code that calls `api.openai.com` directly bypasses it. Pair it with egress firewall rules that allow external AI hosts only from the gateway machine.
 - **The data class is declared, not detected.** A client that labels restricted data as `public` is believed. Content classification (DLP) is not implemented. Set the default class (`confidential`) so that forgetting the header is safe.
 - **`owned` is a label.** Intelligence OS trusts the configuration's claim that a provider runs on owned hardware. A misconfigured `base_url` defeats the policy. Remote owned providers should use TLS on a private network.

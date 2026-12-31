@@ -115,6 +115,9 @@ pub fn eval(
                 println!("  pass: the lower bound clears min_score with n ≥ min_samples")
             }
             Status::Fail => println!("  fail: even the upper bound is below min_score"),
+            _ if limit.is_some_and(|l| l < ds.items.len()) => {
+                println!("  inconclusive: --limit measured only a part of the dataset")
+            }
             _ => println!("  inconclusive: too few samples, or the interval straddles min_score"),
         }
     }
@@ -378,8 +381,8 @@ pub fn deploy(
     )?)
 }
 
-pub fn rollback(ws: &Workspace, alias: &str) -> Result<i32> {
-    match control::rollback(ws, alias, &json!({}))? {
+pub fn rollback(ws: &Workspace, alias: &str, undo: Option<i64>) -> Result<i32> {
+    match control::rollback(ws, alias, undo, &json!({}))? {
         // The CLI never printed the evidence seq for a rollback.
         Outcome::Recorded { seq, title, .. } => {
             println!("recorded #{seq}: {title}");
@@ -728,13 +731,34 @@ pub fn promote(
     as_json: bool,
     waiver: &Waiver,
 ) -> Result<i32> {
+    for _ in 0..control::ATTEMPTS {
+        if let Some(code) = promote_once(ws, alias, candidate, task, alpha, as_json, waiver)? {
+            return Ok(code);
+        }
+    }
+    eprintln!("refused: {}", control::KEEPS_CHANGING);
+    Ok(1)
+}
+
+/// `None`: the evidence changed before the promotion could be recorded, and
+/// nothing was printed.
+fn promote_once(
+    ws: &Workspace,
+    alias: &str,
+    candidate: &str,
+    task: &str,
+    alpha: f64,
+    as_json: bool,
+    waiver: &Waiver,
+) -> Result<Option<i32>> {
     use intelligenceos::train;
     use std::collections::BTreeSet;
 
     let mut ledger = ws.open_ledger()?;
-    let refuse = |msg: String| -> Result<i32> {
+    let since = ledger.newest_seq()?;
+    let refuse = |msg: String| -> Result<Option<i32>> {
         eprintln!("refused: {msg}");
-        Ok(1)
+        Ok(Some(1))
     };
     let pol = match approved_policy(ws, &ledger) {
         Ok(p) => p,
@@ -749,7 +773,7 @@ pub fn promote(
     let incumbent = current.model.clone();
     if incumbent == candidate {
         println!("{alias} already serves {candidate}");
-        return Ok(0);
+        return Ok(Some(0));
     }
     let cand_seq = match check_deployable(ws, &ev, candidate, Some(task)) {
         Ok(s) => s.context("no evaluation")?,
@@ -779,6 +803,15 @@ pub fn promote(
             inc_eval.seq
         ));
     }
+    let pinned = ws
+        .config
+        .model(&incumbent)
+        .and_then(|m| m.sha256.as_deref());
+    if let Some(why) = router::other_weights(pinned, inc_eval) {
+        return refuse(format!(
+            "the incumbent {incumbent} has no evaluation of the weights it uses now: {why}; evaluate it again"
+        ));
+    }
     let training = match lineage(ws, &ledger, candidate, task, waiver) {
         Ok(l) => l,
         Err(e) => return refuse(format!("{e:#}")),
@@ -805,16 +838,17 @@ pub fn promote(
         cmp.losses,
         cmp.p_value
     );
-    if as_json {
-        println!("{}", serde_json::to_string_pretty(&cmp)?);
-    }
+    let shown = serde_json::to_string_pretty(&cmp)?;
     if !cmp.better {
+        if as_json {
+            println!("{shown}");
+        }
         eprintln!("{summary}");
         return refuse(format!(
             "{candidate} is not significantly better than {incumbent} (needs more wins than losses and p < {alpha})"
         ));
     }
-    let a = ledger.append(deployment_record(
+    let record = deployment_record(
         alias,
         candidate,
         Some(task),
@@ -822,15 +856,20 @@ pub fn promote(
                "previous": {"model": incumbent, "seq": current.seq},
                "training": training,
                "promotion": {"incumbent_evaluation_seq": inc_eval.seq, "comparison": cmp}}),
-    ))?;
-    if !as_json {
+    );
+    let Some(a) = control::record_decision(&mut ledger, record, since)? else {
+        return Ok(None);
+    };
+    if as_json {
+        println!("{shown}");
+    } else {
         println!("{summary}");
         println!(
             "recorded #{}: {} (promoted)",
             a.record.seq, a.record.record.title
         );
     }
-    Ok(0)
+    Ok(Some(0))
 }
 
 // ----- evaluation sharded across a ComputeMesh cluster -----

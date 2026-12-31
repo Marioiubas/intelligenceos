@@ -186,7 +186,7 @@ enum Cmd {
         /// Concurrent requests.
         #[arg(long, short = 'j', default_value_t = 4)]
         concurrency: usize,
-        /// Only the first N items (the record says so).
+        /// Only the first N items. Such a run can fail but never pass.
         #[arg(long, conflicts_with = "mesh")]
         limit: Option<usize>,
         /// Split the items across a ComputeMesh cluster (cmesh on PATH or
@@ -313,7 +313,13 @@ enum Cmd {
         waiver: WaiverArgs,
     },
     /// Point a deployment alias back at the model it served before.
-    Rollback { alias: String },
+    Rollback {
+        alias: String,
+        /// The deployment to undo (its number in `intelos deployments`).
+        /// Refused if another one is in force by now.
+        #[arg(long, value_name = "SEQ")]
+        undo: Option<i64>,
+    },
     /// Current deployments and their history.
     Deployments {
         #[arg(long, value_enum, default_value = "text")]
@@ -427,6 +433,12 @@ fn print_appended(a: &intelligenceos::ledger::Appended) {
     let r = &a.record;
     if a.duplicate {
         println!("already recorded as #{} ({})", r.seq, r.record.title);
+        if let Some(newer) = a.superseded_by {
+            println!(
+                "  it does not count: #{newer} is newer evidence about {}/{}",
+                r.record.source, r.record.subject
+            );
+        }
     } else {
         println!("recorded #{}: {}", r.seq, r.record.title);
     }
@@ -780,9 +792,9 @@ fn run(cli: Cli) -> Result<i32> {
                 platform::agent_check(&ws, &name, &traces, matches!(format, Format::Json))
             }
         },
-        Cmd::Rollback { alias } => {
+        Cmd::Rollback { alias, undo } => {
             let ws = workspace(&cli.workspace)?;
-            platform::rollback(&ws, &alias)
+            platform::rollback(&ws, &alias, undo)
         }
         Cmd::Deployments { format } => {
             let ws = workspace(&cli.workspace)?;
