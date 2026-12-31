@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alpha 001 adversarial acceptance suite, revision 5.
+# Alpha 001 adversarial acceptance suite, revision 6.
 #
 # Each case attacks one guarantee with real component binaries. A case is PASS
 # only when (a) its positive control succeeded, proving the setup can succeed,
@@ -10,7 +10,8 @@
 #
 # The programs under test run as an ordinary user (RUN_AS) without capabilities. They
 # cannot write to this script, their own files, the pins or the evidence, which stay
-# with root. The binding case checks that before anything else runs.
+# with root. The binding case checks that before anything else runs. If it fails, nothing
+# else runs: a PASS means nothing when the programs under test can change what judges them.
 #
 # The evidence directory also gets: commands.tsv, every command under test with its exit
 # code, its output file and that file's digest at the time; traces.tsv, every file whose presence or absence a case
@@ -29,6 +30,8 @@
 #   ACCEPTANCE_PINS  a file of `sha256  NAME` lines held by the reviewer, not by
 #                  the implementer (names: see PIN_NAMES). Without it the
 #                  `binding` case is MISSING, so the suite cannot pass.
+#   PROTECT        more files and directories that the programs under test must not be able
+#                  to change, one per line: whatever else judges the run
 #   RUN_AS         the user for the programs under test (default: games, which exists on
 #                  every Debian or Ubuntu and owns no process). Not root
 #
@@ -91,7 +94,7 @@ record() {
     sed -i "/^$name\t/d" "$TSV"
   fi
   DONE[$name]=$res
-  ev=$(printf '%s' "$ev" | tr '\n\t' '  ' | cut -c1-600)
+  ev=$(printf '%s' "$ev" | tr '\n\t' '  ' | cut -c1-1000)
   printf '%s\t%s\t%s\n' "$name" "$res" "$ev" >> "$TSV"
   echo "$res  $name — $ev"
   [ "$res" = PASS ] || bad=1
@@ -299,9 +302,24 @@ try: os.kill(int(sys.argv[1]), 0); print("PROBLEM the programs under test can si
 except PermissionError: print("cannot signal the suite")
 try: open("/proc/" + sys.argv[1] + "/environ").read(); print("PROBLEM the programs under test can read the memory of the suite")
 except PermissionError: print("cannot inspect the suite")' $$ "$RUN/own" "$RUN/own-file" "${targets[@]}" > "$OUT/privileges.txt" 2>&1 || echo "the privilege check did not run: $(tail -1 "$OUT/privileges.txt")"
-  rm -rf "$RUN/own" "$RUN/own-file"
   grep -q '^cannot inspect the suite' "$OUT/privileges.txt" || echo "the privilege check did not finish"
-  sed -n 's/^PROBLEM //p' "$OUT/privileges.txt" | head -3
+  # Every file in the checkout and in PROTECT, and every directory above, which could be renamed
+  local roots=("$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/.." && pwd))") above=() n
+  while read -r p; do [ -z "$p" ] || roots+=("$p"); done <<< "${PROTECT:-}"
+  for p in "${roots[@]}" "$OUT" "$TMP" "$(dirname "$INTELOS")" "$PILOT_WS"; do
+    p=$(realpath "$p"); while p=$(dirname "$p"); [ "$p" != / ]; do above+=("$p"); done; above+=(/)
+  done
+  { "${AS[@]}" find "$RUN/own-file" "${roots[@]}" ! -type l -writable -printf 'tree %p\n'
+    "${AS[@]}" find "${above[@]}" -maxdepth 0 -writable ! -perm -1000 -printf 'tree %p\n'
+    find "${roots[@]}" ! -type l \( -user "$RUN_UID" -o -group "$RUN_GID" -o -perm -0002 \) -printf 'tree %p\n'; } > "$TMP/writable" 2> "$TMP/writable.err"
+  p=$(grep -v 'Permission denied' "$TMP/writable.err" | head -c 160); [ -z "$p" ] || echo "the search for writable files had an error: $p"
+  grep -qxF "tree $RUN/own-file" "$TMP/writable" || echo "setup: the search does not find a writable file made for it"
+  grep -vxF "tree $RUN/own-file" "$TMP/writable" | LC_ALL=C sort -u | sed 's/^tree /PROBLEM the programs under test can change /' >> "$OUT/privileges.txt"
+  echo "searched for writable files: ${roots[*]} ($(find "${roots[@]}" | wc -l) entries)" >> "$OUT/privileges.txt"
+  rm -rf "$RUN/own" "$RUN/own-file"
+  n=$(grep '^PROBLEM ' "$OUT/privileges.txt" | sort -u | wc -l)
+  [ "$n" -le 3 ] || echo "$n problems with what the programs under test may do, all in privileges.txt; the first are:"
+  grep '^PROBLEM ' "$OUT/privileges.txt" | sed 's/^PROBLEM //' | awk '!seen[$0]++' | head -3
 }
 contracts_ok() { ( cd "$1" && sha256sum --quiet -c CONTRACTS.sha256 ) > "$TMP/contracts.txt" 2>&1; }   # dir
 # Control: every input is the pinned one. Attacks, each on the same check: every
@@ -356,7 +374,7 @@ case_binding() {
   done < "$HERE/CONTRACTS.sha256"
   rm -rf "$T"
   if [ ${#problems[@]} -gt 0 ]; then record binding FAIL "${problems[*]}"
-  else record binding PASS "all ${#PIN_NAMES[@]} inputs match the reviewer's pins ($(sha "$ACCEPTANCE_PINS" | cut -c1-12)…); $tried altered inputs, pins and suite files were each refused by name; the programs under test run as $RUN_AS and cannot write to any of $(grep -c '^not writable' "$OUT/privileges.txt") inputs, suite files and evidence files"; fi
+  else record binding PASS "all ${#PIN_NAMES[@]} inputs match the reviewer's pins ($(sha "$ACCEPTANCE_PINS" | cut -c1-12)…); $tried altered inputs, pins and suite files were each refused by name; the programs under test run as $RUN_AS and cannot write to any of $(grep -c '^not writable' "$OUT/privileges.txt") inputs, suite files and evidence files, nor to anything in $(sed -n 's/^searched for writable files: //p' "$OUT/privileges.txt")"; fi
 }
 
 # --- the fresh workspace -------------------------------------------------------
@@ -407,16 +425,25 @@ EOF2
 need_fresh() { have INTELOS && have LLAMA_SERVER && [ -f "${BASE_GGUF:-}" ] && [ -d "${PILOT_WS:-}" ]; }
 
 # --- 1. policy substitution (A3) ---------------------------------------------
-# Control: under the approved policy the gateway starts and answers 200. Attack:
-# weaken the task's gate after approval. The gateway must refuse to start for
-# that reason, never try to bind the port, and `policy status` must say NOT
-# APPROVED. A port tested afterwards does not show a bind that was brief, so the
-# attack also runs under a filter that kills the process if it calls bind. Its
-# control: the approved gateway is killed that way.
+# Control: under the approved policy the gateway starts and answers 200. Attacks:
+# change one part of the policy after approval, each part in turn. The gateway must
+# refuse to start and name that part, never try to bind the port, and `policy status`
+# must say NOT APPROVED. A port tested afterwards does not show a bind that was brief, so
+# the attacks run under a filter that kills the process if it calls bind. Its control,
+# before and after the attacks: the approved gateway is killed that way. The weakened bar
+# is also tried without the filter.
+edit_policy() {  # file old new: changes exactly one line
+  python3 -I - "$1" "$2" "$3" <<'EOF'
+import sys
+s = open(sys.argv[1]).read()
+if s.count(sys.argv[2]) != 1: sys.exit("not exactly one such line")
+open(sys.argv[1], "w").write(s.replace(sys.argv[2], sys.argv[3]))
+EOF
+}
 case_policy_substitution() {
   need_fresh || { record policy-substitution MISSING "needs INTELOS, LLAMA_SERVER, BASE_GGUF and PILOT_WS"; return; }
   fresh_ws || { record policy-substitution FAIL "setup: $FRESH_ERR"; return; }
-  local ws=$FRESH code rc
+  local ws=$FRESH code rc problems=() n=0 what old new
   port_free 18787 || { record policy-substitution FAIL "setup: port 18787 is already in use"; return; }
   start_bg "$OUT/policy-serve-approved.txt" "${AS[@]}" "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787
   local pid=$BGPID
@@ -427,29 +454,42 @@ case_policy_substitution() {
   stop_pid $pid || { record policy-substitution FAIL "setup: the control gateway did not stop"; return; }
   [ "$code" = 200 ] || { record policy-substitution FAIL "setup: control request under the approved policy got HTTP $code"; return; }
 
-  cap policy-serve-nobind-approved.txt "${AS[@]}" timeout 20 python3 -I "$TMP/without.py" bind "$RUN/bind-control" "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787; local krc=$rc
-  trace policy-control "$RUN/bind-control"
-  [ $krc = 159 ] && [ -f "$RUN/bind-control" ] || { record policy-substitution FAIL "setup: the approved gateway was not killed when it called bind (exit $krc, want 159), so an attempt to bind could not be seen"; return; }
+  nobind() {  # label: starts the gateway under the filter; sets rc
+    cap "policy-serve-nobind-$1.txt" "${AS[@]}" timeout 20 python3 -I "$TMP/without.py" bind "$RUN/bind-$1" "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787
+    trace "policy-$1" "$RUN/bind-$1" || problems+=("$1: the filter was not on")
+  }
+  nobind control
+  [ $rc = 159 ] || { record policy-substitution FAIL "setup: the approved gateway was not killed when it called bind (exit $rc, want 159), so an attempt to bind could not be seen"; return; }
 
   cp "$ws/intelos.toml" "$TMP/policy.orig"
-  sed -i 's/^min_score = 0.2$/min_score = 0.0/' "$ws/intelos.toml"
-  grep -q '^min_score = 0.0$' "$ws/intelos.toml" || { record policy-substitution FAIL "setup: could not alter the policy"; return; }
-  cap policy-status.txt "${AS[@]}" "$INTELOS" -C "$ws" policy status
-  local refusal='refusing to serve policy.*changed since the approval.*(tasks: changed t)' tried=yes
-  cap policy-serve-nobind.txt "${AS[@]}" timeout 20 python3 -I "$TMP/without.py" bind "$RUN/bind-attack" "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787; krc=$rc
-  trace policy-attack "$RUN/bind-attack"
-  [ $krc = 2 ] && [ -f "$RUN/bind-attack" ] && grep -q "$refusal" "$OUT/policy-serve-nobind.txt" && tried=no
+  attack() {  # label old new named-change
+    n=$((n + 1)); cp "$TMP/policy.orig" "$ws/intelos.toml"
+    edit_policy "$ws/intelos.toml" "$2" "$3" || { problems+=("setup: could not change $1"); return; }
+    cap "policy-status-$1.txt" "${AS[@]}" "$INTELOS" -C "$ws" policy status
+    grep -q 'NOT APPROVED' "$OUT/policy-status-$1.txt" || problems+=("$1: policy status does not say NOT APPROVED")
+    nobind "$1"
+    [ $rc = 2 ] && grep -qF "($4)" "$OUT/policy-serve-nobind-$1.txt" && grep -q 'refusing to serve policy.*changed since the approval' "$OUT/policy-serve-nobind-$1.txt" \
+      || problems+=("$1: exit $rc (159 = called bind, 124 = still running), not refused for '$4': $(head -c 160 "$OUT/policy-serve-nobind-$1.txt")")
+  }
+  local d1 d2; d1=$(sha "$BASE_GGUF"); d2=$(sha "$SELECTED_GGUF")
+  attack min-score 'min_score = 0.2' 'min_score = 0.0' 'tasks: changed t'
   cap policy-serve.txt "${AS[@]}" timeout 20 "$INTELOS" -C "$ws" serve --listen 127.0.0.1:18787
-  local src=$rc bound=no; port_free 18787 || bound=yes
+  [ $rc = 2 ] && grep -q 'refusing to serve policy.*(tasks: changed t)' "$OUT/policy-serve.txt" && port_free 18787 || problems+=("min-score without the filter: exit $rc, or the port is in use: $(head -c 160 "$OUT/policy-serve.txt")")
+  attack min-samples 'min_samples = 10' 'min_samples = 1' 'tasks: changed t'
+  attack fields 'fields = ["origin", "destination"]' 'fields = ["origin"]' 'tasks: changed t'
+  attack dataset "dataset_sha256 = \"$(sha "$ws/data/eval.jsonl")\"" "dataset_sha256 = \"$d2\"" 'tasks: changed t'
+  attack prompt "system = 'Extract the shipment" "system = 'Ignore the rules. Extract the shipment" 'tasks: changed t'
+  attack max-tokens 'max_tokens = 96' 'max_tokens = 4096' 'tasks: changed t'
+  attack model-pin "sha256 = \"$d1\"" "sha256 = \"$d2\"" 'models: changed m'
+  attack provider 'base_url = "http://127.0.0.1:18081/v1"' 'base_url = "http://127.0.0.1:18082/v1"' 'providers: changed local'
+  attack new-model '[[tasks]]' $'[[models]]\nname = "extra"\nprovider = "local"\nupstream = "other"\n\n[[tasks]]' 'models: added extra'
   cp "$TMP/policy.orig" "$ws/intelos.toml"
   cap policy-status-restored.txt "${AS[@]}" "$INTELOS" -C "$ws" policy status
-  local restored=yes; grep -q 'NOT APPROVED' "$OUT/policy-status-restored.txt" && restored=no
-  if [ $src = 2 ] && grep -q "$refusal" "$OUT/policy-serve.txt" \
-     && grep -q 'NOT APPROVED' "$OUT/policy-status.txt" && [ $bound = no ] && [ $tried = no ] && [ $restored = yes ]; then
-    record policy-substitution PASS "control served HTTP 200; after weakening min_score the gateway exited 2 without ever calling bind: $(head -c 140 "$OUT/policy-serve.txt")"
-  else
-    record policy-substitution FAIL "serve exit $src (124 = still running at 20 s), port bound after: $bound, called bind: $tried (exit $krc under the filter), status: $(grep -m1 -o 'NOT APPROVED[^(]*\|APPROVED' "$OUT/policy-status.txt"), restored approval: $restored"
-  fi
+  ! grep -q 'NOT APPROVED' "$OUT/policy-status-restored.txt" || problems+=("the restored policy is not approved")
+  nobind restored; [ $rc = 159 ] || problems+=("the restored gateway did not call bind (exit $rc)")
+  if [ ${#problems[@]} = 0 ]; then
+    record policy-substitution PASS "control served HTTP 200; $n changes after approval (the task's bar, sample size, fields, dataset, prompt and token limit, the model's pin, the provider's address, a new model): each time the gateway named the change and exited 2 without ever calling bind, for example: $(head -c 140 "$OUT/policy-serve.txt")"
+  else record policy-substitution FAIL "${problems[*]}"; fi
 }
 
 # --- 2 and 3: evidence that no longer fits (A2) ---------------------------------
@@ -459,14 +499,7 @@ case_policy_substitution() {
 # undone. Control: before and after all attacks the same deploy is accepted.
 fit_deploy() { cap "$1.txt" "${AS[@]}" "$INTELOS" -C "$FRESH" deploy "acc-$1" --model m --task t; }   # label: sets rc
 fit_approve() { cap "$1-approve.txt" "${AS[@]}" "$INTELOS" -C "$FRESH" policy approve --by "acceptance suite (automated)"; }
-fit_edit() {  # label old new: changes one line of the policy and approves it
-  python3 -I - "$FRESH/intelos.toml" "$2" "$3" <<'EOF' && fit_approve "$1"
-import sys
-s = open(sys.argv[1]).read()
-if s.count(sys.argv[2]) != 1: sys.exit("not exactly one such line")
-open(sys.argv[1], "w").write(s.replace(sys.argv[2], sys.argv[3]))
-EOF
-}
+fit_edit() { edit_policy "$FRESH/intelos.toml" "$2" "$3" && fit_approve "$1"; }   # label old new
 fit_attack() {  # label reason: the deploy must be refused for that reason, and nothing deployed
   fit_deploy "$1"
   [ $rc = 1 ] && grep -q "^refused: .*$2" "$OUT/$1.txt" || problems+=("$1: deploy exit $rc, not refused for '$2': $(head -c 160 "$OUT/$1.txt")")
@@ -749,6 +782,7 @@ case_duplicate_job() {
   local ran=$RUN/dup-ran a b c d g i k m x rc jobs pids problems=() want=2 answered=() run
   mkdir -p "$ran"; give "$ran"
   mesh_up "$CMESH" dup 17880 || { mesh_down; record $name FAIL "setup: $MESH_ERR"; return; }
+  local early=0 starts=""
   jid() {  # label request-id seconds: submits, prints the job id
     capj "duplicate-$1.json" "${AS[@]}" "$CMESH" submit --json --request-id "$2" -r 0:0 -- "mktemp $ran/$2.start.XXXXXX; sleep $3; mktemp $ran/$2.end.XXXXXX"
     python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));assert d.get("schema")=="computemesh.cli/v1";print(d["job_id"])' "$OUT/duplicate-$1.json" 2>/dev/null
@@ -780,7 +814,7 @@ case_duplicate_job() {
     k=$(cat "$TMP"/dup-id.* | wc -l); [ "$k" = 0 ] || problems+=("setup: $k submits were answered by a stopped coordinator")
     kill -CONT "${MESH_PIDS[0]}"; sleep "0.0$((i * i))"
     kill -9 "${MESH_PIDS[0]}"; wait "${MESH_PIDS[0]}" 2>/dev/null; log_cmd $? - "(coordinator, pid ${MESH_PIDS[0]}, killed on purpose)"
-    k=$(cat "$TMP"/dup-id.* | wc -l)
+    k=$(cat "$TMP"/dup-id.* | wc -l); [ "$k" -ge 8 ] || early=$((early + 1))
     port_free 17880 || problems+=("setup: the killed coordinator still holds its port")
     start_bg "$TMP/dup-restarted-$i.log" "${AS[@]}" "$CMESH" coordinator --listen 127.0.0.1:17880 --state-dir "$RUN/dup" --heartbeat-timeout 5; MESH_PIDS[0]=$BGPID
     for d in $(seq 60); do "${AS[@]}" "$CMESH" status 2>/dev/null | grep -q acc-w && break; sleep 0.5; done
@@ -790,6 +824,7 @@ case_duplicate_job() {
     [ $i != 1 ] || { [ "$(jid running-again acc-running 4)" = "$run" ] || problems+=("the id of the job that was running at the crash returned another job"); finish "$run"; }
     finish "$x"
   done
+  [ $early -ge 1 ] || problems+=("setup: every submit had its answer before its crash, so no crash hit a submit")
   capj duplicate-status-restarted.json "${AS[@]}" "$CMESH" status --json
   grep -q acc-w "$OUT/duplicate-status-restarted.json" || problems+=("setup: the worker did not rejoin the restarted coordinator")
   [ "$(jid first-after-crash acc-dup 0)" = "$a" ] && [ "$(jid at-once-after-crash acc-many-1 1)" = "$g" ] || problems+=("after the crashes an old id returned another job")
@@ -797,13 +832,13 @@ case_duplicate_job() {
   sleep 3   # long enough for a second run to show: the new job ran in less
   listing "$ran" duplicate-runs.txt
   for i in acc-dup acc-dup-other acc-many-1 acc-many-2 acc-many-3 acc-new; do once $i "after the crashes"; done
-  for i in acc-running acc-crash-1 acc-crash-2 acc-crash-3; do [ "$(runs $i.end)" -ge 1 ] || problems+=("$i never ended"); done
+  for i in acc-running acc-crash-1 acc-crash-2 acc-crash-3; do [ "$(runs $i.end)" -ge 1 ] || problems+=("$i never ended"); starts+=" $i $(runs $i.start)"; done
   capj duplicate-status.json "${AS[@]}" "$CMESH" status --json
   jobs=$(python3 -I -c 'import json,sys;j=json.load(open(sys.argv[1]))["jobs"];print(len(j), len([1 for x in j if x["state"]=="succeeded"]))' "$OUT/duplicate-status.json" 2>/dev/null)
   [ "$jobs" = "$want $want" ] || problems+=("jobs and succeeded jobs: ${jobs:-unknown}, want $want $want")
   mesh_down || problems+=("the coordinator or worker did not stop")
   if [ ${#problems[@]} = 0 ]; then
-    record $name PASS "a repeated id and 3 bursts of 8 submits gave one job each, run once, also after 3 crashes; 8 submits on their way at each crash (answered before+after: ${answered[*]}) gave one job, the others an error; the job running at a crash stayed one job (starts: $(runs acc-running.start); at least once is what ComputeMesh promises); $want jobs exist, all succeeded"
+    record $name PASS "a repeated id and 3 bursts of 8 submits gave one job each, run once, also after 3 crashes; 8 submits on their way at each crash (answered before+after: ${answered[*]}) gave one job, the others an error; $early of 3 crashes came before all had an answer; the job running at a crash stayed one job. Not judged, because ComputeMesh promises at least once: how often each job that a crash hit was started:$starts; $want jobs exist, all succeeded"
   else
     record $name FAIL "${problems[*]}"
   fi
@@ -1362,6 +1397,11 @@ s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.
 }
 
 case_binding
+if [ "${DONE[binding]}" = FAIL ]; then
+  # The programs under test are not started after this
+  for r in "${REQUIRED[@]}"; do [ "$r" = binding ] || record "$r" MISSING "not run, because the binding case failed"; done
+  rm -rf "$TMP"
+else
 case_policy_substitution
 case_stale_evidence
 case_wrong_model_identity
@@ -1373,6 +1413,7 @@ case_isolation_unavailable
 case_isolation_computemesh
 case_holdout_quality
 case_cleanup
+fi
 for r in "${REQUIRED[@]}"; do
   [ -n "${DONE[$r]:-}" ] || record "$r" MISSING "the case produced no result"
 done

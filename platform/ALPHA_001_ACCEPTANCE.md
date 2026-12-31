@@ -15,6 +15,14 @@ The pilot ran end to end with real binaries and a real open-weight model, and mo
 
 Evidence is in `pilot/results/` and `acceptance/results/`. The ledger chain verifies at 25 records (head `e0e15099…`). Deviations from the pre-registered plan are in `pilot/results/DEVIATIONS.md`.
 
+## Update, 2026-12-31: revision 5 was `NOT_ACCEPTED`, revision 6 fixes the cause
+
+- **Independent run of revision 5: `NOT_ACCEPTED`.** 11 PASS, `binding` FAIL. All owner-signed digests matched and all five cross-checks were MATCH. The evidence is with the owner.
+- **The cause was the package's instructions.** They left the suite's files writable for the programs under test on machines where container shells start with umask `0000`. `binding` found that. It then did not try its 34 altered inputs, and the 11 PASS were made without the protection they rely on.
+- **This run showed no fault in `intelos` or the other programs.** It does not show that they are free of faults either.
+- **Revision 6 fixes the cause** and 10 of the 12 other weaknesses that the reviewer listed, and discloses two. See `acceptance/README.md`.
+- **It needs new signed pins and a new independent run.** The verdict stays NOT ACCEPTED until the owner records one. No human security or cryptographic review has been done, and no physical workers were used.
+
 ## Update, 2026-12-28: revision 4 was `ELIGIBLE`, revision 5 fixes the weaknesses found
 
 - **Independent run of revision 4: `ELIGIBLE`.** All 12 required cases PASS and all five cross-checks MATCH, against owner-signed pins. The reviewer was again a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
