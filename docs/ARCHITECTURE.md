@@ -25,13 +25,13 @@ Every piece of evidence becomes one record (`src/evidence.rs`):
 | `status` | `pass`, `fail`, `inconclusive` or `info` |
 | `title` | One-line summary |
 | `detail` | Source-specific JSON (requirements, findings, job output) |
-| `payload_sha256` | SHA-256 of the raw artifact the record came from. For CodeProof also of the result of `check-proof`, for NeuralSurgeon also of `--fail-on` |
+| `payload_sha256` | SHA-256 of the raw artifact the record came from. For CodeProof also of the result of `check-proof`, for NeuralSurgeon also of `--fail-on`. A reading whose result comes back after another one gets a derived value ([INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §2) |
 | `recorded_at` | RFC 3339 UTC, seconds |
 | `prev_hash`, `hash` | Hash chain (below) |
 
 `info` records something that happened without a verdict (a job was submitted). It never affects the posture.
 
-Records are **idempotent** on `(source, subject, kind, payload_sha256)`: ingesting the same report twice, with the same result, returns the existing record.
+Records are **idempotent** on `(source, subject, kind, payload_sha256)`: ingesting the same report twice in a row, with the same result, returns the existing record. If another result was recorded in between, a built-in reader appends a new record (`Ledger::append_readings`), because the check ran again; an envelope with the same bytes stays the record it was.
 
 ## 2. The ledger and its hash chain
 

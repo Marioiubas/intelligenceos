@@ -390,3 +390,207 @@ fn a_recorded_pass_over_a_part_of_the_data_does_not_count() {
     ws.record("t/a", "model_evaluation", "pass", 2, whole);
     ws.deploy("a");
 }
+
+/// A project with a passing CodeProof report, and a `codeproof` whose
+/// check-proof ends with `exit`.
+fn ingest_checked_report(ws: &Ws, exit: i32) {
+    use std::os::unix::fs::PermissionsExt;
+    let root = ws.dir.path().canonicalize().unwrap();
+    fs::create_dir_all(root.join("p/.codeproof")).unwrap();
+    let report = json!({"schema_version": "0.8.0", "verdict": "pass", "proof_hash": "x",
+        "project_name": "p", "requirements": []});
+    fs::write(root.join("p/.codeproof/report.json"), report.to_string()).unwrap();
+    // The exit code is read from a file: rewriting a script that another
+    // process still holds open would fail.
+    fs::write(root.join("exit"), exit.to_string()).unwrap();
+    let tool = root.join("codeproof.sh");
+    if !tool.exists() {
+        let script = format!("#!/bin/sh\nexit $(cat '{}')\n", root.join("exit").display());
+        fs::write(&tool, script).unwrap();
+        fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let mut c = ws.command(&["ingest", "codeproof", "p"]);
+    let o = c.env("INTELOS_CODEPROOF", &tool).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+#[test]
+fn a_check_that_fails_again_counts_again() {
+    let ws = Ws::new(&["a"]);
+    let gate = || ws.run(&["gate", "-r", "codeproof"]).0;
+    ingest_checked_report(&ws, 1);
+    assert_ne!(gate(), 0);
+    ingest_checked_report(&ws, 0);
+    assert_eq!(gate(), 0);
+    // The report is the same as at first. The check is not: it ran just now.
+    ingest_checked_report(&ws, 1);
+    assert_ne!(gate(), 0, "the newest check failed, the gate passes");
+    // And a check that passes again counts again too.
+    ingest_checked_report(&ws, 0);
+    assert_eq!(gate(), 0, "the newest check passed, the gate does not");
+}
+
+#[test]
+fn a_threshold_that_was_used_before_counts_again() {
+    let ws = Ws::new(&["a"]);
+    let run = ws.dir.path().join("r");
+    fs::create_dir_all(&run).unwrap();
+    let meta = json!({"format_version": 1, "name": "l", "created": "2026-12-08T10:00:00",
+        "steps": 1, "status": "ok", "error": null});
+    fs::write(run.join("meta.json"), meta.to_string()).unwrap();
+    let found = json!([{"severity": "warning", "title": "loss spike", "detector": "s", "id": "1"}]);
+    fs::write(run.join("findings.json"), found.to_string()).unwrap();
+    let ingest = |on: &str| ws.ok(&["ingest", "neuralsurgeon", "r", "--fail-on", on]);
+    let gate = || ws.run(&["gate", "-r", "neuralsurgeon"]).0;
+    ingest("warning");
+    assert_ne!(gate(), 0);
+    ingest("error");
+    assert_eq!(gate(), 0);
+    ingest("warning");
+    assert_ne!(gate(), 0, "the newest reading failed, the gate passes");
+}
+
+#[test]
+fn guard_the_same_check_with_the_same_result_is_recorded_once() {
+    let ws = Ws::new(&["a"]);
+    for (exit, records) in [(0, 1), (0, 1), (1, 2), (1, 2), (1, 2)] {
+        ingest_checked_report(&ws, exit);
+        assert_eq!(ws.of_kind("verification").len(), records, "exit {exit}");
+    }
+}
+
+#[test]
+fn a_gateway_that_cannot_write_its_log_still_answers() {
+    use std::io::{BufRead, BufReader};
+    let ws = Ws::new(&["a"]);
+    ws.pass("a");
+    ws.deploy("a");
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    let mut c = ws.command(&["serve", "--listen", &format!("127.0.0.1:{port}")]);
+    c.stdout(Stdio::null()).stderr(Stdio::piped());
+    let mut g = Server(c.spawn().unwrap(), port);
+    // Read the first line, then close the log: every later line fails, as on
+    // a full disk.
+    let mut log = BufReader::new(g.0.stderr.take().unwrap());
+    log.read_line(&mut String::new()).unwrap();
+    for _ in 0..200 {
+        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    drop(log);
+    // Without panicking on a connection that is closed without an answer.
+    let ask = || {
+        let body = json!({"model": "x", "messages": [{"role": "user", "content": "number 7"}]});
+        ws.rt.block_on(async {
+            let c = reqwest::Client::builder().no_proxy().build().unwrap();
+            let url = format!("http://127.0.0.1:{port}/v1/chat/completions");
+            let r = c.post(url).json(&body).send().await;
+            r.map(|r| r.status().as_u16()).unwrap_or(0)
+        })
+    };
+    ws.sql(
+        "CREATE TRIGGER full BEFORE INSERT ON records WHEN NEW.kind = 'inference'
+         BEGIN SELECT RAISE(ABORT, 'no space'); END",
+    );
+    assert_eq!(ask(), 200, "the model answered, the client gets nothing");
+    ws.sql(
+        "DROP TRIGGER full; CREATE TRIGGER full BEFORE INSERT ON records
+         BEGIN SELECT RAISE(ABORT, 'no space'); END",
+    );
+    assert_eq!(ask(), 503);
+}
+
+#[test]
+fn a_folder_with_runs_of_one_name_is_recorded_once() {
+    let ws = Ws::new(&["a"]);
+    for (dir, status) in [("1", "error"), ("2", "ok")] {
+        let run = ws.dir.path().join("runs").join(dir);
+        fs::create_dir_all(&run).unwrap();
+        let meta = json!({"format_version": 1, "name": "l", "steps": 1, "status": status,
+            "created": format!("2026-12-0{dir}T10:00:00")});
+        fs::write(run.join("meta.json"), meta.to_string()).unwrap();
+        fs::write(run.join("findings.json"), "[]").unwrap();
+    }
+    for _ in 0..3 {
+        ws.ok(&["ingest", "neuralsurgeon", "runs"]);
+        assert_eq!(ws.of_kind("training_run").len(), 2);
+        assert_eq!(ws.run(&["gate", "-r", "neuralsurgeon"]).0, 0);
+    }
+}
+
+#[test]
+fn a_sandbox_audit_chain_that_fails_again_counts_again() {
+    use std::os::unix::fs::PermissionsExt;
+    let ws = Ws::new(&["a"]);
+    let root = ws.dir.path().canonicalize().unwrap();
+    let host = json!({"version": "broker.exec/v1", "os": "linux", "arch": "x86_64",
+        "layers": [{"name": "ns", "required": true, "ok": true}], "limits": {}});
+    fs::write(root.join("host"), host.to_string()).unwrap();
+    let broker = root.join("broker.sh");
+    let dir = root.display();
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = capabilities ]; then cat '{dir}/host'; else cat '{dir}/audit'; fi\n"
+    );
+    fs::write(&broker, script).unwrap();
+    fs::set_permissions(&broker, fs::Permissions::from_mode(0o755)).unwrap();
+    // Two sessions of one task: (verified, session records, gate passes).
+    for (verified, records, pass) in [
+        (false, 2, false),
+        (true, 4, true),
+        (true, 4, true),
+        (false, 6, false),
+        (false, 6, false),
+        (true, 8, true),
+    ] {
+        let session = |id: &str| {
+            json!({"session_id": id, "kind": "exec", "task": "t",
+                "execution": {"state": "succeeded"}, "decisions": {"allowed": 1, "denied": 0}})
+        };
+        let audit = json!({"version": "broker.evidence/v1", "audit": {"verified": verified},
+            "sessions": [session("s2"), session("s1")]});
+        fs::write(root.join("audit"), audit.to_string()).unwrap();
+        let mut c = ws.command(&["sandbox"]);
+        let o = c.env("INTELOS_BROKER", &broker).output().unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(ws.of_kind("sandbox_session").len(), records);
+        assert_eq!(ws.run(&["gate", "-r", "sandbox"]).0 == 0, pass);
+    }
+}
+
+#[test]
+fn a_control_api_that_cannot_write_its_log_still_answers() {
+    use std::io::{BufRead, BufReader};
+    let ws = Ws::new(&["a"]);
+    ws.pass("a");
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    let token = "0123456789abcdef-test";
+    let mut c = ws.command(&["api", "--listen", &format!("127.0.0.1:{port}")]);
+    c.env("INTELOS_API_TOKEN", token)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let mut api = Server(c.spawn().unwrap(), port);
+    // The first line comes when the port is bound. Then the log is closed.
+    let mut log = BufReader::new(api.0.stderr.take().unwrap());
+    log.read_line(&mut String::new()).unwrap();
+    drop(log);
+    ws.sql(
+        "CREATE TRIGGER full BEFORE INSERT ON records BEGIN SELECT RAISE(ABORT, 'no space'); END",
+    );
+    let status = ws.rt.block_on(async {
+        let c = reqwest::Client::builder().no_proxy().build().unwrap();
+        let r = c
+            .post(format!("http://127.0.0.1:{port}/api/v1/deployments"))
+            .bearer_auth(token)
+            .json(&json!({"alias": "x", "model": "a", "task": "t"}))
+            .send()
+            .await;
+        r.map(|r| r.status().as_u16()).unwrap_or(0)
+    });
+    assert_eq!(status, 500);
+}

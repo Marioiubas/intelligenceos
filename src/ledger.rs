@@ -11,11 +11,12 @@
 //! the newest records. Detecting that needs the head hash stored somewhere
 //! else (a signed checkpoint, a commit); `intelos verify` prints it for that.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::SystemTime;
 
 use anyhow::{bail, Context, Result};
-use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use serde_json::Value;
 
 use crate::evidence::{sha256_hex, NewRecord, Record, Status};
@@ -150,6 +151,105 @@ impl Ledger {
         self.insert(new, &now, Some((since, kinds)))
     }
 
+    /// Append what a built-in reader read just now, oldest first. Unlike an
+    /// envelope, a reading is a check that ran again: it is a repetition only
+    /// if the *newest* records of its (source, subject, kind) already say the
+    /// same, with the same status. A result that comes back after another one
+    /// is a new record, so the newest check always counts.
+    ///
+    /// `per` names a field of `detail` that tells independent items of one
+    /// subject apart; each is then compared with its own records only.
+    ///
+    /// All of it is one transaction. The result has one entry per reading.
+    pub fn append_readings(
+        &mut self,
+        readings: Vec<NewRecord>,
+        per: Option<&str>,
+    ) -> Result<Vec<Appended>> {
+        let now = humantime::format_rfc3339_seconds(SystemTime::now()).to_string();
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let item = |r: &NewRecord| per.map(|f| (f, r.detail[f].clone()));
+        let key = |r: &NewRecord| {
+            let item = item(r).map(|(_, v)| v.to_string());
+            (r.source.clone(), r.subject.clone(), r.kind.clone(), item)
+        };
+        // The readings of each group. Equal ones in a row are one reading:
+        // the later ones only point to the first.
+        let mut groups: BTreeMap<_, Vec<usize>> = BTreeMap::new();
+        let mut same_as: Vec<usize> = Vec::new();
+        for (i, r) in readings.iter().enumerate() {
+            let group = groups.entry(key(r)).or_default();
+            let equal = |j: &&usize| {
+                let j = &readings[**j];
+                j.payload_sha256 == r.payload_sha256 && j.status == r.status
+            };
+            match group.last().filter(equal) {
+                Some(j) => same_as.push(*j),
+                None => {
+                    group.push(i);
+                    same_as.push(i);
+                }
+            }
+        }
+        // The records that already hold readings: the longest run of newest
+        // records of a group that its readings begin with.
+        let mut held: BTreeMap<usize, Record> = BTreeMap::new();
+        for members in groups.values() {
+            let first = &readings[members[0]];
+            let newest = newest_of(&tx, first, item(first).as_ref(), members.len() + 1)?;
+            let begins_with = |n: &usize| {
+                (0..*n).all(|i| {
+                    let at = newest.len() - n + i;
+                    let before = at.checked_sub(1).map(|b| &newest[b]);
+                    holds(&newest[at], before, &readings[members[i]])
+                })
+            };
+            let most = members.len().min(newest.len());
+            let n = (1..=most).rev().find(begins_with).unwrap_or(0);
+            held.extend(
+                members
+                    .iter()
+                    .copied()
+                    .zip(newest[newest.len() - n..].iter().cloned()),
+            );
+        }
+        let mut out: Vec<Appended> = Vec::new();
+        for (i, mut new) in readings.into_iter().enumerate() {
+            let old = match same_as[i] {
+                j if j < i => Some(out[j].record.clone()),
+                _ => held.remove(&i),
+            };
+            if let Some(record) = old {
+                out.push(Appended {
+                    superseded_by: superseded_by(&tx, &record)?,
+                    record,
+                    duplicate: true,
+                });
+                continue;
+            }
+            let known: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM records WHERE source = ?1
+                 AND subject = ?2 AND kind = ?3 AND payload_sha256 = ?4)",
+                params![new.source, new.subject, new.kind, new.payload_sha256],
+                |r| r.get(0),
+            )?;
+            if known {
+                let last = newest_of(&tx, &new, item(&new).as_ref(), 1)?;
+                let last = last.last().map_or(GENESIS, |r| r.hash.as_str());
+                new.payload_sha256 = again(&new.payload_sha256, last);
+            }
+            out.push(Appended {
+                record: write(&tx, new, &now)?,
+                duplicate: false,
+                superseded_by: None,
+            });
+        }
+        tx.commit()?;
+        Ok(out)
+    }
+
     /// `seq` of the newest record; 0 for an empty ledger.
     pub fn newest_seq(&self) -> Result<i64> {
         Ok(self
@@ -194,54 +294,16 @@ impl Ledger {
             .optional()?;
         if let Some(record) = existing {
             let record = record?;
-            let superseded_by = tx.query_row(
-                "SELECT MAX(seq) FROM records
-                 WHERE source = ?1 AND subject = ?2 AND kind = ?3 AND status != 'info' AND seq > ?4",
-                params![new.source, new.subject, new.kind, record.seq],
-                |r| r.get(0),
-            )?;
             return Ok(Ok(Appended {
+                superseded_by: superseded_by(&tx, &record)?,
                 record,
                 duplicate: true,
-                superseded_by,
             }));
         }
-        let prev_hash: String = tx
-            .query_row(
-                "SELECT hash FROM records ORDER BY seq DESC LIMIT 1",
-                [],
-                |r| r.get(0),
-            )
-            .optional()?
-            .unwrap_or_else(|| GENESIS.to_string());
-        let detail = canonical_json(&new.detail);
-        let hash = record_hash(&prev_hash, recorded_at, &new, &detail);
-        tx.execute(
-            "INSERT INTO records (hash, prev_hash, recorded_at, source, subject, kind, status, title, detail, payload_sha256)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![
-                hash,
-                prev_hash,
-                recorded_at,
-                new.source,
-                new.subject,
-                new.kind,
-                new.status.as_str(),
-                new.title,
-                detail,
-                new.payload_sha256
-            ],
-        )?;
-        let seq = tx.last_insert_rowid();
+        let record = write(&tx, new, recorded_at)?;
         tx.commit()?;
         Ok(Ok(Appended {
-            record: Record {
-                seq,
-                hash,
-                prev_hash,
-                recorded_at: recorded_at.to_string(),
-                record: new,
-            },
+            record,
             duplicate: false,
             superseded_by: None,
         }))
@@ -359,6 +421,94 @@ impl Ledger {
     pub fn raw_connection(&self) -> &Connection {
         &self.conn
     }
+}
+
+/// The `n` newest records of `like`'s (source, subject, kind), and of one item
+/// of it if `item` is given as the `detail` field's value; oldest first.
+fn newest_of(
+    tx: &Transaction<'_>,
+    like: &NewRecord,
+    item: Option<&(&str, Value)>,
+    n: usize,
+) -> Result<Vec<Record>> {
+    let mut stmt = tx.prepare_cached(
+        "SELECT * FROM records WHERE source = ?1 AND subject = ?2 AND kind = ?3 ORDER BY seq DESC",
+    )?;
+    let mut rows = stmt.query(params![like.source, like.subject, like.kind])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        if out.len() == n {
+            break;
+        }
+        let r = row_to_record(row)??;
+        if item.is_none_or(|(field, v)| r.record.detail[field] == *v) {
+            out.push(r);
+        }
+    }
+    out.reverse();
+    Ok(out)
+}
+
+/// Whether `r` is a record of the reading `new`. `before` is the record that
+/// came before it, for a reading that was recorded [`again`].
+fn holds(r: &Record, before: Option<&Record>, new: &NewRecord) -> bool {
+    let p = &r.record.payload_sha256;
+    r.record.status == new.status
+        && (*p == new.payload_sha256
+            || before.is_some_and(|b| *p == again(&new.payload_sha256, &b.hash)))
+}
+
+/// The `payload_sha256` of a reading that comes back after another one. Records
+/// are unique on it, so it also names the record the reading comes after.
+fn again(payload_sha256: &str, after: &str) -> String {
+    sha256_hex(format!("{payload_sha256}\0again-after={after}").as_bytes())
+}
+
+/// The newest record that counts instead of `r`, if there is one.
+fn superseded_by(tx: &Transaction<'_>, r: &Record) -> Result<Option<i64>> {
+    Ok(tx.query_row(
+        "SELECT MAX(seq) FROM records
+         WHERE source = ?1 AND subject = ?2 AND kind = ?3 AND status != 'info' AND seq > ?4",
+        params![r.record.source, r.record.subject, r.record.kind, r.seq],
+        |row| row.get(0),
+    )?)
+}
+
+/// Add `new` to the end of the chain.
+fn write(tx: &Transaction<'_>, new: NewRecord, recorded_at: &str) -> Result<Record> {
+    let prev_hash: String = tx
+        .query_row(
+            "SELECT hash FROM records ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?
+        .unwrap_or_else(|| GENESIS.to_string());
+    let detail = canonical_json(&new.detail);
+    let hash = record_hash(&prev_hash, recorded_at, &new, &detail);
+    tx.execute(
+        "INSERT INTO records (hash, prev_hash, recorded_at, source, subject, kind, status, title, detail, payload_sha256)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![
+            hash,
+            prev_hash,
+            recorded_at,
+            new.source,
+            new.subject,
+            new.kind,
+            new.status.as_str(),
+            new.title,
+            detail,
+            new.payload_sha256
+        ],
+    )?;
+    Ok(Record {
+        seq: tx.last_insert_rowid(),
+        hash,
+        prev_hash,
+        recorded_at: recorded_at.to_string(),
+        record: new,
+    })
 }
 
 fn broken(n: usize, head: &str, error: String) -> VerifyReport {
@@ -537,6 +687,81 @@ mod tests {
         l.append(rec("b", Status::Pass, "3")).unwrap();
         let again = l.append(rec("a", Status::Fail, "1")).unwrap();
         assert_eq!((again.record.seq, again.superseded_by), (1, Some(2)));
+    }
+
+    /// Read `payloads` in one call; `seq` of each, negative if nothing was written.
+    fn read(l: &mut Ledger, payloads: &[&str], per: Option<&str>) -> Vec<i64> {
+        let readings = payloads.iter().map(|p| {
+            let status = if p.starts_with('f') {
+                Status::Fail
+            } else {
+                Status::Pass
+            };
+            let mut r = rec("a", status, p);
+            r.detail = json!({"item": p.split(':').nth(1)});
+            r
+        });
+        let out = l.append_readings(readings.collect(), per).unwrap();
+        out.iter()
+            .map(|a| a.record.seq * if a.duplicate { -1 } else { 1 })
+            .collect()
+    }
+
+    #[test]
+    fn a_reading_is_a_repetition_only_of_the_newest_record() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        for (payload, seq) in [
+            ("f", 1),
+            ("f", -1),
+            ("p", 2),
+            ("f", 3),
+            ("f", -3),
+            ("p", 4),
+            ("p", -4),
+            ("f", 5),
+            ("f", -5),
+        ] {
+            assert_eq!(read(&mut l, &[payload], None), [seq], "{payload}");
+        }
+        // The same report with another status is another result.
+        let mut other = rec("a", Status::Inconclusive, "f");
+        other.detail = json!({});
+        let a = l.append_readings(vec![other], None).unwrap();
+        assert!(!a[0].duplicate);
+        assert!(l.verify().unwrap().ok);
+        // An envelope with a payload seen before stays the first one.
+        assert_eq!(l.append(rec("a", Status::Fail, "f")).unwrap().record.seq, 1);
+    }
+
+    #[test]
+    fn several_readings_of_one_subject_are_compared_together() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        assert_eq!(read(&mut l, &["f1", "p2"], None), [1, 2]);
+        assert_eq!(read(&mut l, &["f1", "p2"], None), [-1, -2]);
+        // A new one at the end, then only the last two.
+        assert_eq!(read(&mut l, &["f1", "p2", "f3"], None), [-1, -2, 3]);
+        assert_eq!(read(&mut l, &["p2", "f3"], None), [-2, -3]);
+        // An old one alone is read now, and all of them end with the last.
+        assert_eq!(read(&mut l, &["f1"], None), [4]);
+        assert_eq!(read(&mut l, &["f1", "p2", "f3"], None), [-4, 5, 6]);
+        assert_eq!(read(&mut l, &["f1", "p2", "f3"], None), [-4, -5, -6]);
+        assert_eq!(read(&mut l, &["p4", "p4"], None), [7, -7]);
+        assert_eq!(read(&mut l, &["p4", "p4"], None), [-7, -7]);
+        assert_eq!(read(&mut l, &["p4", "p4", "f5"], None), [-7, -7, 8]);
+        assert_eq!(read(&mut l, &["p4", "p4", "f5"], None), [-7, -7, -8]);
+        assert!(l.verify().unwrap().ok);
+    }
+
+    #[test]
+    fn independent_items_of_one_subject_are_compared_alone() {
+        let mut l = Ledger::open_in_memory().unwrap();
+        let per = Some("item");
+        assert_eq!(read(&mut l, &["p:x", "p:y"], per), [1, 2]);
+        // In any order, and with a new item first.
+        assert_eq!(read(&mut l, &["p:z", "p:y", "p:x"], per), [3, -2, -1]);
+        assert_eq!(read(&mut l, &["f:x"], per), [4]);
+        assert_eq!(read(&mut l, &["p:x", "p:y"], per), [5, -2]);
+        assert!(l.verify().unwrap().ok);
     }
 
     #[test]

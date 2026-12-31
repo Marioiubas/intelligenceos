@@ -275,8 +275,9 @@ impl Server {
                     approved_config: self.ws.approved_codeproof_config(),
                     ..Default::default()
                 };
-                let a = self.ledger.append(codeproof::ingest(&path, &opts)?)?;
-                Ok(appended(&a))
+                let reading = codeproof::ingest(&path, &opts)?;
+                let a = self.ledger.append_readings(vec![reading], None)?;
+                Ok(appended(&a[0]))
             }
             "ingest_neuralsurgeon" => {
                 let path = self.confined_path(args)?;
@@ -285,14 +286,9 @@ impl Server {
                     .and_then(Value::as_str)
                     .unwrap_or("warning")
                     .parse()?;
-                let mut out = Vec::new();
-                for run in neuralsurgeon::discover(&path)? {
-                    let a = self
-                        .ledger
-                        .append(neuralsurgeon::ingest_run(&run, fail_on)?)?;
-                    out.push(appended(&a));
-                }
-                Ok(json!({"records": out}))
+                let (runs, res) = neuralsurgeon::ingest(&mut self.ledger, &path, fail_on)?;
+                res?;
+                Ok(json!({"records": runs.iter().map(appended).collect::<Vec<_>>()}))
             }
             "record_evidence" => {
                 let s = |k: &str| {

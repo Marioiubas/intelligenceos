@@ -479,13 +479,15 @@ fn run(cli: Cli) -> Result<i32> {
                         binary: None,
                         approved_config: approved_config.or_else(|| ws.approved_codeproof_config()),
                     };
-                    print_appended(&ledger.append(codeproof::ingest(&path, &opts)?)?);
+                    let reading = codeproof::ingest(&path, &opts)?;
+                    for a in ledger.append_readings(vec![reading], None)? {
+                        print_appended(&a);
+                    }
                 }
                 Ingest::Neuralsurgeon { path, fail_on } => {
-                    let fail_on = fail_on.parse()?;
-                    for run in neuralsurgeon::discover(&path)? {
-                        print_appended(&ledger.append(neuralsurgeon::ingest_run(&run, fail_on)?)?);
-                    }
+                    let (runs, res) = neuralsurgeon::ingest(&mut ledger, &path, fail_on.parse()?)?;
+                    runs.iter().for_each(print_appended);
+                    res?;
                 }
                 Ingest::Envelope { file } => {
                     let raw = if file == "-" {
@@ -558,8 +560,7 @@ fn run(cli: Cli) -> Result<i32> {
             let ws = workspace(&cli.workspace)?;
             let mut ledger = ws.open_ledger()?;
             let (mut added, mut seen) = (0, 0);
-            for rec in sandbox::import(limit)? {
-                let a = ledger.append(rec)?;
+            for a in ledger.append_readings(sandbox::import(limit)?, Some("session_id"))? {
                 if a.duplicate {
                     seen += 1;
                 } else {

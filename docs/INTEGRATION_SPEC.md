@@ -50,6 +50,9 @@ Schema: [`schemas/evidence-envelope.v1.schema.json`](../schemas/evidence-envelop
 - Two genuinely different runs that happen to produce identical output would be deduplicated. If that matters, put a run id or timestamp in `detail`.
 - **A repeated record does not move to the top.** After `fail`, `pass`, and the first `fail` once more, the `pass` still counts: the third envelope is the first one again, not a new result. `ingest` then says `it does not count: #N is newer evidence`. An envelope from a tool that runs repeatedly should therefore always carry a run id or timestamp.
 - The built-in readers also hash what their verdict depends on besides the artifact: the result of `check-proof` (ok, failed or skipped) for CodeProof, and `--fail-on` for NeuralSurgeon. The same report with another result is a new record. Reports recorded before this rule was introduced are recorded once more when they are read again.
+- **For the built-in readers, a result that comes back counts again.** `ingest codeproof`, `ingest neuralsurgeon`, `intelos sandbox` and `intelos train` read something, or run a check, just now. That is a repetition (`already recorded`) only if the *newest* record of the same source, subject and kind has the same report and the same result. After `fail`, `pass`, the next `fail` is a new record, and it counts. The `payload_sha256` of such a record is SHA-256 of `<payload_sha256 of the reading>\0again-after=<hash of the record before it>`, because records are unique on it.
+  - Several NeuralSurgeon runs of one name in a folder are compared together, so reading the folder twice adds nothing.
+  - Sandbox sessions are compared per `session_id`.
 
 ## 3. Status semantics: the never-fake-a-pass rule
 

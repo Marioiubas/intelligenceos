@@ -670,7 +670,7 @@ pub fn train(
         Some(run) => {
             let rec =
                 neuralsurgeon::ingest_run(&ws.root.join(run), neuralsurgeon::FailOn::Warning)?;
-            let a = ledger.append(rec)?;
+            let a = &ledger.append_readings(vec![rec], None)?[0];
             println!("recorded #{}: {}", a.record.seq, a.record.record.title);
             Some((a.record.seq, a.record.record.status))
         }

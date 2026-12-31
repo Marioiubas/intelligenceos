@@ -113,7 +113,7 @@ fn err(status: StatusCode, kind: &str, message: impl Into<String>) -> Response {
 }
 
 fn internal(e: anyhow::Error) -> Response {
-    eprintln!("intelos api: {e:#}");
+    crate::log(format_args!("intelos api: {e:#}"));
     err(
         StatusCode::INTERNAL_SERVER_ERROR,
         "internal",
@@ -472,7 +472,7 @@ pub async fn serve(api: Arc<Api>, listen: &str) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("binding {addr}"))?;
-    eprintln!(
+    crate::log(format_args!(
         "intelos control API on http://{}/api/v1  (workspace {}, writes {})",
         listener.local_addr()?,
         api.root.display(),
@@ -481,7 +481,7 @@ pub async fn serve(api: Arc<Api>, listen: &str) -> Result<()> {
         } else {
             "disabled: set INTELOS_API_TOKEN"
         }
-    );
+    ));
     axum::serve(listener, api.router())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

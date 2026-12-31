@@ -162,7 +162,9 @@ impl Gateway {
             }
             // The next request tries again.
             other => {
-                eprintln!("intelos gateway: could not refresh evidence: {other:?}");
+                crate::log(format_args!(
+                    "intelos gateway: could not refresh evidence: {other:?}"
+                ));
                 self.unreadable.store(true, Ordering::Relaxed);
             }
         }
@@ -221,7 +223,7 @@ impl Gateway {
         self.unwritable.store(!written, Ordering::Relaxed);
         if !written {
             lost.fetch_add(1, Ordering::Relaxed);
-            eprintln!("intelos gateway: AUDIT WRITE FAILED: {res:?}");
+            crate::log(format_args!("intelos gateway: AUDIT WRITE FAILED: {res:?}"));
         }
         written
     }
@@ -245,13 +247,13 @@ pub async fn serve(gw: Arc<Gateway>, listen: Option<String>) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("binding {addr}"))?;
-    eprintln!(
+    crate::log(format_args!(
         "intelos gateway on http://{}/v1  (policy: default class {}, {} model(s), {} deployment(s))",
         listener.local_addr()?,
         gw.ws.config.policy.default_class,
         gw.ws.config.models.len(),
         gw.evidence().await.0.deployments.len()
-    );
+    ));
     axum::serve(listener, gw.router())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
