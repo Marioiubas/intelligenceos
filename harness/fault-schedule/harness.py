@@ -12,6 +12,7 @@ import json
 import multiprocessing
 import os
 import platform
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -54,11 +55,25 @@ def each(jobs):
         yield from pool.imap(one, jobs)
 
 
+def of_this_harness():
+    """The last commit that changed this folder, or zeros if it has changes that are in no commit: as build.sh has it."""
+    here = os.path.dirname(os.path.abspath(__file__))
+
+    def git(*words):
+        return subprocess.run(["git", "-C", here, *words], capture_output=True, text=True, check=True).stdout.strip()
+
+    commit = git("log", "-1", "--format=%H", "--", ".")
+    return commit if commit and not git("status", "--porcelain", "--", ".") else "0" * 64
+
+
 def built(folder):
     with open(f"{folder}/build.json") as f:
         build = json.load(f)
     if build["intelligenceos"] not in COMMITS:
         raise Refused(f"nothing is known about {build['intelligenceos']}")
+    # An observation names the harness that the build names. So it must be this one.
+    if build["harness"] != of_this_harness():
+        raise Refused(f"{folder} was built with another harness, {build['harness'][:7]}: build it again")
     return build, f"{folder}/bin/intelos", f"{folder}/points.so"
 
 

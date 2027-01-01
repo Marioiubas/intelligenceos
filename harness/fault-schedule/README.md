@@ -29,7 +29,8 @@ python3 $H/damaged.py --build /tmp/fs --out /tmp/fs-damaged $H/scenarios/*.json
 ```
 
 It needs Linux on x86-64, Rust (the workflow pins 1.97.0), `gcc`, `git`, and Python 3.12 or newer with nothing but its standard library.
-`build.sh` knows two commits: `209ae9f`, before the repairs of 2026-12-31, and `f9a021b`, with them. `damaged.py` needs the
+`build.sh` knows two commits: `209ae9f`, before the repairs of 2026-12-31, and `f9a021b`, with them. Build again
+after a change of this folder: an observation names the harness that the build names, and `harness.py` refuses another one. `damaged.py` needs the
 second. `run` ends with 1 if a run differs from `known.json` or says nothing. A check that fails *as known* is no error. A scenario that
 `known.json` does not have, by name and digest, is refused. Without `--known` the runs of a scenario are compared with each other.
 `run --out DIR` leaves in `DIR`:
