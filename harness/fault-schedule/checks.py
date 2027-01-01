@@ -48,6 +48,8 @@ REASONS = [
     ("kept writing", "keeps-changing"),
     ("not significantly better", "not-better"),
     ("incumbent", "incumbent"),
+    ("disk I/O error", "ledger"),
+    ("disk image is malformed", "ledger"),  # what SQLite makes of an input/output error while it works on a statement
     ("different datasets", "incumbent"),
     ("covered only part", "incumbent"),
     ("training run", "training"),
@@ -97,6 +99,7 @@ class Command:
         self.rows = []
         self.again = 0
         self.failed = self.sent = False
+        self.step = self.failed_at = None
 
 
 def pinned(config, model):
@@ -156,6 +159,12 @@ def answer(kind, what, event, rows):
 
 def reason(text, _):
     return next((word for part, word in REASONS if part in text), None) or unclear(text)
+
+
+def whose_part(command, text, records):
+    """A promotion refuses an evaluation on a part of the data, be it the candidate's or that of the model in use."""
+    found = command.kind == "promote" and re.search(r"evaluation #(\d+) covered only part", text)
+    return bool(found) and any(r.seq == int(found[1]) and r.subject == f"t/{command.what['model']}" for r in records)
 
 
 def unclear(text):
@@ -237,6 +246,7 @@ class Run:
 
     def on_goes(self, e):
         command, step = self.commands[e["n"]], e["step"]
+        command.step = step
         if step == "read-config":
             command.config = self.config
         elif step == "run-check":
@@ -259,8 +269,9 @@ class Run:
 
     def on_point(self, e):
         command = self.commands.get(e.get("n"))
-        if e["what"] == "failed" and command and command.kind == "ask" and e["text"] == "read":
-            command.failed = True
+        looks = command and command.kind == "ask" and command.step in ("read-evaluations", "check-inputs", "read-deployments")
+        if e["what"] == "failed" and looks and e["text"] == "read":
+            command.failed, command.failed_at = True, self.tick
             if self.views.pop(self.tick, None):  # it could not read the last part
                 self.refreshed = command.refreshed = max(self.views)
 
@@ -301,6 +312,8 @@ class Run:
         self.request_over(command)
         rows = [r for r in command.rows if r.source != "neuralsurgeon"]
         word, more, seq = answer(command.kind, command.what, e, rows)
+        if more == "incumbent" and whose_part(command, e.get("text", ""), self.records):
+            more = "evaluation"
         record = self.record(seq)
         # Only these two say with their exit status how good what they recorded is.
         status = record.status if record and command.kind in ("evaluate", "train") else None
@@ -452,11 +465,14 @@ class Run:
         config = self.gateway
         age = command.looked - command.refreshed
         if command.failed:
+            age = command.failed_at - command.refreshed  # it asks how old that is once it knows that it gets nothing newer
             self.look("w12", age >= REFRESH * MISSED and f"{name} was sent on evidence that was {age} ticks old")
         if command.refreshed not in self.views:
             raise Unclear("nothing shows what the gateway had read")
         upto, clocks, files, names = self.views[command.refreshed]
-        if not command.what.get("task") and command.what["model"] not in names:
+        # A request for `auto` leaves the choice to the gateway, also if a deployment has that name.
+        named = command.what["model"] != "auto" and command.what["model"] in names
+        if not command.what.get("task") and not named:
             return  # it names no task, and no deployment that has one: the policy asks for no evaluation then
         newest = self.newest("model_evaluation", f"t/{model}", upto)
         # Which evaluation it used only its records say. If it was killed before it wrote one, the newest is the best

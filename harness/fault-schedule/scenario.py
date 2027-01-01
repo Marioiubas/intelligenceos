@@ -222,7 +222,7 @@ class Scenario:
                 need("saw" not in what or earlier in ("deploy", "rollback", "promote"), where, "what it saw is no earlier deployment")
             if kind == "gate" and trains:
                 asked = [r.split("/")[0] for r in what.get("requires", [])]
-                need("neuralsurgeon" not in asked, where, "the model has no record of NeuralSurgeon's")
+                need("neuralsurgeon" not in asked, where, "nothing has tried a gate on what NeuralSurgeon says alone")
             if kind == "envelope":
                 envelope(where, what)
                 need(files.setdefault(what["id"], what) == what, where, "the same id is the same file")
@@ -232,7 +232,11 @@ class Scenario:
             if kind == "read":
                 file, says = (what["subject"], what["report"], what["commit"]), what["result"] == "fail"
                 need(reports.setdefault(file, says) == says, where, "one report does not say two things")
-        need(sum(kind == "evaluate" for _, kind, _ in self.commands) <= EVALUATIONS, "evaluate", "too many to tell them apart")
+        about = [what for _, kind, what in self.commands if kind in ("evaluate", "envelope") and "model" in what]
+        need(len(about) <= EVALUATIONS, "evaluate", "too many to tell them apart")
+        # Which evaluations a promotion compares depends on what happens before. Two models that are each better than
+        # the other cannot be had from answers that are made before the run.
+        need(len(promoted(self.commands)) <= 1, "promote", "two models cannot both be the better one")
         configured = self.models
         for _, i in sorted((at, i) for i, (at, _, _) in enumerate(self.commands)):
             _, kind, what = self.commands[i]
@@ -275,6 +279,11 @@ class Scenario:
         need(fine, where, "this does more than to add models")
         used = {w.get("model") for _, _, w in self.commands} | {m.get("base") for m in self.models}
         need(not used & ({m["name"] for m in more} | {"auto"}), where, "something uses what is not there")
+
+
+def promoted(commands):
+    """The models that a scenario calls better than whatever is in use."""
+    return {what["model"] for _, kind, what in commands if kind == "promote" and what.get("better") is not False}
 
 
 def envelope(where, what):

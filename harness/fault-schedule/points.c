@@ -104,11 +104,12 @@ static int statement(unsigned what, void *context, void *p, void *x) {
     /* A trigger reports itself as a comment, in the middle of its statement. */
     if (what == BEGINS && !strncmp(x, "--", 2)) return 0;
     char *text = sql_of(p);
-    /* What SQLite still has in memory needs no read. So while the disk fails it has to forget that. */
-    if (what == BEGINS && shared->unreadable) forget_pages(db_of(p));
     if (!text) die("SQLite does not say what it does");
     tell(what == BEGINS ? "sql" : "done", text, strlen(text));
     give_back(text);
+    /* What SQLite still has in memory needs no read. So while the disk fails it has to forget that. It may have begun to
+       fail while the program was waiting here. */
+    if (what == BEGINS && shared->unreadable) forget_pages(db_of(p));
     return 0;
 }
 

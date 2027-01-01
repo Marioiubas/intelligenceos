@@ -1,0 +1,96 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "api-first-come",
+  "model": "intelos-control-f9a021b+m3",
+  "scenario": "api-first-come",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "horizon": 2000,
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 21,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 41,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 61,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 91,
+      "node": "n1",
+      "deploy": {
+        "model": "a",
+        "via": "api"
+      }
+    },
+    {
+      "at": 92,
+      "node": "n1",
+      "deploy": {
+        "model": "a",
+        "alias": "y",
+        "via": "api"
+      }
+    },
+    {
+      "at": 93,
+      "node": "n1",
+      "rollback": {
+        "saw": 4,
+        "names": true,
+        "via": "api"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 5,
+      "before": "read-evaluations",
+      "number": 0,
+      "ticks": 30
+    },
+    {
+      "at": 1,
+      "kind": "kill",
+      "command": 7,
+      "before": "say",
+      "number": 0
+    }
+  ],
+  "description": "Three requests wait for the control API, and it takes them in the order in which they came."
+}

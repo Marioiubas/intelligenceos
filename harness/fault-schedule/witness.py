@@ -191,6 +191,8 @@ class Witness:
                 unheard |= {(x["t"], n, x["text"]) for x in last if x["what"] == "locks"}
         for kind, what in (("unreadable", "read"), ("unwritable", "write")):
             spans = [(f["at"], f.get("until") or self.scenario.horizon) for f in self.scenario.faults if f["kind"] == kind]
+            # Nothing can be written either while nothing can be read.
+            lost = [(f["at"], f.get("until") or self.scenario.horizon) for f in self.scenario.faults if f["kind"] == "unreadable"]
             asked, failed = set(), set()
             for e in self.log:
                 if e["e"] == "point" and (e["what"], e["text"]) == ("locks", what):
@@ -200,11 +202,13 @@ class Witness:
             due = {(t, n) for t, n in asked if any(a <= t < b for a, b in spans)}
             heard = {(t, n) for t, n in due if (t, n, what) not in unheard}
             # At `until` itself the order in the tick decides. The fault is over before the commands go on.
-            for t, n in sorted(failed - due, key=str):
+            # Not every read follows such a question: a program that opens the ledger reads before it, and so does one
+            # that closes it.
+            for t, n in sorted({(t, n) for t, n in failed if not any(a <= t < b for a, b in spans + lost)}, key=str):
                 self.complaints.append(f"command {n} failed to {what} the ledger at {t}, and no fault was there")
             for t, n in sorted(heard - failed, key=str):
                 self.complaints.append(f"command {n} could {what} the ledger at {t} in spite of the fault")
-            if spans and not due:
+            if spans and not due | failed:
                 self.unfelt.append(kind)
 
     def clock(self):

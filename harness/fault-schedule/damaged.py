@@ -89,6 +89,8 @@ COPIES = [
     ("an evaluation of other weights is enough everywhere", ROUTER, "(!pinned.eq_ignore_ascii_case(evaluated)).then(|| {", "false.then(|| {"),
     ("an evaluation on a part is enough", ROUTER, ".filter(|(n, of)| n < of)", ".filter(|_| false)"),
     ("the first evaluation of a model counts", ROUTER, "Some(old) if old.seq > s.seq => {}", "Some(old) if old.seq < s.seq => {}"),
+    ("the word auto is the name of a deployment or a model", ROUTER,
+     '.filter(|m| !m.is_empty() && *m != "auto");', ".filter(|m| !m.is_empty());"),
     ("no evaluation is needed", ROUTER, "(Some(t), None) if policy.require_evaluation => {", "(Some(t), None) if false => {"),
     # Deployments.
     ("any policy is approved", POLICY, "if a.policy_sha256 != d {", "if false {"),

@@ -7,6 +7,8 @@ import os
 import re
 import subprocess
 
+from scenario import promoted
+
 GATEWAY, API, MODELS = 8787, 8788, 8789
 TOKEN = "harness-token-of-no-value"
 ITEMS, PART = 30, 12
@@ -48,8 +50,11 @@ class Workspace:
         # It stands for `codeproof check-proof`, whose exit status says whether the report still holds.
         self.write(f"{folder}/codeproof", '#!/bin/sh\nexit "$CHECK"\n')
         os.chmod(f"{folder}/codeproof", 0o755)
-        # The later of two evaluations is always a little better, so that a promotion can tell them apart.
-        evaluations = [n for n, c in enumerate(commands, 1) if c[1] == "evaluate"]
+        # A promotion counts who is right more often. So no two evaluations are equally good: those of the model that a
+        # scenario calls better are better than all others, and of the rest the later one.
+        better = promoted(commands)
+        evaluations = [n for n, c in enumerate(commands, 1) if c[1] in ("evaluate", "envelope") and "model" in c[2]]
+        evaluations.sort(key=lambda n: (commands[n - 1][2]["model"] in better, n))
         self.right = {}
         for i, n in enumerate(evaluations):
             result, limit = commands[n - 1][2]["result"], self.items(n)
@@ -214,8 +219,8 @@ class Workspace:
         if kind == "rollback":
             return ["rollback", alias, *(["--undo", str(undo)] if what.get("names") and self.newer else [])]
         if kind == "promote":
-            # How sure it has to be. With so little data nothing is, and nothing has to be.
-            alpha = "0.000000001" if what.get("better") is False else "0.9"
+            # How sure it has to be. With so little data nothing is, not even all against nothing; and nothing has to be.
+            alpha = "0.000000000001" if what.get("better") is False else "0.9"
             return ["promote", alias, "--candidate", what["model"], "--task", "t", "--alpha", alpha, *waive]
         if kind == "gate":
             return ["gate", *(a for r in what.get("requires", []) for a in ("-r", full(r)))]
@@ -239,8 +244,11 @@ class Workspace:
                 unknown = self.ways.get(n) == "a-contract-that-nobody-knows"
                 envelope["detail"]["spec"] = "chronos.something-new/1" if unknown else SPEC
         detail = envelope["detail"]
+        if of_a_model and claim != "valid":
+            # For a promotion, which reads nothing else of it.
+            detail["result"] = {"failed_ids": [f"i{k}" for k in range(self.right[n] + 1, ITEMS + 1)]}
         if what.get("part"):
-            detail |= {"result": {"n": PART}, "dataset": {"n": ITEMS}}
+            detail["result"]["n"], detail["dataset"] = PART, {"n": ITEMS}
         if what.get("weights"):
             detail["model"] = {"sha256": sha256(what["weights"])}
         binding = what.get("binding", "nothing")

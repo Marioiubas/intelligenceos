@@ -1,0 +1,93 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "unreadable-at-the-approval",
+  "model": "intelos-control-f9a021b+m3",
+  "scenario": "unreadable-at-the-approval",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "horizon": 2000,
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 21,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 41,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 61,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 81,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 101,
+      "node": "n1",
+      "rollback": {
+        "saw": 5,
+        "names": true
+      }
+    },
+    {
+      "at": 121,
+      "node": "n1",
+      "promote": {
+        "model": "a",
+        "better": true
+      }
+    },
+    {
+      "at": 141,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [
+    {
+      "at": 108,
+      "kind": "unreadable",
+      "until": 109
+    },
+    {
+      "at": 125,
+      "kind": "unreadable",
+      "until": 126
+    }
+  ],
+  "description": "The ledger cannot be read when a rollback fetches its evaluations once more, and again when a promotion asks which policy is approved: the first is an error, and the second a refusal."
+}

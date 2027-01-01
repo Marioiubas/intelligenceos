@@ -1,0 +1,76 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "trained-again-and-a-gate",
+  "model": "intelos-control-f9a021b+m3",
+  "scenario": "trained-again-and-a-gate",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "f",
+        "weights": "w1",
+        "base": "a"
+      }
+    ]
+  },
+  "horizon": 2000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 21,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "fail"
+      }
+    },
+    {
+      "at": 41,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 61,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 81,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 101,
+      "node": "n1",
+      "evaluate": {
+        "model": "f",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 121,
+      "node": "n1",
+      "deploy": {
+        "model": "f"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A training fails and the next one passes. What NeuralSurgeon says of the first run is a record of its own, and the gate goes on failing."
+}

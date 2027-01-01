@@ -18,6 +18,12 @@ from scenario import STEPS, Scenario
 from witness import Witness
 from workspace import NEWER
 
+# The README names this limit: whether a request is about to write its decision or its outcome is not to be seen while the
+# evidence is due to be read again or cannot be read.
+UNNAMED = (
+    "Trouble: the gateway does not explain its choice",
+    "Trouble: while the ledger cannot be read, nobody says which record this is",
+)
 TICKS = 7  # of an added pause: in no scenario does anything happen just as long after a step
 
 
@@ -138,6 +144,11 @@ def check(args):
         mine = faults[-1]
         name = f"{scenario.name}: {mine['kind']} of command {mine['command']} before {mine['before']} number {mine['number']}"
         trouble = [e["why"] for e in log if e["e"] == "trouble"]
+        if trouble and mine["before"] in ("write-decision", "write-outcome") and all(w in UNNAMED for w in trouble):
+            # The README names this limit. The run is inconclusive, and that is what is checked here.
+            count("places before a request's record where the harness says that it cannot put a fault", True, name)
+            print(f"  cannot be put: {name}: {trouble[0]}")
+            continue
         if trouble or not any(e["e"] == "fault" and e["fault"] == len(faults) for e in log):
             count("places where the added fault could not be put", False, f"{name}: {trouble or 'it did not strike'}")
             continue

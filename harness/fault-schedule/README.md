@@ -78,11 +78,16 @@ The stand-in and the workspace are made from the commands of a scenario alone. T
 
 There is one exception in the driver. Whether a request is about to write its decision or its outcome cannot be seen from outside.
 Only if a fault names one of the two, the driver asks the gateway itself (`POST /v1/route`, which records nothing). If the gateway's
-evidence is due for a refresh at that tick, each of them waits for the other, and the run is inconclusive.
+evidence is due for a refresh at that tick, each of them waits for the other, and the run is inconclusive. The same is so while the
+ledger cannot be read.
 
 A fault before `route`, `read-deployments`, `read-waiver` or `read-training` is refused: a step there leaves no trace that a
 second look could confirm. So is every field and every value that `scenario.py` does not know, every combination that the model
 refuses, and a few more that the workspace cannot carry out as the model means them. Nothing is left out without a word.
+
+Whether a promotion is better comes from the scenario (`better`). The program decides it by comparing two evaluations, so the
+workspace ranks them all before the first command starts: the evaluations of the model that is promoted as the better one above all
+others, and among the rest a later one above an earlier one. So two different models that are both called better are refused.
 
 The ledger keeps whole seconds, and a second is ten ticks. So evidence can be too old here up to nine ticks before it is for the
 model. In the scenarios here it makes no difference.
@@ -100,7 +105,7 @@ not agree, the run is inconclusive, and `run` ends with 1.
   have been at any other place of that command.
 - Each fault of each scenario is put somewhere else, or left out, while the log goes on saying what the scenario says. The
   witness has to object, unless the run shows that the fault did not strike, or nothing that anybody can see is different. These
-  last ones are printed, and not hidden.
+  last ones are printed, and not hidden. So are the places before a request's record where the driver says that it cannot put a fault.
 - Single lines of right logs are changed: the time of a record, a lock that failed.
 
 What this cannot see:
@@ -142,7 +147,9 @@ wrote in it, but what the scenario made happen: an evaluation that was made to f
 
 For a gate, evidence is outdated in the sense of `w6` if it was so at every moment since the gate began: a gate takes the time before
 it reads, and one that is held in between can pass on evidence that has become too old. For a deployment `w1` looks at the moment of the
-record. At `209ae9f` a rollback cannot be told which deployment it is to undo. Where a scenario says `names`, `w17` judges there
+record. Both look at the time of evidence only where the configuration sets `max_age`, as the program does and `THREAT_MODEL.md` says.
+`ARCHITECTURE.md` and `INTEGRATION_SPEC.md` promise it for evidence from the future without that condition. Without `max_age` such
+evidence passes, and no check fails for it. At `209ae9f` a rollback cannot be told which deployment it is to undo. Where a scenario says `names`, `w17` judges there
 what the program then undoes.
 
 `w13`, `w18` and, before the repairs, `w7`, `w8`, `w12`, `w16` and `w17` are questions: at that commit no document promises
@@ -150,7 +157,7 @@ them.
 
 ## Does it notice when a safeguard is gone?
 
-`damaged.py` has 97 damaged copies of the source, most with one text replaced, and runs all scenarios with each of them. It writes
+`damaged.py` has 98 damaged copies of the source, most with one text replaced, and runs all scenarios with each of them. It writes
 `damaged.csv`: what was damaged, and which scenarios and checks noticed. A copy is caught if a run differs from `known.json`.
 In most copies a check fails. In the others only the end of a command or a count is different. These are safeguards whose loss breaks none of
 the rules above in a scenario that is here.
@@ -200,6 +207,18 @@ digests, and for an inconclusive one the state of the checkout that they were bu
 ## Source
 
 Written by an AI agent for the owner of this repository. Another AI agent, which wrote neither this harness, nor the model, nor the program,
-looked at it twice. 29 scenarios are copies from Chronos, with the digests that its predictions name. The other 39 came with this
+looked at it twice. 29 scenarios are copies from Chronos, with the digests that its predictions name. Another 39 came with this
 harness, because the 29 left safeguards untouched; 23 of them were added after the two looks. Their predictions were made by the same
 model, without a change to it, before they ran here.
+
+The last 8 came later. A third look, at Chronos's predictions for a campaign, ran about 1,500 other scenarios with this harness and
+found mistakes in the harness and in the model. In the harness these were corrected:
+
+- A promotion followed the order of the evaluations, and not what the scenario says about `better`.
+- A ledger that became unreadable while the program was held was still answered from the pages that SQLite had in memory.
+- `checks.py` took a refused request for `auto` for a failure, and a write that failed for a reading that failed.
+- It did not name the two messages with which a command refuses because it cannot read the ledger.
+
+The 68 older scenarios end as before. The 8 are made from scenarios that showed the mistakes, so they had run before their
+predictions were made, and those come from a corrected model (`+m3`). They keep the corrections in place, and are no evidence of
+their own.
