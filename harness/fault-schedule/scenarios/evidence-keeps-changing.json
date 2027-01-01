@@ -1,0 +1,92 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "evidence-keeps-changing",
+  "model": "intelos-control-209ae9f",
+  "scenario": "evidence-keeps-changing",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 145,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 3,
+      "before": "append",
+      "number": 0,
+      "ticks": 40
+    },
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 3,
+      "before": "append",
+      "number": 1,
+      "ticks": 40
+    },
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 3,
+      "before": "append",
+      "number": 2,
+      "ticks": 40
+    }
+  ],
+  "description": "Whenever deploy is about to record, another evaluation is there."
+}

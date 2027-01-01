@@ -1,0 +1,82 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "killed-gateway",
+  "model": "intelos-control-209ae9f",
+  "scenario": "killed-gateway",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "kill",
+      "command": 5,
+      "before": "write-outcome",
+      "number": 0
+    }
+  ],
+  "description": "The gateway is killed while a model answers. Nobody answers until it is started again."
+}

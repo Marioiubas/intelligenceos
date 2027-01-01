@@ -1,0 +1,90 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "two-api-deploys",
+  "model": "intelos-control-f9a021b",
+  "scenario": "two-api-deploys",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      },
+      {
+        "name": "c"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "evaluate": {
+        "model": "c",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "b",
+        "via": "api"
+      }
+    },
+    {
+      "at": 110,
+      "node": "n1",
+      "deploy": {
+        "model": "c",
+        "via": "api"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 6,
+      "before": "append",
+      "number": 0,
+      "ticks": 40
+    }
+  ],
+  "description": "The control API gets a second deployment while it is busy with the first."
+}

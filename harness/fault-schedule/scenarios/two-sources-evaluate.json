@@ -1,0 +1,101 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "two-sources-evaluate",
+  "model": "intelos-control-f9a021b",
+  "scenario": "two-sources-evaluate",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "model": "a",
+        "id": "e1",
+        "result": "fail"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "model": "b",
+        "id": "e2",
+        "result": "fail"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "ask": {
+        "model": "a",
+        "task": true
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "Two sources evaluate the same model on the same task: the newest counts, whoever it is from."
+}

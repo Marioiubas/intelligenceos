@@ -1,0 +1,92 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "waiver-refused",
+  "model": "intelos-control-f9a021b",
+  "scenario": "waiver-refused",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "f",
+        "weights": "w1",
+        "base": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "f",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "f",
+        "waive": true
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "fail"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "f",
+        "waive": true
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "warned"
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "deploy": {
+        "model": "f",
+        "waive": true
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A waiver is given for a run that passed, and for one that failed for another reason than a warning."
+}

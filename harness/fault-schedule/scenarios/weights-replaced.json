@@ -1,0 +1,104 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "weights-replaced",
+  "model": "intelos-control-f9a021b",
+  "scenario": "weights-replaced",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a",
+        "weights": "w1"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a",
+            "weights": "w2"
+          }
+        ]
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "a",
+        "alias": "y"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "deploy": {
+        "model": "a",
+        "alias": "y"
+      }
+    },
+    {
+      "at": 260,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "The pin of a model is changed after its evaluation, and the policy is approved again."
+}

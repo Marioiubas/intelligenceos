@@ -1,0 +1,74 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "named-auto",
+  "model": "intelos-control-f9a021b+m3",
+  "scenario": "named-auto",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 2000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 21,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 41,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 61,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 81,
+      "node": "n1",
+      "deploy": {
+        "model": "b",
+        "alias": "auto"
+      }
+    },
+    {
+      "at": 101,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 121,
+      "node": "n1",
+      "ask": {
+        "model": "auto"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A deployment has the name `auto`. A request for `auto` leaves the choice to the gateway and does not mean it."
+}

@@ -1,0 +1,91 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "unreadable-while-it-refreshes",
+  "model": "intelos-control-f9a021b+m3",
+  "scenario": "unreadable-while-it-refreshes",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "horizon": 2000,
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 21,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 41,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 61,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 81,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 200,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 290,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 203,
+      "kind": "unreadable",
+      "until": 205
+    },
+    {
+      "at": 206,
+      "kind": "unreadable",
+      "until": 210
+    }
+  ],
+  "description": "The ledger cannot be read while the gateway fetches its evaluations once more, so that a request is answered on what the gateway had."
+}

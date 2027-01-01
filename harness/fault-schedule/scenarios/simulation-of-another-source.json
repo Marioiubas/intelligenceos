@@ -1,0 +1,68 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "simulation-of-another-source",
+  "model": "intelos-control-f9a021b",
+  "scenario": "simulation-of-another-source",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e1",
+        "result": "pass",
+        "subject": "simulation:raft",
+        "simulation": "false"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "envelope": {
+        "source": "other",
+        "id": "e2",
+        "result": "pass",
+        "subject": "app",
+        "simulation": "false"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "other"
+        ]
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "bench"
+        ]
+      }
+    }
+  ],
+  "faults": [],
+  "description": "Two records that do not come from Chronos claim to be simulations: one by its subject, one by the contract that it names."
+}

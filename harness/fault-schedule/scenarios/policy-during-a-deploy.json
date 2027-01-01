@@ -1,0 +1,71 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "policy-during-a-deploy",
+  "model": "intelos-control-209ae9f",
+  "scenario": "policy-during-a-deploy",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 50,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "b"
+          }
+        ]
+      }
+    },
+    {
+      "at": 51,
+      "node": "n1",
+      "approve": {}
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 3,
+      "before": "append",
+      "number": 0,
+      "ticks": 40
+    }
+  ],
+  "description": "A policy without the model is approved after deploy has read the evidence and before it records."
+}

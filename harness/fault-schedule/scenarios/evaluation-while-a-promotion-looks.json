@@ -1,0 +1,78 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "evaluation-while-a-promotion-looks",
+  "model": "intelos-control-f9a021b",
+  "scenario": "evaluation-while-a-promotion-looks",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 90,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "fail"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 5,
+      "before": "check-inputs",
+      "number": 0,
+      "ticks": 40
+    }
+  ],
+  "description": "The evaluation that a promotion has just read is followed by one that fails, before the promotion is decided."
+}

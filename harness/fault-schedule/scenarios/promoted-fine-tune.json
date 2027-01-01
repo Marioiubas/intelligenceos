@@ -1,0 +1,88 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "promoted-fine-tune",
+  "model": "intelos-control-f9a021b",
+  "scenario": "promoted-fine-tune",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "f",
+        "weights": "w1",
+        "base": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "fail"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "evaluate": {
+        "model": "f",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "promote": {
+        "model": "f"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "promote": {
+        "model": "f"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A fine-tune is better in the comparison, but its training run failed."
+}

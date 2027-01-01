@@ -1,0 +1,80 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "api-older-answer-held",
+  "model": "intelos-control-f9a021b+m4",
+  "scenario": "api-older-answer-held",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 2000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 21,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 41,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 61,
+      "node": "n1",
+      "deploy": {
+        "model": "b",
+        "via": "api"
+      }
+    },
+    {
+      "at": 81,
+      "node": "n1",
+      "deploy": {
+        "model": "a",
+        "via": "api"
+      }
+    },
+    {
+      "at": 84,
+      "node": "n1",
+      "deploy": {
+        "model": "b",
+        "via": "api"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 4,
+      "before": "say",
+      "number": 0,
+      "ticks": 90
+    }
+  ],
+  "description": "The first of three answers is held up. The third request waits for the second one and not for that answer."
+}

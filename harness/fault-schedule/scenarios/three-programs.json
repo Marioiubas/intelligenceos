@@ -1,0 +1,128 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "three-programs",
+  "model": "intelos-control-209ae9f",
+  "scenario": "three-programs",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "rollback": {
+        "saw": 5,
+        "names": true
+      }
+    },
+    {
+      "at": 122,
+      "node": "n1",
+      "deploy": {
+        "alias": "y",
+        "model": "a"
+      }
+    },
+    {
+      "at": 124,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "fail"
+      }
+    },
+    {
+      "at": 126,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 200,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 220,
+      "node": "n1",
+      "ask": {
+        "model": "y"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 7,
+      "before": "append",
+      "number": 0,
+      "ticks": 30
+    },
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 8,
+      "before": "append",
+      "number": 0,
+      "ticks": 34
+    }
+  ],
+  "description": "An evaluation fails while one operator deploys and another rolls back, and the gateway serves."
+}

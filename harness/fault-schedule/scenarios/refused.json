@@ -1,0 +1,142 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "refused",
+  "model": "intelos-control-209ae9f",
+  "scenario": "refused",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "z"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "rollback": {}
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "rollback": {
+        "via": "api"
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "fail"
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "deploy": {
+        "model": "b",
+        "via": "api"
+      }
+    },
+    {
+      "at": 200,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 220,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 240,
+      "node": "n1",
+      "promote": {
+        "model": "b",
+        "better": false
+      }
+    },
+    {
+      "at": 260,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 280,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 300,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 320,
+      "node": "n1",
+      "ask": {
+        "model": "z"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "What must be refused is refused and leaves no record: a policy nobody approved, a model that is not declared or has no passing evaluation, nothing to go back to, and a comparison that is not better."
+}

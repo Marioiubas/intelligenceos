@@ -1,0 +1,148 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "policy-edited-elsewhere",
+  "model": "intelos-control-f9a021b",
+  "scenario": "policy-edited-elsewhere",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "c"
+          }
+        ]
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "c"
+          }
+        ]
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "c"
+          }
+        ]
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "c"
+          }
+        ]
+      }
+    },
+    {
+      "at": 200,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 220,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a"
+          }
+        ]
+      }
+    },
+    {
+      "at": 240,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 260,
+      "node": "n1",
+      "serve": {}
+    }
+  ],
+  "faults": [],
+  "description": "Each part of what has to be approved is changed once, and nobody approves it: providers, tasks, classes of data, the gateway."
+}

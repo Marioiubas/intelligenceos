@@ -1,0 +1,83 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "too-old",
+  "model": "intelos-control-209ae9f",
+  "scenario": "too-old",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ],
+    "max_age": 100
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 110,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 200,
+      "node": "n1",
+      "deploy": {
+        "alias": "y",
+        "model": "a"
+      }
+    },
+    {
+      "at": 220,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [],
+  "description": "The evidence is too old when it is needed, and the gateway sees that at its next refresh."
+}

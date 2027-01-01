@@ -1,0 +1,109 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "simulations-of-two-things",
+  "model": "intelos-control-f9a021b",
+  "scenario": "simulations-of-two-things",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "id": "s1",
+        "result": "pass",
+        "subject": "simulation:raft",
+        "simulation": "valid"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "id": "s2",
+        "result": "inconclusive",
+        "subject": "simulation:mesh",
+        "simulation": "valid"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "chronos/simulation:raft"
+        ]
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "chronos"
+        ]
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e1",
+        "result": "pass",
+        "subject": "app"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "id": "s3",
+        "result": "pass",
+        "subject": "simulation:disk",
+        "simulation": "valid",
+        "binding": "wrong"
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "chronos/simulation:disk"
+        ]
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [],
+  "description": "Of two simulations that satisfy their contract one is inconclusive, and a third is bound to something that nobody can read."
+}

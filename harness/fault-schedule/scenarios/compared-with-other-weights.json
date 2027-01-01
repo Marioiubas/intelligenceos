@@ -1,0 +1,82 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "compared-with-other-weights",
+  "model": "intelos-control-209ae9f",
+  "scenario": "compared-with-other-weights",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a",
+        "weights": "w1"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a",
+            "weights": "w2"
+          },
+          {
+            "name": "b"
+          }
+        ]
+      }
+    },
+    {
+      "at": 81,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "The model in use has new weights and no evaluation of them. A promotion compares with the old one."
+}

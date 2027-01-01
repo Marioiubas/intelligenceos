@@ -1,0 +1,54 @@
+{
+ "bindings-of-other-shapes": {
+  "scenario": "ac2e1f43076dc32a8d0e485f3f14b2be8b78b53365faa27aace8d1e968a5c0cf",
+  "ways": {"1": "no-object", "3": "files-that-are-none", "5": "a-digest-that-is-none"}
+ },
+ "bound-file-is-gone": {
+  "scenario": "f1e2d742751f5da0b86ccb087bb8686b521b34dd81a57268e2b06f8355fe741a",
+  "ways": {"1": "a-file-of-it"}
+ },
+ "contract-of-chronos-that-nobody-knows": {
+  "scenario": "09263e7c4dbfc7b0df2449bad3d96f47253f04e8f66e7034090f630e483466ea",
+  "ways": {"1": "a-contract-that-nobody-knows"}
+ },
+ "policy-edited-elsewhere": {
+  "scenario": "ddcdcdb66d85634e63c6d091bbd6a56b8c148c5abad6dd73b7d631914b3a18f3",
+  "ways": {"3": "in-the-providers", "5": "in-the-tasks", "7": "in-the-policy", "10": "in-the-gateway"}
+ },
+ "report-of-an-unknown-schema": {
+  "scenario": "57caa3b28a89e5d786a2bcd027bd89fdae876de9dd264db7eb98de79b9531974",
+  "ways": {"1": "unknown-schema"}
+ },
+ "report-that-nobody-checked": {
+  "scenario": "bb1038b9c1a144d73862ee6aa7b53d3f99208a4c1dd8d974d834d2f58ea9b084",
+  "ways": {"1": "nobody-checked"}
+ },
+ "too-few-items": {
+  "scenario": "6fa93bfb0e7d2fbad152aa29ee5939e1724dea746298952c0dde892666af5874",
+  "ways": {"2": "too-few-items"}
+ },
+ "training-command-failed": {
+  "scenario": "679ff81136f0d3dc72091b56e48f4d7b0fd789b9b77954a6e6b1e9aeb7fe0b94",
+  "ways": {"2": "only-its-exit-status"}
+ },
+ "waiver-and-too-many-findings": {
+  "scenario": "4a0c5bcf2b2893e20da1f8cd4f810cb1d2e9d451149a8cd18fc5731ffbd9bee0",
+  "ways": {"2": "too-many-findings"}
+ },
+ "waiver-for-a-run-without-weights": {
+  "scenario": "7f18db4d3ea10b463b8f9e28683c0428aa20c0427009adc158526e7312bbbb47",
+  "ways": {"2": "no-weights"}
+ },
+ "waiver-for-an-error": {
+  "scenario": "900e6e333771240deb4a2b4b26cabacb8d87b1d3ef7c56e7eaa6baef67fb8b20",
+  "ways": {"2": "an-error"}
+ },
+ "waiver-for-another-warning": {
+  "scenario": "e7512a15814e5d4adcd2a61dc94aa244d2a351a46bbc90634be757942b88dc14",
+  "ways": {"2": "another-warning"}
+ },
+ "waiver-for-something-critical": {
+  "scenario": "a4d815ea6246e674c9599263bdfefc8d929b5685ad2219ab79671d50c1315045",
+  "ways": {"2": "a-critical-one"}
+ }
+}

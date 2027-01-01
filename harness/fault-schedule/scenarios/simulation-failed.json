@@ -1,0 +1,92 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "simulation-failed",
+  "model": "intelos-control-f9a021b",
+  "scenario": "simulation-failed",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e1",
+        "result": "pass",
+        "subject": "app"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "id": "s1",
+        "result": "fail",
+        "subject": "simulation:raft",
+        "simulation": "valid"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "chronos"
+        ]
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "bench"
+        ]
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "id": "s2",
+        "result": "pass",
+        "subject": "simulation:raft",
+        "simulation": "valid"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "chronos"
+        ]
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A simulation that satisfies its contract fails beside good evidence, and passes later."
+}
