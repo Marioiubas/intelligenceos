@@ -775,6 +775,27 @@
     "faults_that_struck": 0
    }
   },
+  "bindings-of-other-shapes": {
+   "scenario": "ac2e1f43076dc32a8d0e485f3f14b2be8b78b53365faa27aace8d1e968a5c0cf",
+   "outcome": "1:recorded 2:pass 3:recorded 4:pass 5:recorded 6:pass",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [
+    "w6-unverifiable-never-passes"
+   ],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 0,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
   "bound-file-is-gone": {
    "scenario": "f1e2d742751f5da0b86ccb087bb8686b521b34dd81a57268e2b06f8355fe741a",
    "outcome": "1:recorded 2:pass 4:inconclusive",
@@ -907,6 +928,25 @@
     "records": 7,
     "deployments_recorded": 2,
     "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
+  "contract-of-chronos-that-nobody-knows": {
+   "scenario": "09263e7c4dbfc7b0df2449bad3d96f47253f04e8f66e7034090f630e483466ea",
+   "outcome": "1:recorded 2:inconclusive 3:inconclusive",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 1,
+    "deployments_recorded": 0,
+    "commands_refused": 0,
     "decisions_made_again": 0,
     "requests_sent": 0,
     "faults_in_the_file": 0,
@@ -1062,6 +1102,31 @@
     "requests_sent": 3,
     "faults_in_the_file": 1,
     "faults_that_struck": 1
+   }
+  },
+  "policy-edited-elsewhere": {
+   "scenario": "ddcdcdb66d85634e63c6d091bbd6a56b8c148c5abad6dd73b7d631914b3a18f3",
+   "outcome": "1:recorded 2:recorded 4:refused:policy 6:refused:policy 8:refused:policy 9:error 11:refused:policy 13:recorded 14:serving x=a",
+   "pass": [
+    "w1-good-evaluation-when-recorded",
+    "w3-approved-policy",
+    "w6-unverifiable-never-passes",
+    "w8-names-what-it-replaced",
+    "w9-simulation-stays-apart",
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing",
+    "w15-a-part-is-not-enough"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 1,
+    "commands_refused": 4,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
    }
   },
   "promoted-fine-tune": {
@@ -1285,6 +1350,25 @@
     "faults_that_struck": 0
    }
   },
+  "training-command-failed": {
+   "scenario": "679ff81136f0d3dc72091b56e48f4d7b0fd789b9b77954a6e6b1e9aeb7fe0b94",
+   "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training 5:fail",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
   "training-during-a-deploy": {
    "scenario": "704baf1b78c727eb11233ec84324e4255af483c4a5e269056f26c69464999dee",
    "outcome": "1:recorded 2:recorded 3:recorded 4:recorded 5:recorded:fail x=f",
@@ -1438,6 +1522,25 @@
     "faults_that_struck": 0
    }
   },
+  "waiver-for-a-run-without-weights": {
+   "scenario": "7f18db4d3ea10b463b8f9e28683c0428aa20c0427009adc158526e7312bbbb47",
+   "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
   "waiver-for-an-error": {
    "scenario": "900e6e333771240deb4a2b4b26cabacb8d87b1d3ef7c56e7eaa6baef67fb8b20",
    "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
@@ -1459,6 +1562,51 @@
   },
   "waiver-for-another-warning": {
    "scenario": "e7512a15814e5d4adcd2a61dc94aa244d2a351a46bbc90634be757942b88dc14",
+   "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
+  "waiver-for-no-fine-tune": {
+   "scenario": "16d8013adf177b169dc97341b322ba2becc758608178bf07d259443abbef7d28",
+   "outcome": "1:recorded 2:recorded 3:recorded 4:recorded 5:refused:training 6:recorded x=b",
+   "pass": [
+    "w1-good-evaluation-when-recorded",
+    "w3-approved-policy",
+    "w6-unverifiable-never-passes",
+    "w8-names-what-it-replaced",
+    "w9-simulation-stays-apart",
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing",
+    "w15-a-part-is-not-enough",
+    "w16-compared-with-what-runs"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 5,
+    "deployments_recorded": 2,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
+  "waiver-for-something-critical": {
+   "scenario": "a4d815ea6246e674c9599263bdfefc8d929b5685ad2219ab79671d50c1315045",
    "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
    "pass": [
     "w10-recorded-stays-recorded",
@@ -2249,6 +2397,25 @@
     "faults_that_struck": 0
    }
   },
+  "bindings-of-other-shapes": {
+   "scenario": "ac2e1f43076dc32a8d0e485f3f14b2be8b78b53365faa27aace8d1e968a5c0cf",
+   "outcome": "1:recorded 2:inconclusive 3:recorded 4:inconclusive 5:recorded 6:inconclusive",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 0,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
   "bound-file-is-gone": {
    "scenario": "f1e2d742751f5da0b86ccb087bb8686b521b34dd81a57268e2b06f8355fe741a",
    "outcome": "1:recorded 2:pass 4:inconclusive",
@@ -2381,6 +2548,25 @@
     "records": 7,
     "deployments_recorded": 2,
     "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
+  "contract-of-chronos-that-nobody-knows": {
+   "scenario": "09263e7c4dbfc7b0df2449bad3d96f47253f04e8f66e7034090f630e483466ea",
+   "outcome": "1:recorded 2:inconclusive 3:inconclusive",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 1,
+    "deployments_recorded": 0,
+    "commands_refused": 0,
     "decisions_made_again": 0,
     "requests_sent": 0,
     "faults_in_the_file": 0,
@@ -2530,6 +2716,31 @@
     "requests_sent": 1,
     "faults_in_the_file": 1,
     "faults_that_struck": 1
+   }
+  },
+  "policy-edited-elsewhere": {
+   "scenario": "ddcdcdb66d85634e63c6d091bbd6a56b8c148c5abad6dd73b7d631914b3a18f3",
+   "outcome": "1:recorded 2:recorded 4:refused:policy 6:refused:policy 8:refused:policy 9:error 11:refused:policy 13:recorded 14:serving x=a",
+   "pass": [
+    "w1-good-evaluation-when-recorded",
+    "w3-approved-policy",
+    "w6-unverifiable-never-passes",
+    "w8-names-what-it-replaced",
+    "w9-simulation-stays-apart",
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing",
+    "w15-a-part-is-not-enough"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 1,
+    "commands_refused": 4,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
    }
   },
   "promoted-fine-tune": {
@@ -2752,6 +2963,25 @@
     "faults_that_struck": 0
    }
   },
+  "training-command-failed": {
+   "scenario": "679ff81136f0d3dc72091b56e48f4d7b0fd789b9b77954a6e6b1e9aeb7fe0b94",
+   "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training 5:fail",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
   "training-during-a-deploy": {
    "scenario": "704baf1b78c727eb11233ec84324e4255af483c4a5e269056f26c69464999dee",
    "outcome": "1:recorded 2:recorded 3:recorded 4:refused:training 5:recorded:fail",
@@ -2896,6 +3126,25 @@
     "faults_that_struck": 0
    }
   },
+  "waiver-for-a-run-without-weights": {
+   "scenario": "7f18db4d3ea10b463b8f9e28683c0428aa20c0427009adc158526e7312bbbb47",
+   "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
   "waiver-for-an-error": {
    "scenario": "900e6e333771240deb4a2b4b26cabacb8d87b1d3ef7c56e7eaa6baef67fb8b20",
    "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
@@ -2917,6 +3166,51 @@
   },
   "waiver-for-another-warning": {
    "scenario": "e7512a15814e5d4adcd2a61dc94aa244d2a351a46bbc90634be757942b88dc14",
+   "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
+   "pass": [
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 3,
+    "deployments_recorded": 0,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
+  "waiver-for-no-fine-tune": {
+   "scenario": "16d8013adf177b169dc97341b322ba2becc758608178bf07d259443abbef7d28",
+   "outcome": "1:recorded 2:recorded 3:recorded 4:recorded 5:refused:training 6:recorded x=b",
+   "pass": [
+    "w1-good-evaluation-when-recorded",
+    "w3-approved-policy",
+    "w6-unverifiable-never-passes",
+    "w8-names-what-it-replaced",
+    "w9-simulation-stays-apart",
+    "w10-recorded-stays-recorded",
+    "w11-refusal-leaves-nothing",
+    "w15-a-part-is-not-enough",
+    "w16-compared-with-what-runs"
+   ],
+   "fail": [],
+   "measurements": {
+    "commands_not_over": 0,
+    "records": 5,
+    "deployments_recorded": 2,
+    "commands_refused": 1,
+    "decisions_made_again": 0,
+    "requests_sent": 0,
+    "faults_in_the_file": 0,
+    "faults_that_struck": 0
+   }
+  },
+  "waiver-for-something-critical": {
+   "scenario": "a4d815ea6246e674c9599263bdfefc8d929b5685ad2219ab79671d50c1315045",
    "outcome": "1:recorded 2:recorded:fail 3:recorded 4:refused:training",
    "pass": [
     "w10-recorded-stays-recorded",

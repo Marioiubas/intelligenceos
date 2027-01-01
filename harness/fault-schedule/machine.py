@@ -551,7 +551,7 @@ class Machine:
     def begins(self, n, kind, what):
         if kind in CHANGES:
             self.log("begins", n, kind=kind)
-            self.log("files", n, **self.workspace.change(kind, what))
+            self.log("files", n, **self.workspace.change(n, kind, what))
             return
         task = self.tasks[n] = Task(n, kind, what)
         self.log("begins", n, kind=kind)

@@ -128,6 +128,7 @@ def run(args):
     jobs = []
     for path in args.scenarios:
         scenario = Scenario(path)
+        scenario.fits(commit)
         name = scenario.name
         if args.known and known.get(name, {}).get("scenario") != scenario.sha256:
             raise Refused(f"{args.known} knows nothing about this {name}")

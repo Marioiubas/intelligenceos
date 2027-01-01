@@ -81,8 +81,11 @@ Only if a fault names one of the two, the driver asks the gateway itself (`POST 
 evidence is due for a refresh at that tick, each of them waits for the other, and the run is inconclusive.
 
 A fault before `route`, `read-deployments`, `read-waiver` or `read-training` is refused: a step there leaves no trace that a
-second look could confirm. So is every field and every value
-that `scenario.py` does not know, and every combination that the model refuses.
+second look could confirm. So is every field and every value that `scenario.py` does not know, every combination that the model
+refuses, and a few more that the workspace cannot carry out as the model means them. Nothing is left out without a word.
+
+The ledger keeps whole seconds, and a second is ten ticks. So evidence can be too old here up to nine ticks before it is for the
+model. In the scenarios here it makes no difference.
 
 ## How it knows that the fault was there
 
@@ -147,7 +150,7 @@ them.
 
 ## Does it notice when a safeguard is gone?
 
-`damaged.py` has 85 damaged copies of the source, most with one text replaced, and runs all scenarios with each of them. It writes
+`damaged.py` has 97 damaged copies of the source, most with one text replaced, and runs all scenarios with each of them. It writes
 `damaged.csv`: what was damaged, and which scenarios and checks noticed. A copy is caught if a run differs from `known.json`.
 In most copies a check fails. In the others only the end of a command or a count is different. These are safeguards whose loss breaks none of
 the rules above in a scenario that is here.
@@ -157,29 +160,37 @@ for each. Where it is one other text, there is also a copy without both, and tha
 
 **No copy covers these safeguards**, and no scenario tries them:
 
-- the triggers that forbid to change or delete a record, a ledger whose chain is broken before the program starts, and a ledger of a
-  newer version
-- a record with a time that is no time
-- what a request's record says beside the evaluation: its model, its `request_id`, its class of data, its location, its tokens
-- classes of data and where a model runs: `confidential`, `location`, and the header that names the class
-- names of aliases that are not valid or are the name of a model, deployments without a task, a policy that
-  demands one for every request, and a deployment whose model is not
-  in the configuration any more
-- policies with signatures and keys
-- a training run without NeuralSurgeon's record or without weights, one that NeuralSurgeon saw stop before its end, and training data
-  that contains items of the evaluation
-- a file of weights that an evaluation compares with the pin, and an evaluation in which requests failed
-- an envelope of Chronos about an exploration or a minimization, and each single rule of its contract
-- tokens and who may use the API, the health pages, and answers that are streamed
-- the limits on time and size of a request, and a model server that fails or does not answer
-- two gateways at once
-- the commands `mesh`, `sandbox`, `agent`, `record` and `mcp`
+- The ledger: the triggers that forbid to change or delete a record, a chain that is broken before the program starts, a ledger of
+  a newer version, and a record with a time that is no time.
+- The configuration: that an unknown field in it is an error, and policies with signatures and keys.
+- Data: the pinned digest of a dataset (`dataset_sha256`), a dataset without items, a file of weights that an evaluation compares
+  with the pin, training data that contains items of the evaluation, and an evaluation in which requests failed.
+- A training run: that it is bound to its data; one without NeuralSurgeon's record; and one that NeuralSurgeon did not analyse, saw
+  running or stopped, or wrote in a format or with a status that the program does not know. Also a waiver that matches nothing.
+- Evidence of other tools: what `codeproof` is given for its check (the approved configuration, the key), a report without a verdict
+  or a digest, an envelope of Chronos about an exploration or a minimization, and each single rule of its contract.
+- Deployments: names of aliases that are not valid or are the name of a model, deployments without a task or for another task, a
+  deployment whose model is not in the configuration any more, that a rollback goes to another model and not to the same one, and a
+  promotion where nothing is deployed or the model in use has no evaluation.
+- The control API: that a field or a body which it does not understand is refused.
+- A request: what its record says beside the evaluation (model, `request_id`, class of data, location, tokens), and **that no record
+  holds the content of a request**; that a record which was there already does not count as written; classes of data and where a
+  model runs; a policy that demands a task for every request; a task, class or model that is unknown; and that a client's own
+  credentials are not passed on.
+- Services: tokens and who may use the API, health pages, answers that are streamed, limits on time and size, a model server that
+  fails or does not answer, and two gateways at once.
+- The commands `mesh`, `sandbox`, `agent`, `record` and `mcp`.
 
 ## Scenarios
 
 They are in the format of Chronos (`chronos-scenario/1`), and its model of this program reads the same files. `ways.json` adds what the
 model does not know: where a result can come about in more than one way, which one it is. An evaluation, for instance, is
-inconclusive because its answers are mixed, or because there are too few. The model is told only that it is inconclusive.
+inconclusive because its answers are mixed, or because there are too few. The model is told only that it is inconclusive. The entry
+names the digest of its scenario, so it cannot be used for another one.
+
+One scenario goes further. In `policy-edited-elsewhere` the model sees a list with one more model, and here the providers, the tasks,
+the policy and the gateway change instead. For both this is a configuration that nobody approved. `scenario.py` takes this only if nothing
+uses that model.
 
 Simulations are made from two examples of their contract, which `build.sh` takes from the pinned commit. Their names, their
 digests, and for an inconclusive one the state of the checkout that they were built from, are changed to fit the scenario.
@@ -189,6 +200,6 @@ digests, and for an inconclusive one the state of the checkout that they were bu
 ## Source
 
 Written by an AI agent for the owner of this repository. Another AI agent, which wrote neither this harness, nor the model, nor the program,
-reviewed it. 29 scenarios are copies from Chronos, with the digests that its predictions name. The other 32 came with this
-harness, because the 29 left safeguards untouched; 16 of them were added after the review. Their predictions were made by the same
+looked at it twice. 29 scenarios are copies from Chronos, with the digests that its predictions name. The other 39 came with this
+harness, because the 29 left safeguards untouched; 23 of them were added after the two looks. Their predictions were made by the same
 model, without a change to it, before they ran here.

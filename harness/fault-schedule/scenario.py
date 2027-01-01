@@ -12,7 +12,11 @@ STEPS = (
 ).split()
 
 ONE_WORD = re.compile(r"[a-z0-9_.][a-z0-9_.-]{0,63}")
+# The steps that the program has only since f9a021b.
+NEW_STEPS = ("read-newest",)
+NEWEST = "f9a021b"
 SIMULATION = "simulation:"
+EVALUATIONS = 12  # the stand-in for the model server has to tell them apart
 RESULTS = ("pass", "inconclusive", "fail")
 
 
@@ -25,7 +29,29 @@ def flag(v):
 
 
 def subject(v):
-    return isinstance(v, str) and bool(re.fullmatch(r"[^ /]+", v))
+    return isinstance(v, str) and bool(re.fullmatch(r"[^\s/]+", v))
+
+
+def title(v):
+    """The name of a scenario. It is the name of a folder as well."""
+    return isinstance(v, str) and bool(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", v))
+
+
+def word(v):
+    return isinstance(v, str) and bool(re.fullmatch(r"\S+", v))
+
+
+def text(v):
+    return isinstance(v, str)
+
+
+def entries(v):
+    return isinstance(v, list) and all(isinstance(e, dict) for e in v)
+
+
+def conditions(v):
+    """Here a step of a program takes one tick and nothing is lost."""
+    return isinstance(v, dict) and set(v) == {"jitter", "loss"} and all(number(0, 0)(x) for x in v.values())
 
 
 def number(least, most):
@@ -37,7 +63,7 @@ def one_of(*words):
 
 
 def requirements(v):
-    return isinstance(v, list) and all(isinstance(r, str) and re.fullmatch(r"[a-z0-9_.][a-z0-9_.-]*(/[^ ]+)?", r) for r in v)
+    return isinstance(v, list) and all(isinstance(r, str) and re.fullmatch(r"[a-z0-9_.][a-z0-9_.-]{0,63}(/\S+)?", r) for r in v)
 
 
 def models(v):
@@ -83,16 +109,28 @@ FAULTS = {
     "unwritable": ({}, {"until": TICKS}),
     "clock": ({"by": number(-100_000, 100_000)}, {}),
 }
-# `ways.json` says how something comes about, where it can in more than one way: way -> the command and result it is for.
-# The model does not know of it. An envelope that is bound to a commit is bound to a file that only this commit has.
+# `ways.json` says how something comes about, where it can in more than one way: way -> the command it is for, and what this
+# has to say. The model does not know of it. `a-file-of-it`: the evidence is bound to a file that only this commit has.
+# `in-the-...`: the model sees another list of models, and here another part of what has to be approved changes.
 WAYS = {
-    "too-few-items": ("evaluate", "inconclusive"),
-    "unknown-schema": ("read", "inconclusive"),
-    "nobody-checked": ("read", "inconclusive"),
-    "a-file-of-it": ("envelope", None),
-    "another-warning": ("train", "fail"),
-    "an-error": ("train", "fail"),
-    "too-many-findings": ("train", "fail"),
+    "too-few-items": ("evaluate", {"result": "inconclusive"}),
+    "unknown-schema": ("read", {"result": "inconclusive"}),
+    "nobody-checked": ("read", {"result": "inconclusive"}),
+    "a-file-of-it": ("envelope", {"binding": "commit"}),
+    "no-object": ("envelope", {"binding": "wrong"}),
+    "files-that-are-none": ("envelope", {"binding": "wrong"}),
+    "a-digest-that-is-none": ("envelope", {"binding": "wrong"}),
+    "a-contract-that-nobody-knows": ("envelope", {"simulation": "false"}),
+    "another-warning": ("train", {"result": "fail"}),
+    "an-error": ("train", {"result": "fail"}),
+    "a-critical-one": ("train", {"result": "fail"}),
+    "too-many-findings": ("train", {"result": "fail"}),
+    "only-its-exit-status": ("train", {"result": "fail"}),
+    "no-weights": ("train", {"result": "fail"}),
+    "in-the-providers": ("edit", {}),
+    "in-the-tasks": ("edit", {}),
+    "in-the-policy": ("edit", {}),
+    "in-the-gateway": ("edit", {}),
 }
 
 
@@ -118,50 +156,57 @@ def anything(_):
     return True
 
 
+SCENARIO = {"schema": text, "name": title, "scenario": word, "model": text, "seed": number(0, 2**63 - 1), "cluster": anything}
+SCENARIO |= {"workload": entries, "conditions": conditions, "horizon": TICKS}
+
+
 class Scenario:
     def __init__(self, path):
         with open(path, "rb") as f:
             raw = f.read()
         self.sha256 = hashlib.sha256(raw).hexdigest()
-        j = json.loads(raw)
-        must = "schema name scenario model seed cluster workload".split()
-        may = "faults horizon conditions notes description space".split()
-        fields("scenario", j, dict.fromkeys(must, anything), dict.fromkeys(may, anything) | {"horizon": TICKS})
+        try:
+            j = json.loads(raw)
+        except ValueError as e:
+            raise Refused(f"{path}: {e}") from None
+        fields("scenario", j, SCENARIO, {"faults": entries, "description": text})
         if j["schema"] != "chronos-scenario/1" or not j["model"].startswith("intelos-control-"):
             raise Refused("this is no scenario of IntelligenceOS's control")
-        if any(j.get("conditions", {}).values()):
-            raise Refused("here a step of a program takes one tick and nothing is lost: jitter and loss have to be 0")
-        self.name, self.horizon = j["name"], j.get("horizon", 1000)
+        self.name, self.horizon = j["name"], j["horizon"]
         fields("cluster", j["cluster"], *CONFIG)
         self.models, self.max_age = j["cluster"]["models"], j["cluster"].get("max_age")
         self.commands = []  # (tick, kind, what)
         for i, entry in enumerate(j["workload"], 1):
             kinds = [k for k in entry if k not in ("at", "node")]
-            if len(kinds) != 1 or kinds[0] not in COMMANDS or entry.get("node", "n1") != "n1":
-                raise Refused(f"command {i}: {kinds} on {entry.get('node')}")
-            need(number(0, self.horizon)(entry.get("at")), f"command {i}", "at is no tick")
+            need(len(kinds) == 1 and kinds[0] in COMMANDS, f"command {i}", f"{kinds} is no command")
+            fields(f"command {i}", entry, {"at": number(1, self.horizon), "node": one_of("n1"), kinds[0]: anything}, {})
             fields(f"command {i}", entry[kinds[0]], *COMMANDS[kinds[0]])
             self.commands.append((entry["at"], kinds[0], entry[kinds[0]]))
+        need(self.commands, "workload", "there is no command")
         self.together()
         self.faults = []
         for i, entry in enumerate(j.get("faults", []), 1):
             kind = entry.get("kind")
-            if kind not in FAULTS:
-                raise Refused(f"fault {i}: {kind}")
+            need(text(kind) and kind in FAULTS, f"fault {i}", f"{kind!r} is no fault")
             must, may = FAULTS[kind]
-            when = {"at": number(0, self.horizon), "kind": anything}
-            if "before" in entry and entry["before"] not in STEPS:
-                raise Refused(f"fault {i}: nothing can confirm that a fault is just before {entry['before']!r}")
-            fields(f"fault {i}", entry, when | must, may)
-            need(entry.get("until", self.horizon) > entry["at"], f"fault {i}", "it is over before it begins")
+            when = {"at": number(1, self.horizon), "kind": anything}
+            fields(f"fault {i}", entry, when | must, may)  # `before`: only what something can confirm
+            until = entry.get("until", self.horizon)
+            need("until" not in entry or entry["at"] < until <= self.horizon, f"fault {i}", "it ends before it begins, or after the run")
             struck = self.commands[entry["command"] - 1 : entry["command"]] if "command" in entry else None
             need(struck is None or struck and struck[0][1] not in CHANGES, f"fault {i}", "there is no such program")
             self.faults.append(entry)
         self.ways = self.read_ways()
 
+    def fits(self, commit):
+        """A fault before a step that this version does not have would never strike."""
+        for i, fault in enumerate(self.faults, 1):
+            missing = fault.get("before") in NEW_STEPS and not commit.startswith(NEWEST)
+            need(not missing, f"{self.name}, fault {i}", f"{commit[:7]} has no {fault.get('before')}")
+
     def together(self):
         """What is wrong with values that are fine one by one. The model refuses the same."""
-        files, aliases, known = {}, set(), {m["name"] for m in self.models}
+        files, reports, claims, aliases, known = {}, {}, {}, set(), {m["name"] for m in self.models}
         trains = any(kind == "train" for _, kind, _ in self.commands)
         for i, (_, kind, what) in enumerate(self.commands, 1):
             where = f"command {i}"
@@ -181,20 +226,55 @@ class Scenario:
             if kind == "envelope":
                 envelope(where, what)
                 need(files.setdefault(what["id"], what) == what, where, "the same id is the same file")
+                # Here the two have different kinds, so the second would not take the place of the first.
+                about, claim = (what["source"], what.get("subject")), what.get("simulation", "no")
+                need(claims.setdefault(about, claim) == claim, where, "one simulation is valid and another one of it is not")
+            if kind == "read":
+                file, says = (what["subject"], what["report"], what["commit"]), what["result"] == "fail"
+                need(reports.setdefault(file, says) == says, where, "one report does not say two things")
+        need(sum(kind == "evaluate" for _, kind, _ in self.commands) <= EVALUATIONS, "evaluate", "too many to tell them apart")
+        configured = self.models
+        for _, i in sorted((at, i) for i, (at, _, _) in enumerate(self.commands)):
+            _, kind, what = self.commands[i]
+            configured = what["models"] if kind == "edit" else configured
+            bases = [m["name"] for m in configured if "base" in m]
+            need(kind != "train" or what["model"] in bases, f"command {i + 1}", "it trains a model that has no base then")
         need(not aliases & known, "the deployments", f"{sorted(aliases & known)} is the name of a model as well")
 
     def read_ways(self):
         """command -> how its result comes about, if not in the usual way."""
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ways.json")) as f:
-            ways = {int(n): way for n, way in json.load(f).get(self.name, {}).items()}
+            entry = json.load(f).get(self.name)
+        if entry is None:
+            return {}
+        need(entry["scenario"] == self.sha256, "ways.json", f"this is another {self.name}")
+        ways = {int(n): way for n, way in entry["ways"].items()}
         for n, way in ways.items():
-            kind, result = WAYS[way]
+            where = f"ways.json, command {n}"
+            need(0 < n <= len(self.commands) and way in WAYS, where, "there is no such command or way")
+            kind, says = WAYS[way]
             _, is_kind, what = self.commands[n - 1]
-            need(is_kind == kind and result in (None, what["result"]), f"ways.json, command {n}", f"{way} leads to something else")
-            need(way != "a-file-of-it" or what.get("binding") == "commit", f"ways.json, command {n}", "no commit")
+            need(is_kind == kind and says.items() <= what.items(), where, f"{way} leads to something else")
+            if way == "a-file-of-it":
+                hidden = [w for _, k, w in self.commands if k == "project" and w["name"] == what["subject"] and not w.get("readable", True)]
+                need(not hidden, where, "a file can be read although git cannot read the project")
+            if way == "a-contract-that-nobody-knows":
+                named = what["source"] == "chronos" or what.get("subject", "").startswith(SIMULATION)
+                need(not named, where, "something else says already that it is a simulation")
+            if way.startswith("in-the-"):
+                self.only_more_models(where, n)
         few = {n for n, way in ways.items() if way == "too-few-items"}
         need(not few or few == {n for n, c in enumerate(self.commands, 1) if c[1] == "evaluate"}, "ways.json", "too few for all or none")
         return ways
+
+    def only_more_models(self, where, n):
+        """The model is told of models that are not there. So nothing may use them."""
+        what = self.commands[n - 1][2]
+        more = [m for m in what["models"] if m not in self.models]
+        fine = more and all(m in what["models"] for m in self.models) and what.get("max_age") == self.max_age
+        need(fine, where, "this does more than to add models")
+        used = {w.get("model") for _, _, w in self.commands} | {m.get("base") for m in self.models}
+        need(not used & ({m["name"] for m in more} | {"auto"}), where, "something uses what is not there")
 
 
 def envelope(where, what):
@@ -204,5 +284,6 @@ def envelope(where, what):
     named = what["source"] == "chronos" or about.startswith(SIMULATION)
     need(claim != "no" or not named, where, "its source or its subject claims to be a simulation: say valid or false")
     need(claim != "valid" or what["source"] == "chronos" and about.startswith(SIMULATION), where, "chronos has no such simulation")
+    need(claim != "valid" or name(about.removeprefix(SIMULATION)), where, "its contract does not allow this name")
     need("model" in what or not (what.get("part") or what.get("weights")), where, "part and weights belong to a model")
     need("subject" in what or what.get("binding") != "commit", where, "a commit belongs to a project")

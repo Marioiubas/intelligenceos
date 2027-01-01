@@ -21,7 +21,7 @@ from scenario import Scenario  # noqa: E402
 
 CONTROL, LEDGER, POSTURE, ROUTER, GATEWAY = (f"src/{x}.rs" for x in "control ledger posture router gateway".split())
 PLATFORM, API, CONTRACTS, POLICY = "src/platform.rs", "src/api.rs", "src/contracts.rs", "src/policy.rs"
-CODEPROOF, EVAL, EVIDENCE = "src/adapters/codeproof.rs", "src/eval.rs", "src/evidence.rs"
+CODEPROOF, EVAL, EVIDENCE, TRAIN = "src/adapters/codeproof.rs", "src/eval.rs", "src/evidence.rs", "src/train.rs"
 
 # (what the copy does wrong, file, text, what stands there instead), where the last three can come again. The text must be
 # in the file exactly once.
@@ -33,6 +33,11 @@ COPIES = [
     ("a changed file does not matter", POSTURE, "!= want.to_ascii_lowercase()", "== String::new()"),
     ("a binding that cannot be checked is passed over", POSTURE,
      'let wrong = |what: &str| Some(format!("its binding cannot be checked: {what}"));', "let wrong = |_: &str| None;"),
+    ("a binding that is no object is none", POSTURE, '_ => return wrong("`binds` is not an object"),', "_ => return None,"),
+    ("bound files that are no object are none", POSTURE,
+     'return wrong("`binds.files` is not an object of path and SHA-256");', "return None;"),
+    ("a bound file without a digest is passed over", POSTURE,
+     'return wrong(&format!("the digest of {path} is not a text"));', "continue;"),
     ("a commit that moved does not matter", POSTURE, "Some(head) if head == commit => None,", "Some(_) if true => None,"),
     ("a commit that git cannot read is passed over", POSTURE,
      '''        None => Some(format!(
@@ -57,6 +62,8 @@ COPIES = [
      '        || subject.starts_with("simulation:");', "        || false;"),
     ("a contract that a record names is no claim to satisfy it", CONTRACTS,
      "        || spec == Some(CHRONOS_SIMULATION_EVIDENCE_V1)\n", ""),
+    ("a contract of Chronos that nobody knows is no claim", CONTRACTS,
+     "if !claims_chronos && !claims_unknown {", "if !claims_chronos {"),
     ("a broken simulation is put with the simulations", CONTRACTS,
      "Err(why) => Classification {\n            group: Group::Operational,", "Err(why) => Classification {\n            group: Group::Simulation,"),
     # The gate.
@@ -105,6 +112,11 @@ COPIES = [
      'if d["weights_sha256"].as_str() != spec.sha256.as_deref() {', "if false {"),
     ("a waiver for a warning excuses a run that failed", CONTROL,
      'let ok_run = d["exit_code"].as_i64() == Some(0)', 'let ok_run = true || d["exit_code"].as_i64() == Some(0)'),
+    ("a training command that failed does not matter", TRAIN, "if r.exit_code != Some(0) {", "if false {"),
+    ("a run with other problems is waived", CONTROL, '&& d["problems"].as_array().is_some_and(|p| p.is_empty());', ";"),
+    ("a critical finding is no error", CONTROL, 'Some("error") | Some("critical") => {', 'Some("error") => {'),
+    ("a waiver for a model that is no fine-tune is passed over", CONTROL,
+     'if !waiver.detectors.is_empty() {\n            bail!("--waive applies', 'if false {\n            bail!("--waive applies'),
     ("a waiver for one warning is enough for all", CONTROL,
      'Some("warning") if waiver.detectors.iter().any(|w| w == det) => {', 'Some("warning") => {'),
     ("an error is waived like a warning", CONTROL,
@@ -153,6 +165,10 @@ COPIES = [
      "    let record = deployment_record(\n        alias,\n        candidate,",
      "    let since = ledger.newest_seq()?;\n    let record = deployment_record(\n        alias,\n        candidate,"),
     # The gateway.
+    ("a change of the providers needs no approval", POLICY, '        "providers": cfg.providers,\n', ""),
+    ("a change of the tasks needs no approval", POLICY, '        "tasks": cfg.tasks,\n', ""),
+    ("a change of the classes of data needs no approval", POLICY, '        "policy": cfg.policy,\n', ""),
+    ("a change of the gateway's settings needs no approval", POLICY, '        "gateway": cfg.gateway,\n', ""),
     ("the gateway starts under a policy that nobody approved", GATEWAY, "if !policy.approved {", "if false {"),
     ("the gateway keeps the evidence of its start", GATEWAY, "if g.0.elapsed() < self.refresh {", "if true {"),
     ("the gateway keeps the clock of its start", GATEWAY, "        opts.now = std::time::SystemTime::now();\n", ""),

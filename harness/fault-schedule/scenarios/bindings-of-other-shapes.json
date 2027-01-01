@@ -1,0 +1,83 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "bindings-of-other-shapes",
+  "model": "intelos-control-f9a021b",
+  "scenario": "bindings-of-other-shapes",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e1",
+        "result": "pass",
+        "subject": "app",
+        "binding": "wrong"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "bench"
+        ]
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "envelope": {
+        "source": "other",
+        "id": "e2",
+        "result": "pass",
+        "subject": "app",
+        "binding": "wrong"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "other"
+        ]
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "envelope": {
+        "source": "third",
+        "id": "e3",
+        "result": "pass",
+        "subject": "app",
+        "binding": "wrong"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "third"
+        ]
+      }
+    }
+  ],
+  "faults": [],
+  "description": "Three records are bound to something, and none of them says it in a way that can be checked."
+}

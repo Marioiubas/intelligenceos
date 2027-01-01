@@ -17,7 +17,7 @@ SPEC = "chronos.simulation-evidence/1"
 SIMULATIONS = {"pass": "prevote-lossy", "fail": "power-later-torn"}
 MANY = 51  # more findings than the program keeps of a training run
 TRAIN = """mkdir -p "$INTELOS_OUT/run"
-printf %s "$WEIGHTS" > "$INTELOS_OUT/w"
+"$KEEP" && printf %s "$WEIGHTS" > "$INTELOS_OUT/w"
 echo "$META" > "$INTELOS_OUT/run/meta.json"
 echo "$FINDINGS" > "$INTELOS_OUT/run/findings.json"
 echo "{\\"weights\\":\\"$INTELOS_OUT/w\\",\\"neuralsurgeon_run\\":\\"$INTELOS_OUT/run\\"}" > "$INTELOS_OUT/manifest.json"
@@ -41,7 +41,7 @@ class Workspace:
         self.ways = ways
         self.root = f"{folder}/workspace"
         self.ledger = f"{self.root}/.intelos/ledger.db"
-        self.models, self.max_age = models, max_age
+        self.models, self.max_age, self.changed = models, max_age, None
         os.makedirs(self.root)
         self.write(f"{self.root}/other.jsonl", '{"id": "o1", "input": "another item", "expected": "1"}\n')
         self.write(f"{self.root}/train.sh", TRAIN)
@@ -50,8 +50,6 @@ class Workspace:
         os.chmod(f"{folder}/codeproof", 0o755)
         # The later of two evaluations is always a little better, so that a promotion can tell them apart.
         evaluations = [n for n, c in enumerate(commands, 1) if c[1] == "evaluate"]
-        if len(evaluations) > PART:
-            raise ValueError("there are more evaluations than the stand-in can tell apart")
         self.right = {}
         for i, n in enumerate(evaluations):
             result, limit = commands[n - 1][2]["result"], self.items(n)
@@ -103,9 +101,12 @@ class Workspace:
         text = f'[posture]\nmax_age = "{self.max_age * 100}ms"\n' if self.max_age else ""
         # With `auto` the fastest model answers. Here all are equally fast, so it is the first one in this file.
         text += '[policy]\nprefer = "latency"\n'
-        text += f'[gateway]\nlisten = "{self.address}:{GATEWAY}"\n'
+        text += 'default_class = "restricted"\n' if self.changed == "in-the-policy" else ""
+        port = GATEWAY + 10 * (self.changed == "in-the-gateway")
+        text += f'[gateway]\nlisten = "{self.address}:{port}"\n'
         text += f'[[providers]]\nname = "here"\nbase_url = "http://{self.address}:{MODELS}/v1"\n'
         text += 'location = "owned"\napi_key_env = "MODEL_KEY"\n'
+        text += 'timeout = "77s"\n' if self.changed == "in-the-providers" else ""
         for m in self.models:
             text += f'[[models]]\nname = "{m["name"]}"\nprovider = "here"\nupstream = "up-{m["name"]}"\n'
             text += f'sha256 = "{sha256(m["weights"])}"\n' if m.get("weights") else ""
@@ -113,6 +114,7 @@ class Workspace:
         text += '[[tasks]]\nname = "t"\ndataset = "data.jsonl"\nmetric = "exact_match"\n'
         few = "too-few-items" in self.ways.values()
         text += f"min_score = 0.3\nmin_samples = {ITEMS + 1 if few else 5}\n"
+        text += "max_tokens = 77\n" if self.changed == "in-the-tasks" else ""
         self.write(f"{self.root}/intelos.toml", text)
 
     def write_data(self, version):
@@ -123,11 +125,13 @@ class Workspace:
         self.write(f"{self.root}/data.jsonl", text)
         return sha256(text)
 
-    def change(self, kind, what):
+    def change(self, n, kind, what):
         if kind == "edit":
-            self.models, self.max_age = what["models"], what.get("max_age")
+            self.changed = self.ways.get(n)
+            if not self.changed:
+                self.models, self.max_age = what["models"], what.get("max_age")
             self.write_config()
-            return {"models": self.models, "max_age": self.max_age}
+            return {"models": what["models"], "max_age": self.max_age}
         if kind == "data":
             return {"data": what["version"], "sha256": self.write_data(what["version"])}
         where, commits = self.projects[what["name"]]
@@ -158,14 +162,18 @@ class Workspace:
                 None: [WARNING] if what["result"] in ("warned", "fail") else [],
                 "another-warning": [WARNING, WARNING | {"detector": "drift", "id": "2"}],
                 "an-error": [WARNING, WARNING | {"severity": "error", "id": "2"}],
+                "a-critical-one": [WARNING, WARNING | {"severity": "critical", "id": "2"}],
                 "too-many-findings": [WARNING | {"id": str(i)} for i in range(MANY)],
+                "only-its-exit-status": [],
+                "no-weights": [WARNING],
             }[way]
             meta = {"format_version": 1, "name": f"run-{n}", "created": "2026-12-08T10:00:00", "steps": 1}
             env |= {
                 "WEIGHTS": what["weights"],
                 "META": json.dumps(meta | {"status": "ok", "error": None}),
                 "FINDINGS": json.dumps(findings),
-                "CODE": "1" if what["result"] == "fail" and not way else "0",
+                "CODE": "1" if what["result"] == "fail" and way in (None, "only-its-exit-status") else "0",
+                "KEEP": "false" if way == "no-weights" else "true",
             }
         return env
 
@@ -227,7 +235,9 @@ class Workspace:
                 "detail": {"id": what["id"]},
             }
             if claim == "false" and what["source"] != "chronos" and "simulation:" not in what.get("subject", ""):
-                envelope["detail"]["spec"] = SPEC  # nothing else says that it claims to be one
+                # Nothing else says that it claims to be one.
+                unknown = self.ways.get(n) == "a-contract-that-nobody-knows"
+                envelope["detail"]["spec"] = "chronos.something-new/1" if unknown else SPEC
         detail = envelope["detail"]
         if what.get("part"):
             detail |= {"result": {"n": PART}, "dataset": {"n": ITEMS}}
@@ -240,7 +250,12 @@ class Workspace:
             where, commits = self.projects[what["subject"]]
             detail["binds"] = {"git": {"repo": where, "commit": commits[0]}}
         elif binding == "wrong":
-            detail["binds"] = {"git": {"repo": self.folder}}
+            detail["binds"] = {
+                None: {"git": {"repo": self.folder}},
+                "no-object": "a text",
+                "files-that-are-none": {"files": ["a text"]},
+                "a-digest-that-is-none": {"files": {f"{self.root}/other.jsonl": 1}},
+            }[self.ways.get(n)]
         return envelope
 
     def simulation(self, what):

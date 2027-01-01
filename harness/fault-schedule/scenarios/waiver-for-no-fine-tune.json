@@ -1,0 +1,69 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "waiver-for-no-fine-tune",
+  "model": "intelos-control-f9a021b",
+  "scenario": "waiver-for-no-fine-tune",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "promote": {
+        "model": "b",
+        "waive": true
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A waiver is given with a promotion of a model that was not trained here."
+}

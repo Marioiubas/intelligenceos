@@ -1,0 +1,48 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "contract-of-chronos-that-nobody-knows",
+  "model": "intelos-control-f9a021b",
+  "scenario": "contract-of-chronos-that-nobody-knows",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "other",
+        "id": "e1",
+        "result": "pass",
+        "subject": "app",
+        "simulation": "false"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "other"
+        ]
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A record of another tool names a contract of Chronos that the program does not know."
+}
