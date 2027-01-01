@@ -1,0 +1,9 @@
+{
+ "bound-file-is-gone": {"1": "a-file-of-it"},
+ "report-of-an-unknown-schema": {"1": "unknown-schema"},
+ "report-that-nobody-checked": {"1": "nobody-checked"},
+ "too-few-items": {"2": "too-few-items"},
+ "waiver-and-too-many-findings": {"2": "too-many-findings"},
+ "waiver-for-an-error": {"2": "an-error"},
+ "waiver-for-another-warning": {"2": "another-warning"}
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "report-that-nobody-checked",
+  "model": "intelos-control-f9a021b",
+  "scenario": "report-that-nobody-checked",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "read": {
+        "subject": "app",
+        "report": "r1",
+        "commit": 1,
+        "result": "inconclusive"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [],
+  "description": "A report says pass, and the operator asked not to check it."
+}

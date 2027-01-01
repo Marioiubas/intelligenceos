@@ -21,7 +21,7 @@ from scenario import Scenario  # noqa: E402
 
 CONTROL, LEDGER, POSTURE, ROUTER, GATEWAY = (f"src/{x}.rs" for x in "control ledger posture router gateway".split())
 PLATFORM, API, CONTRACTS, POLICY = "src/platform.rs", "src/api.rs", "src/contracts.rs", "src/policy.rs"
-CODEPROOF = "src/adapters/codeproof.rs"
+CODEPROOF, EVAL, EVIDENCE = "src/adapters/codeproof.rs", "src/eval.rs", "src/evidence.rs"
 
 # (what the copy does wrong, file, text, what stands there instead), where the last three can come again. The text must be
 # in the file exactly once.
@@ -40,9 +40,31 @@ COPIES = [
             short(commit),
             dir.display()
         )),''', "        None => None,"),
+    ("a file that is gone does not matter", POSTURE,
+     'Err(_) => return Some(format!("bound input {path} is missing")),', "Err(_) => {}"),
+    ("the commit of an envelope is never looked at", POSTURE,
+     'if let Some(reason) = commit_moved("evidence", Path::new(repo), commit) {',
+     'if let Some(reason) = commit_moved("evidence", Path::new(repo), commit).filter(|_| false) {'),
+    ("too few items are enough", EVAL, "verdict(n, ci, task.min_score, task.min_samples)", "verdict(n, ci, task.min_score, 0)"),
+    ("a report of an unknown schema passes", CODEPROOF, '"pass" if schema_ok => Status::Pass,', '"pass" => Status::Pass,'),
+    ("a report whose check fails keeps its pass", CODEPROOF,
+     "record.status = Status::combine(record.status, Status::Inconclusive);\n            record.title", "record.title"),
+    ("a report that nobody checked passes", CODEPROOF,
+     "        record.status = Status::combine(record.status, Status::Inconclusive);\n        record.title", "        record.title"),
     ("a stale record keeps its status", POSTURE, "let effective = if stale.is_some() {", "let effective = if false {"),
     ("a simulation that breaks its contract passes", CONTRACTS, "if self.contract_error.is_some() {", "if false {"),
+    ("a simulation of another source is no claim to be one", CONTRACTS,
+     '        || subject.starts_with("simulation:");', "        || false;"),
+    ("a contract that a record names is no claim to satisfy it", CONTRACTS,
+     "        || spec == Some(CHRONOS_SIMULATION_EVIDENCE_V1)\n", ""),
+    ("a broken simulation is put with the simulations", CONTRACTS,
+     "Err(why) => Classification {\n            group: Group::Operational,", "Err(why) => Classification {\n            group: Group::Simulation,"),
     # The gate.
+    ("a simulation that fails makes a gate fail", POSTURE, ".filter(|e| e.group == g)",
+     ".filter(|e| e.group == g || (g == Group::Operational && e.counted_status == Status::Fail))"),
+    ("what failed is hidden by what is inconclusive", EVIDENCE,
+     "            (Fail, _) | (_, Fail) => Fail,\n            (Inconclusive, _) | (_, Inconclusive) => Inconclusive,",
+     "            (Inconclusive, _) | (_, Inconclusive) => Inconclusive,\n            (Fail, _) | (_, Fail) => Fail,"),
     ("a gate without evidence passes", POSTURE,
      "verdict: if es.is_empty() {\n            Status::Inconclusive", "verdict: if es.is_empty() {\n            Status::Pass"),
     ("simulations count in a gate without requirements", POSTURE,
@@ -52,7 +74,12 @@ COPIES = [
      'verdict: Status::Pass,\n                    reason: "no evidence".into(),'),
     # Which model may answer.
     ("an evaluation that does not pass is enough", ROUTER, "if e.status != Status::Pass {", "if false {"),
-    ("an evaluation of other weights is enough", ROUTER, "(!pinned.eq_ignore_ascii_case(evaluated)).then(|| {", "false.then(|| {"),
+    ("an evaluation of other weights is enough for a deployment and a request", ROUTER,
+     "reasons.extend(other_weights(m.sha256.as_deref(), e));", ""),
+    ("an evaluation that does not say its weights is enough", ROUTER,
+     "let Some(evaluated) = &e.model_sha256 else {",
+     "let said = e.model_sha256.clone().or(Some(pinned.to_string()));\n    let Some(evaluated) = &said else {"),
+    ("an evaluation of other weights is enough everywhere", ROUTER, "(!pinned.eq_ignore_ascii_case(evaluated)).then(|| {", "false.then(|| {"),
     ("an evaluation on a part is enough", ROUTER, ".filter(|(n, of)| n < of)", ".filter(|_| false)"),
     ("the first evaluation of a model counts", ROUTER, "Some(old) if old.seq > s.seq => {}", "Some(old) if old.seq < s.seq => {}"),
     ("no evaluation is needed", ROUTER, "(Some(t), None) if policy.require_evaluation => {", "(Some(t), None) if false => {"),
@@ -78,6 +105,13 @@ COPIES = [
      'if d["weights_sha256"].as_str() != spec.sha256.as_deref() {', "if false {"),
     ("a waiver for a warning excuses a run that failed", CONTROL,
      'let ok_run = d["exit_code"].as_i64() == Some(0)', 'let ok_run = true || d["exit_code"].as_i64() == Some(0)'),
+    ("a waiver for one warning is enough for all", CONTROL,
+     'Some("warning") if waiver.detectors.iter().any(|w| w == det) => {', 'Some("warning") => {'),
+    ("an error is waived like a warning", CONTROL,
+     'Some("warning") if waiver.detectors.iter().any(|w| w == det) => {',
+     'Some("warning") | Some("error") if waiver.detectors.iter().any(|w| w == det) => {'),
+    ("findings that were not kept do not matter to a waiver", CONTROL,
+     'nd["findings_omitted"].as_i64().unwrap_or(0) > 0', "false"),
     ("a waiver is taken although the run passed", CONTROL, "} else if !waiver.detectors.is_empty() {", "} else if false {"),
     # Going back.
     ("a rollback takes a waiver of another run", CONTROL, '.is_some_and(|r| training["seq"].as_i64() == Some(r.seq));', ".is_some();"),
@@ -162,6 +196,7 @@ COPIES = [
      'concat());\n    Ok(record)', 'concat());\n    record.payload_sha256 = sha256_hex(&raw[..]);\n    Ok(record)',
      LEDGER, "    r.record.status == new.status\n        && (", "    (true)\n        && ("),
     ("a reading is never a repetition", LEDGER, ".find(begins_with).unwrap_or(0);", ".find(begins_with).unwrap_or(0) * 0;"),
+    ("an envelope that is read again is an error", LEDGER, "if let Some(record) = existing {", "if let Some(record) = existing.filter(|_| false) {"),
     # The chain of records.
     ("a record does not name the one before it", LEDGER, ".unwrap_or_else(|| GENESIS.to_string());", ".filter(|_: &String| false)\n        .unwrap_or_else(|| GENESIS.to_string());"),
     ("a command says recorded before it is", LEDGER, "        let record = write(&tx, new, recorded_at)?;\n        tx.commit()?;", "        let record = write(&tx, new, recorded_at)?;\n        tx.rollback()?;"),
@@ -207,13 +242,15 @@ def noticed(scenarios, commit, library, out, number, known):
     os.makedirs(folder)
     jobs = [(path, commit, program, library, f"{folder}/{Scenario(path).name}", None) for path in scenarios]
     words = {}
-    for (path, *_), got in zip(jobs, each(jobs)):
+    for (path, *_, where, _), got in zip(jobs, each(jobs)):
         name = Scenario(path).name
         found = differs(got, known[name])
         if found:
             failed = [c for c, x in got["properties"].items() if x == "fail" and c not in known[name]["fail"]]
             unclear = got["outcome"].startswith("inconclusive")
             words[name] = {"words": found, "failed": [] if unclear else failed, "unclear": unclear}
+        else:
+            shutil.rmtree(where)  # all of them together would need a gigabyte
     return words
 
 

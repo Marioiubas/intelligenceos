@@ -21,6 +21,10 @@ if [ -z "$harness" ] || [ -n "$(git -C "$here" status --porcelain -- "$here")" ]
 fi
 printf '{"intelligenceos": "%s", "harness": "%s"}\n' "$commit" "$harness" > "$build/build.json"
 
+mkdir "$build/simulations"
+for name in prevote-lossy power-later-torn; do
+  cp "$build/source/contracts/chronos/simulation-evidence/1/fixtures/valid/$name-scenario-envelope.json" "$build/simulations/$name.json"
+done
 gcc -O2 -fPIC -shared -Wall -Wextra -Werror -o "$build/points.so" "$here/points.c" -ldl
 cargo build --release --locked --bin intelos --manifest-path "$build/source/Cargo.toml" --target-dir "$build/target"
 mv "$build/target/release/intelos" "$build/bin/intelos"

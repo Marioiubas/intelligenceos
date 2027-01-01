@@ -1,7 +1,7 @@
 name: fault-schedule
 
 # Fault schedules against the program of two pinned commits. See harness/fault-schedule/README.md. It says nothing about
-# the commit it runs in, so it runs only when the harness changes.
+# the commit it runs in, and takes nothing else from it, so it runs only when the harness changes.
 on:
   pull_request:
     paths:

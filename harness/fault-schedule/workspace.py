@@ -12,10 +12,10 @@ TOKEN = "harness-token-of-no-value"
 ITEMS, PART = 30, 12
 # The commits at which a rollback may name a deployment.
 NEWER = ("f9a021b",)
-HERE = os.path.dirname(os.path.abspath(__file__))
-SIMULATION = os.path.join(HERE, "../../contracts/chronos/simulation-evidence/1/fixtures/valid")
-SIMULATION += "/computemesh-partition-scenario-envelope.json"
-RAFT = "simulation:computemesh-1.2.1/computemesh-partition"  # what this envelope is about
+SPEC = "chronos.simulation-evidence/1"
+# Examples of its contract in the pinned commit, where build.sh takes them from.
+SIMULATIONS = {"pass": "prevote-lossy", "fail": "power-later-torn"}
+MANY = 51  # more findings than the program keeps of a training run
 TRAIN = """mkdir -p "$INTELOS_OUT/run"
 printf %s "$WEIGHTS" > "$INTELOS_OUT/w"
 echo "$META" > "$INTELOS_OUT/run/meta.json"
@@ -23,16 +23,22 @@ echo "$FINDINGS" > "$INTELOS_OUT/run/findings.json"
 echo "{\\"weights\\":\\"$INTELOS_OUT/w\\",\\"neuralsurgeon_run\\":\\"$INTELOS_OUT/run\\"}" > "$INTELOS_OUT/manifest.json"
 exit "$CODE"
 """
-WARNING = [{"severity": "warning", "title": "loss spike", "detector": "spike", "id": "1"}]
+WARNING = {"severity": "warning", "title": "loss spike", "detector": "spike", "id": "1"}
 
 
 def sha256(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def full(subject):
+    """What a subject or a requirement is called in the workspace: a simulation is of a model and has a name."""
+    return subject + "/run" if "simulation:" in subject else subject
+
+
 class Workspace:
-    def __init__(self, folder, address, commands, models, max_age, newer):
-        self.folder, self.address, self.commands, self.newer = folder, address, commands, newer
+    def __init__(self, folder, address, commands, ways, models, max_age, newer, build):
+        self.folder, self.address, self.commands, self.newer, self.build = folder, address, commands, newer, build
+        self.ways = ways
         self.root = f"{folder}/workspace"
         self.ledger = f"{self.root}/.intelos/ledger.db"
         self.models, self.max_age = models, max_age
@@ -51,6 +57,8 @@ class Workspace:
             result, limit = commands[n - 1][2]["result"], self.items(n)
             best = ITEMS - (len(evaluations) - 1 - i)
             self.right[n] = {"pass": best, "fail": 0, "inconclusive": round(0.3 * limit)}[result]
+            if self.ways.get(n) == "too-few-items":
+                self.right[n] = best
         self.projects = {}
         about = {}
         for _, kind, what in commands:
@@ -88,6 +96,7 @@ class Workspace:
                      "--allow-empty", "-m", str(i), GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)  # fmt: skip
             commits.append(self.git(where, "rev-parse", "HEAD"))
         self.git(where, "checkout", "-q", "--detach", commits[0])
+        self.write(f"{where}/only-in-the-first", "here")
         return where, commits
 
     def write_config(self):
@@ -102,7 +111,8 @@ class Workspace:
             text += f'sha256 = "{sha256(m["weights"])}"\n' if m.get("weights") else ""
             text += f'base = "{m["base"]}"\n' if m.get("base") else ""
         text += '[[tasks]]\nname = "t"\ndataset = "data.jsonl"\nmetric = "exact_match"\n'
-        text += "min_score = 0.3\nmin_samples = 5\n"
+        few = "too-few-items" in self.ways.values()
+        text += f"min_score = 0.3\nmin_samples = {ITEMS + 1 if few else 5}\n"
         self.write(f"{self.root}/intelos.toml", text)
 
     def write_data(self, version):
@@ -122,6 +132,10 @@ class Workspace:
             return {"data": what["version"], "sha256": self.write_data(what["version"])}
         where, commits = self.projects[what["name"]]
         commit, readable = commits[what["commit"] - 1], what.get("readable", True)
+        if what["commit"] == 1:
+            self.write(f"{where}/only-in-the-first", "here")
+        elif os.path.exists(f"{where}/only-in-the-first"):
+            os.remove(f"{where}/only-in-the-first")
         self.write(f"{where}/.git/HEAD", commit + "\n" if readable else "ref: refs/heads/none\n")
         return {"project": what["name"], "commit": commit, "readable": readable}
 
@@ -135,17 +149,23 @@ class Workspace:
 
     def env(self, n, what):
         env = {"MODEL_KEY": f"command-{n}", "INTELOS_CODEPROOF": f"{self.folder}/codeproof", "CHECK": "0"}
+        way = self.ways.get(n)
         if what and "report" in what:
-            env["CHECK"] = "1" if what["result"] == "inconclusive" else "0"
+            env["CHECK"] = "1" if what["result"] == "inconclusive" and not way else "0"
         if what and "weights" in what and "source" not in what:
             # A run that fails has a warning as well: who waives that has not waived the failure.
-            warned = what["result"] in ("warned", "fail")
+            findings = {
+                None: [WARNING] if what["result"] in ("warned", "fail") else [],
+                "another-warning": [WARNING, WARNING | {"detector": "drift", "id": "2"}],
+                "an-error": [WARNING, WARNING | {"severity": "error", "id": "2"}],
+                "too-many-findings": [WARNING | {"id": str(i)} for i in range(MANY)],
+            }[way]
             meta = {"format_version": 1, "name": f"run-{n}", "created": "2026-12-08T10:00:00", "steps": 1}
             env |= {
                 "WEIGHTS": what["weights"],
                 "META": json.dumps(meta | {"status": "ok", "error": None}),
-                "FINDINGS": json.dumps(WARNING if warned else []),
-                "CODE": "1" if what["result"] == "fail" else "0",
+                "FINDINGS": json.dumps(findings),
+                "CODE": "1" if what["result"] == "fail" and not way else "0",
             }
         return env
 
@@ -167,7 +187,7 @@ class Workspace:
             os.makedirs(f"{where}/.codeproof")
             root, commits = self.projects[what["subject"]]
             report = {
-                "schema_version": "0.8.0",
+                "schema_version": "99.0.0" if self.ways.get(n) == "unknown-schema" else "0.8.0",
                 "verdict": "fail" if what["result"] == "fail" else "pass",
                 "proof_hash": what["report"],
                 "project_name": what["subject"],
@@ -176,9 +196,10 @@ class Workspace:
                 "git_commit": commits[what["commit"] - 1],
             }
             self.write(f"{where}/.codeproof/report.json", json.dumps(report))
-            return ["ingest", "codeproof", f"report-{n}"]
+            unchecked = ["--no-check-proof"] if self.ways.get(n) == "nobody-checked" else []
+            return ["ingest", "codeproof", f"report-{n}", *unchecked]
         if kind == "envelope":
-            self.write(f"{self.root}/envelope-{n}.json", json.dumps(self.envelope(what)))
+            self.write(f"{self.root}/envelope-{n}.json", json.dumps(self.envelope(n, what)))
             return ["ingest", "envelope", f"envelope-{n}.json"]
         if kind == "deploy":
             return ["deploy", alias, "--model", what["model"], "--task", "t", *waive]
@@ -189,37 +210,55 @@ class Workspace:
             alpha = "0.000000001" if what.get("better") is False else "0.9"
             return ["promote", alias, "--candidate", what["model"], "--task", "t", "--alpha", alpha, *waive]
         if kind == "gate":
-            named = [r.replace("simulation:raft", RAFT) for r in what.get("requires", [])]
-            return ["gate", *(a for r in named for a in ("-r", r))]
+            return ["gate", *(a for r in what.get("requires", []) for a in ("-r", full(r)))]
         return ["serve"]
 
-    def envelope(self, what):
-        if what.get("simulation") == "valid":
-            with open(SIMULATION) as f:
-                envelope = json.load(f)
-            envelope["detail"]["bundle"]["manifest_sha256"] = sha256(what["id"])
-            if what["result"] != "pass":
-                raise ValueError("the simulation that is at hand passed")
-            return envelope
-        detail = {"id": what["id"]}
+    def envelope(self, n, what):
+        of_a_model, claim = "model" in what, what.get("simulation", "no")
+        if claim == "valid":
+            envelope = self.simulation(what)
+        else:
+            envelope = {
+                "source": what["source"],
+                "subject": f"t/{what['model']}" if of_a_model else full(what["subject"]),
+                "kind": "model_evaluation" if of_a_model else "check",
+                "status": what["result"],
+                "title": "evidence of another tool",
+                "detail": {"id": what["id"]},
+            }
+            if claim == "false" and what["source"] != "chronos" and "simulation:" not in what.get("subject", ""):
+                envelope["detail"]["spec"] = SPEC  # nothing else says that it claims to be one
+        detail = envelope["detail"]
         if what.get("part"):
             detail |= {"result": {"n": PART}, "dataset": {"n": ITEMS}}
         if what.get("weights"):
             detail["model"] = {"sha256": sha256(what["weights"])}
         binding = what.get("binding", "nothing")
-        if binding == "commit":
+        if self.ways.get(n) == "a-file-of-it":
+            detail["binds"] = {"files": {f"{self.projects[what['subject']][0]}/only-in-the-first": sha256("here")}}
+        elif binding == "commit":
             where, commits = self.projects[what["subject"]]
             detail["binds"] = {"git": {"repo": where, "commit": commits[0]}}
         elif binding == "wrong":
             detail["binds"] = {"git": {"repo": self.folder}}
-        elif binding != "nothing":
-            raise ValueError(f"binding {binding}")
-        of_a_model = "model" in what
-        return {
-            "source": what["source"],
-            "subject": f"t/{what['model']}" if of_a_model else what["subject"].replace("simulation:raft", RAFT),
-            "kind": "model_evaluation" if of_a_model else "check",
-            "status": what["result"],
-            "title": "evidence of another tool",
-            "detail": detail,
-        }
+        return envelope
+
+    def simulation(self, what):
+        """An envelope that satisfies the contract, made from an example of it."""
+        result = what["result"]
+        with open(f"{self.build}/simulations/{SIMULATIONS.get(result, SIMULATIONS['pass'])}.json") as f:
+            envelope = json.load(f)
+        model, name = full(what["subject"]).removeprefix("simulation:").split("/")
+        detail = envelope["detail"]
+        was, called = detail["model"], detail["scenario"]["name"]
+        envelope["subject"] = f"simulation:{model}/{name}"
+        envelope["title"] = envelope["title"].replace(f" of {was} · {called} · ", f" of {model} · {name} · ")
+        envelope["status"] = result
+        detail["model"], detail["scenario"]["name"] = model, name
+        manifest = f"{name}-scenario-evidence.json"
+        detail["bundle"] |= {"manifest": manifest, "verify": f"chronos verify-evidence {manifest}"}
+        detail["bundle"]["manifest_sha256"] = sha256(what["id"])
+        if result == "inconclusive":  # what was not built from a clean checkout proves nothing
+            detail["build"]["tree"] = "dirty"
+            envelope["title"] = envelope["title"].replace("Chronos PASS", "Chronos INCONCLUSIVE")
+        return envelope

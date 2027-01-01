@@ -28,9 +28,10 @@ python3 $H/harness.py check --build /tmp/fs --out /tmp/fs-check $H/scenarios/*.j
 python3 $H/damaged.py --build /tmp/fs --out /tmp/fs-damaged $H/scenarios/*.json
 ```
 
-It needs Linux on x86-64, Rust as in `ci.yml`, `gcc`, `git`, and Python 3.12 or newer with nothing but its standard library.
+It needs Linux on x86-64, Rust (the workflow pins 1.97.0), `gcc`, `git`, and Python 3.12 or newer with nothing but its standard library.
 `build.sh` knows two commits: `209ae9f`, before the repairs of 2026-12-31, and `f9a021b`, with them. `damaged.py` needs the
-second. `run` ends with 1 if a run differs from `known.json` or says nothing. A check that fails *as known* is no error.
+second. `run` ends with 1 if a run differs from `known.json` or says nothing. A check that fails *as known* is no error. A scenario that
+`known.json` does not have, by name and digest, is refused. Without `--known` the runs of a scenario are compared with each other.
 `run --out DIR` leaves in `DIR`:
 
 | Place | Content |
@@ -50,7 +51,10 @@ What fails at the two commits, as `known.json` has it:
 | `f9a021b` | `w1`, `w13` and `w18`, in one scenario each |
 
 At `f9a021b` these are two promises that `docs/` does not make (`w13`, `w18`) and one gap (`w1`): the data of an evaluation can
-change between the moment when a deployment looks at it and the moment when it is recorded.
+change between the moment when a deployment looks at it and the moment when it is recorded. `w13` fails only where the ledger
+cannot be written, so that no record is possible. A refusal without a record while the ledger is well would break
+`docs/THREAT_MODEL.md` ("the refusal is audited"). At `209ae9f` the documents have the general rule of `w6`, and do not name its
+three cases that fail there: a clock that was ahead, a commit that git cannot read, and a binding that nobody can read.
 
 ## How a fault gets to its place
 
@@ -58,18 +62,27 @@ A scenario (`chronos-scenario/1`) names each fault by what it strikes: "command 
 `points.c` is a small library that is loaded into the program before it starts (`LD_PRELOAD`). Each thread tells the harness
 what it is about to ask of the system, and waits until it may go on: to open the configuration, the data or the ledger, to
 start a program, to send or to answer, to lock the ledger. SQLite, which is a part of the program, reports the text of each
-statement through its own tracing interface. So one thread runs at a time, and each step takes one tick. No function of
-IntelligenceOS is replaced.
+statement through its own tracing interface. So one thread of a command runs at a time, and each step takes one tick. No function
+of IntelligenceOS is replaced. What a service does to take a second request while it works on the first is not put in order: two
+logs can differ there in the order of two lines. What the commands come to, and the checks, are the same each time.
 
 - A **pause** lets the other commands go on while this one stands still. A **kill** is a SIGKILL.
-- While the ledger is **unreadable** or **unwritable**, the kernel refuses the lock that SQLite asks for, as a failing disk would.
+- While the ledger is **unwritable**, each write to its files fails with "no space left" (`ENOSPC`).
+- While it is **unreadable**, each read of its files fails with an input/output error (`EIO`), and each write fails as well. This is
+  harder than most failing disks: before each statement `points.c` also makes SQLite forget the pages that it has in memory. Without
+  that, a gateway can go on from memory and never notice. `w12` fails at `209ae9f` only under this condition.
 - The **clock** of the programs is the harness's. The gateway reads its evidence again after five seconds. Nothing waits for
   that: the clock says that five seconds have passed.
 
 The stand-in and the workspace are made from the commands of a scenario alone. They never learn of a fault.
 
+There is one exception in the driver. Whether a request is about to write its decision or its outcome cannot be seen from outside.
+Only if a fault names one of the two, the driver asks the gateway itself (`POST /v1/route`, which records nothing). If the gateway's
+evidence is due for a refresh at that tick, each of them waits for the other, and the run is inconclusive.
+
 A fault before `route`, `read-deployments`, `read-waiver` or `read-training` is refused: a step there leaves no trace that a
-second look could confirm. So is everything else that `scenario.py` does not know.
+second look could confirm. So is every field and every value
+that `scenario.py` does not know, and every combination that the model refuses.
 
 ## How it knows that the fault was there
 
@@ -91,7 +104,11 @@ What this cannot see:
 
 - Whether `points.c` tells the truth. Both opinions rest on it.
 - A safeguard that depends on real parallel work. One thread runs at a time.
-- A disk that loses what it had confirmed, a full disk, a torn write, a loss of power.
+- A disk that loses what it had confirmed, a torn write, a loss of power, and a disk that is full for some writes and not for others.
+- A gateway that is held just before it writes, while another request comes. Its ledger is behind one lock, so the second one waits,
+  and the run is inconclusive.
+- A program that is slow. One that is quiet for about 30 ms while another one is held counts as waiting for it. If it was only slow,
+  the run is inconclusive, and not wrong. This can happen where `git` is slow.
 - A step that nobody has named. A fault can be only where `scenario.py` has a word for it.
 
 ## The checks
@@ -120,12 +137,17 @@ wrote in it, but what the scenario made happen: an evaluation that was made to f
 | `w17` | A rollback that names a deployment undoes that one or none |
 | `w18` | A rollback that names none undoes the deployment that its operator saw |
 
+For a gate, evidence is outdated in the sense of `w6` if it was so at every moment since the gate began: a gate takes the time before
+it reads, and one that is held in between can pass on evidence that has become too old. For a deployment `w1` looks at the moment of the
+record. At `209ae9f` a rollback cannot be told which deployment it is to undo. Where a scenario says `names`, `w17` judges there
+what the program then undoes.
+
 `w13`, `w18` and, before the repairs, `w7`, `w8`, `w12`, `w16` and `w17` are questions: at that commit no document promises
 them.
 
 ## Does it notice when a safeguard is gone?
 
-`damaged.py` takes 68 texts of the source, replaces one at a time, and runs all scenarios with the damaged program. It writes
+`damaged.py` has 85 damaged copies of the source, most with one text replaced, and runs all scenarios with each of them. It writes
 `damaged.csv`: what was damaged, and which scenarios and checks noticed. A copy is caught if a run differs from `known.json`.
 In most copies a check fails. In the others only the end of a command or a count is different. These are safeguards whose loss breaks none of
 the rules above in a scenario that is here.
@@ -135,18 +157,38 @@ for each. Where it is one other text, there is also a copy without both, and tha
 
 **No copy covers these safeguards**, and no scenario tries them:
 
-- the triggers that forbid to change or delete a record, and a ledger whose chain is broken before the program starts
+- the triggers that forbid to change or delete a record, a ledger whose chain is broken before the program starts, and a ledger of a
+  newer version
 - a record with a time that is no time
+- what a request's record says beside the evaluation: its model, its `request_id`, its class of data, its location, its tokens
 - classes of data and where a model runs: `confidential`, `location`, and the header that names the class
-- names of aliases that are not valid or are the name of a model, and deployments without a task
+- names of aliases that are not valid or are the name of a model, deployments without a task, a policy that
+  demands one for every request, and a deployment whose model is not
+  in the configuration any more
 - policies with signatures and keys
-- findings or a status that NeuralSurgeon left out, and the reasons of a failed training other than its exit status
+- a training run without NeuralSurgeon's record or without weights, one that NeuralSurgeon saw stop before its end, and training data
+  that contains items of the evaluation
+- a file of weights that an evaluation compares with the pin, and an evaluation in which requests failed
+- an envelope of Chronos about an exploration or a minimization, and each single rule of its contract
 - tokens and who may use the API, the health pages, and answers that are streamed
 - the limits on time and size of a request, and a model server that fails or does not answer
 - two gateways at once
+- the commands `mesh`, `sandbox`, `agent`, `record` and `mcp`
+
+## Scenarios
+
+They are in the format of Chronos (`chronos-scenario/1`), and its model of this program reads the same files. `ways.json` adds what the
+model does not know: where a result can come about in more than one way, which one it is. An evaluation, for instance, is
+inconclusive because its answers are mixed, or because there are too few. The model is told only that it is inconclusive.
+
+Simulations are made from two examples of their contract, which `build.sh` takes from the pinned commit. Their names, their
+digests, and for an inconclusive one the state of the checkout that they were built from, are changed to fit the scenario.
+
+`damaged.py` needs about 1 GB of space.
 
 ## Source
 
-Written by an AI agent for the owner of this repository. 29 scenarios are copies from Chronos, with the digests that its
-predictions name. 16 came with this harness, because the 29 left safeguards untouched: `compared-on-other-data`, `compared-with-a-part`, `compared-with-an-old-evaluation`, `evaluation-during-a-promotion`, `evaluation-while-a-promotion-looks`, `ledger-unreadable-for-long`, `promoted-fine-tune`, `promotion-after-an-edit`, `required-evidence-missing`, `rollback-after-an-edit`, `training-during-a-deploy`, `training-made-other-weights`, `two-api-deploys`, `two-api-rollbacks`, `two-sources-evaluate`, `waiver-refused`.
-Their predictions were made by the same model, without a change to it, before they ran here.
+Written by an AI agent for the owner of this repository. Another AI agent, which wrote neither this harness, nor the model, nor the program,
+reviewed it. 29 scenarios are copies from Chronos, with the digests that its predictions name. The other 32 came with this
+harness, because the 29 left safeguards untouched; 16 of them were added after the review. Their predictions were made by the same
+model, without a change to it, before they ran here.

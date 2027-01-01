@@ -10,7 +10,7 @@ import time
 
 from machine import REALTIME
 from scenario import CHANGES
-from workspace import RAFT
+from workspace import full
 
 TITLES = {
     "w1-good-evaluation-when-recorded": "When a deployment is recorded, the newest evaluation of its model passes, is fresh, and is of the pinned weights",
@@ -72,7 +72,8 @@ class Record:
         self.by, self.what = kind, what
         self.result = {"warned": "fail"}.get(what.get("result"), what.get("result")) if self.evidence else None
         self.passes = self.evidence and self.status == self.result == "pass"
-        self.claim = what.get("simulation") if kind == "envelope" else None
+        claim = what.get("simulation", "no") if kind == "envelope" else "no"
+        self.claim = None if claim == "no" else claim
         self.simulation = bool(self.claim) or self.source == "chronos" or self.subject.startswith("simulation:")
         self.evaluation = self.kind == "model_evaluation"
         self.part = bool(what.get("part"))
@@ -343,7 +344,8 @@ class Run:
     # ---------- the rules ----------
 
     def worthless(self, r, clocks, files, max_age):
-        """Why this is no evidence that something is in order, for who saw it at these times with these files."""
+        """Why this is no evidence that something is in order, for who saw it at these times with these files. It is too old
+        only if it was so at all of them: nothing shows at which one a program looked at its clock."""
         if not r.passes:
             return "does not pass"
         if r.simulation and r.claim != "valid":
@@ -511,7 +513,7 @@ class Run:
         return None
 
     def gate(self, command, verdict):
-        requires = [r.replace("simulation:raft", RAFT) for r in command.what.get("requires", [])]
+        requires = [full(r) for r in command.what.get("requires", [])]
         max_age, files = command.config["max_age"], command.files
         newest = {(r.source, r.subject, r.kind): r for r in self.records if r.evidence and r.seq <= command.upto}
         simulations = [r for r in newest.values() if r.simulation]

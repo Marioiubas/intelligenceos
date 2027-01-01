@@ -5,7 +5,8 @@
     harness.py judge --commit COMMIT SCENARIO LOG
     harness.py check --build FOLDER --out FOLDER SCENARIO...
 
-`run` ends with 1 if a run differs from `known.json` or says nothing, and `check` if the harness missed a mistake."""
+`run` ends with 1 if a run says nothing, or differs from `known.json` or, without that file, from the first run of its
+scenario, and `check` if the harness missed a mistake."""
 import argparse
 import json
 import multiprocessing
@@ -91,6 +92,10 @@ def says(fault):
     return f"from tick {at} the program of command {fault['command']} {what} just before {place}"
 
 
+def comes_about(scenario):
+    return [f"how command {n} comes to its result: {way}" for n, way in sorted(scenario.ways.items())]
+
+
 def observation(scenario, path, build, runs):
     return {
         "schema": "chronos-observation/1",
@@ -99,7 +104,7 @@ def observation(scenario, path, build, runs):
         "harness": {"name": "fault-schedule", "revision": build["harness"]},
         "system": {"name": "intelligenceos", "revision": build["intelligenceos"]},
         "scenario": {"file": os.path.basename(path), "sha256": scenario.sha256},
-        "injected": [says(f) for f in scenario.faults],
+        "injected": [says(f) for f in scenario.faults] + comes_about(scenario),
         "time_mapping": "one tick is one step of each program, and the programs are told that it lasts 0.1 s; nothing "
         "waits for time to pass, and no duration is measured",
         "runs": [{"run": i, **{k: r[k] for k in ("outcome", "measurements", "properties")}} for i, r in enumerate(runs, 1)],
@@ -122,7 +127,10 @@ def run(args):
     os.makedirs(f"{args.out}/observations")
     jobs = []
     for path in args.scenarios:
-        name = Scenario(path).name
+        scenario = Scenario(path)
+        name = scenario.name
+        if args.known and known.get(name, {}).get("scenario") != scenario.sha256:
+            raise Refused(f"{args.known} knows nothing about this {name}")
         os.makedirs(f"{args.out}/runs/{name}")
         jobs += [(path, commit, program, library, f"{args.out}/runs/{name}/{i}", None) for i in range(1, args.runs + 1)]
     results, wrong = each(jobs), 0
@@ -133,12 +141,12 @@ def run(args):
             with open(f"{args.out}/runs/{scenario.name}/{i}/found.txt", "w") as f:
                 f.write("".join(w + "\n" for w in [r["outcome"]] + r["words"]))
         write(f"{args.out}/observations/{scenario.name}.json", observation(scenario, path, build, runs))
-        # What the model does not know is no mistake, but a run that says nothing is.
-        unlike = [differs(r, known.get(scenario.name) or as_known(r)) for r in runs]
+        # If the model is not asked, the runs have to agree with each other. A run that says nothing is always wrong.
+        unlike = [differs(r, known.get(scenario.name) or as_known(runs[0])) for r in runs]
         bad = [w for w in unlike if w]
         wrong += len(bad)
         failed = [c.split("-")[0] for c, x in runs[0]["properties"].items() if x == "fail"]
-        same = "as known" if scenario.name in known else "not known"
+        same = "as known" if args.known else "like each other"
         end = f"{len(bad)} of {len(runs)} DIFFER" if bad else f"{len(runs)} {same}"
         print(f"{scenario.name}: {end}" + (f"; fails {', '.join(failed)}" if failed else ""))
         for w in bad[0] if bad else []:

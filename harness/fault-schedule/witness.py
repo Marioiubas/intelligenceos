@@ -32,7 +32,7 @@ class Witness:
         self.log = [e for e in log if e["e"] not in ("goes", "trouble")]
         for e in self.log:
             if e["e"] == "point" and e["what"] in ("sql", "done"):
-                e["what"] = "statement"
+                e["what"] = {"sql": "statement", "done": "has read"}[e["what"]]
                 e["text"] = ""
         self.complaints = []
         self.unfelt = []
@@ -51,7 +51,7 @@ class Witness:
         return [
             (e["what"], e["text"])
             for e in lines
-            if e["e"] == "point" and e.get("n") == n and e["what"] not in ("statement", "starts")
+            if e["e"] == "point" and e.get("n") == n and e["what"] not in ("statement", "has read", "starts")
         ]
 
     # ---------- a fault at a place ----------
@@ -106,11 +106,14 @@ class Witness:
             [("locks", "read"), ("failed", "read")],
         )
         last = whats[-1] if whats else None
-        # Whoever is about to read or write the ledger has said to SQLite what, and is at no other place.
+        # Whoever is about to read or write the ledger has said to SQLite what, and is at no other place. Before it looks at
+        # its inputs it has just read, and has not yet begun with something else.
         mine = [e["what"] for e in before if e["e"] == "point" and e.get("n") == n]
         about_to = step in LEDGER
-        if step not in ("say", "check-inputs") and about_to != (mine[-1:] == ["statement"]):
+        if step != "say" and about_to != (mine[-1:] == ["statement"]):
             return "the program was " + ("not " if about_to else "") + "about to use the ledger"
+        if (step == "check-inputs") != (mine[-1:] == ["has read"]) and step != "say":
+            return "the program had " + ("not " if step == "check-inputs" else "") + "just read the ledger"
 
         if step == "append":
             wrote = locks.count("write")

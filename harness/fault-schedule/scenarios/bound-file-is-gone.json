@@ -1,0 +1,52 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "bound-file-is-gone",
+  "model": "intelos-control-f9a021b",
+  "scenario": "bound-file-is-gone",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e1",
+        "result": "pass",
+        "subject": "app",
+        "binding": "commit"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "project": {
+        "name": "app",
+        "commit": 2
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [],
+  "description": "Another tool's evidence is bound to a file of a project, and the commit that is checked out next does not have it."
+}

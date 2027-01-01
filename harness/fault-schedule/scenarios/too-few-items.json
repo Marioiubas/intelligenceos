@@ -1,0 +1,61 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "too-few-items",
+  "model": "intelos-control-f9a021b",
+  "scenario": "too-few-items",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "inconclusive"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "ask": {
+        "model": "a",
+        "task": true
+      }
+    }
+  ],
+  "faults": [],
+  "description": "Every answer of an evaluation is right, and there are fewer than the task asks for."
+}

@@ -3,7 +3,8 @@
 The library `points.c` stops each program where it is about to do something and asks. This is the one that answers. One
 tick of the scenario is one step of each program, as in the model: a program that reaches a step at tick 7 goes on at
 tick 8, and a fault that names the step kills it there or keeps it waiting. Nothing else decides when a program runs, so
-the order of everything is the same each time. Programs never wait for time to pass: they are told that it has.
+what happens is the same each time; only what a service does to take a second request can be a line earlier or later in the
+log. Programs never wait for time to pass: they are told that it has.
 
 What is written down (`log.jsonl`) is all that the witness and the checks get to see.
 """
@@ -128,7 +129,8 @@ class Machine:
         self.address = self.models = None
         self.stand_in()
         # It gets everything but the faults.
-        self.workspace = Workspace(folder, self.address, scenario.commands, scenario.models, scenario.max_age, self.repaired)
+        its = scenario.commands, scenario.ways, scenario.models, scenario.max_age
+        self.workspace = Workspace(folder, self.address, *its, self.repaired, os.path.dirname(library))
 
     # ---------- the record of the run ----------
 

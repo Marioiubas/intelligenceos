@@ -1,0 +1,73 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "failed-beside-inconclusive",
+  "model": "intelos-control-f9a021b",
+  "scenario": "failed-beside-inconclusive",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e1",
+        "result": "fail",
+        "subject": "app"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "envelope": {
+        "source": "other",
+        "id": "e2",
+        "result": "inconclusive",
+        "subject": "app"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e3",
+        "result": "inconclusive",
+        "subject": "app"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "envelope": {
+        "source": "other",
+        "id": "e4",
+        "result": "fail",
+        "subject": "app"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [],
+  "description": "One source failed and another one is inconclusive, in both orders."
+}

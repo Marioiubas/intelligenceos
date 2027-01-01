@@ -1,0 +1,65 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "commit-of-an-envelope-moves",
+  "model": "intelos-control-f9a021b",
+  "scenario": "commit-of-an-envelope-moves",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "id": "e1",
+        "result": "pass",
+        "subject": "app",
+        "binding": "commit"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "project": {
+        "name": "app",
+        "commit": 2
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "project": {
+        "name": "app",
+        "commit": 1
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [],
+  "description": "The commit that another tool's evidence is bound to is not checked out any more, and then it is again."
+}
