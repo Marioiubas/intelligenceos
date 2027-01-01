@@ -263,6 +263,159 @@ fn evaluation_verdicts_follow_the_confidence_interval() {
     assert!(text(&o).contains("stale"), "{}", text(&o));
 }
 
+/// An evaluation counts only for the task as it was defined when it ran, and a
+/// model is deployed only while its weights are the pinned ones.
+#[test]
+fn a_pass_does_not_outlive_the_task_or_the_weights_it_was_given_for() {
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let toml = ws.path().join("intelos.toml");
+    std::fs::write(ws.path().join("w.gguf"), "weights A").unwrap();
+    let pin = |d: &str| {
+        format!("name = \"small\"\nprovider = \"office-gpu\"\nupstream = \"good\"\nweights = \"w.gguf\"\nsha256 = \"{d}\"\n")
+    };
+    let base = std::fs::read_to_string(&toml).unwrap().replace(
+        "name = \"small\"\nprovider = \"office-gpu\"\nupstream = \"good\"\n",
+        &pin(&intelligenceos::evidence::sha256_hex(b"weights A")),
+    );
+    // Writes the configuration, approves it and tries to deploy.
+    let deploy = |cfg: &str, alias: &str| {
+        std::fs::write(&toml, cfg).unwrap();
+        assert!(ws.run(&["policy", "approve", "--by", "t"]).status.success());
+        ws.run(&[
+            "deploy",
+            alias,
+            "--model",
+            "small",
+            "--task",
+            "order-extraction",
+        ])
+    };
+    std::fs::write(&toml, &base).unwrap();
+    assert!(ws
+        .run(&["eval", "--task", "order-extraction", "--model", "small"])
+        .status
+        .success());
+    let o = deploy(&base, "control");
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+
+    for (from, to, what) in [
+        ("min_score = 0.8", "min_score = 0.99", "min_score"),
+        ("min_score = 0.8", "min_score = 0.1", "min_score"),
+        ("min_samples = 100", "min_samples = 150", "min_samples"),
+        (
+            "min_samples = 100",
+            "min_samples = 100\nconfidence = 0.99",
+            "confidence",
+        ),
+        (
+            "min_samples = 100",
+            "min_samples = 100\nmax_tokens = 9",
+            "max_tokens",
+        ),
+        ("[\"sku\", \"quantity\"]", "[\"sku\"]", "fields"),
+        (
+            "metric = \"json_fields\"\nfields = [\"sku\", \"quantity\"]",
+            "metric = \"contains\"",
+            "metric",
+        ),
+        ("Extract the SKU", "Guess the SKU", "system"),
+    ] {
+        let cfg = base.replace(from, to);
+        assert_ne!(cfg, base, "{what}");
+        let o = deploy(&cfg, "attack");
+        assert_eq!(o.status.code(), Some(1), "{what}: {}", text(&o));
+        let t = text(&o);
+        assert!(
+            t.contains("another definition of task order-extraction") && t.contains(what),
+            "{what}: {t}"
+        );
+    }
+    // Another dataset pinned for the task.
+    let o = deploy(
+        &base.replace(
+            "min_samples = 100",
+            &format!("min_samples = 100\ndataset_sha256 = \"{}\"", "1".repeat(64)),
+        ),
+        "attack",
+    );
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(
+        text(&o).contains("measured another dataset"),
+        "{}",
+        text(&o)
+    );
+
+    // The weights file changed under an unchanged pin.
+    std::fs::write(ws.path().join("w.gguf"), "weights B").unwrap();
+    let o = deploy(&base, "attack");
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(
+        text(&o).contains("not deploying small: weights"),
+        "{}",
+        text(&o)
+    );
+    // The same with the pin moved along: the evaluation was of other weights.
+    let o = deploy(
+        &base.replace(
+            &intelligenceos::evidence::sha256_hex(b"weights A"),
+            &intelligenceos::evidence::sha256_hex(b"weights B"),
+        ),
+        "attack",
+    );
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("different weights"), "{}", text(&o));
+
+    // All undone: allowed again.
+    std::fs::write(ws.path().join("w.gguf"), "weights A").unwrap();
+    let o = deploy(&base, "restored");
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    let d = ws.json(&["deployments", "--format", "json"]);
+    assert!(d["current"]["attack"].is_null(), "{d}");
+}
+
+#[test]
+fn eval_writes_the_answers_only_when_asked_and_never_over_a_file() {
+    let s = stub();
+    let ws = Ws::new(s.port, "");
+    let args = [
+        "eval",
+        "--task",
+        "order-extraction",
+        "--model",
+        "small-sloppy",
+        "--answers",
+        "a.jsonl",
+    ];
+    let o = ws.run(&args);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    let lines: Vec<Value> = std::fs::read_to_string(ws.path().join("a.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let rec = ws.json(&["show", "2", "--format", "json"]);
+    let right = lines.iter().filter(|l| l["correct"] == true).count();
+    assert_eq!(lines.len(), 200);
+    assert_eq!(rec["detail"]["result"]["successes"], right);
+    assert!(
+        lines[0]["output"].as_str().unwrap().contains("AB-1001"),
+        "{}",
+        lines[0]
+    );
+    // The ledger holds no answer.
+    assert!(!rec.to_string().contains("AB-1001"));
+
+    let o = ws.run(&args);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("the file exists already"), "{}", text(&o));
+    assert_eq!(
+        ws.run(&["show", "3"]).status.code(),
+        Some(2),
+        "nothing was recorded"
+    );
+}
+
 #[test]
 fn pinned_dataset_cannot_change_silently() {
     let s = stub();

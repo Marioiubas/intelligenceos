@@ -189,6 +189,36 @@ pub fn check_deployable(
     Ok(c.evaluation.as_ref().map(|e| e.seq))
 }
 
+/// The weights on this machine must still be the pinned ones: the evaluation
+/// checked them when it ran, and the file may have changed since. `Ok(None)`:
+/// nothing to compare here (no pin, no file declared, or the file is on
+/// another machine).
+pub fn check_weights(ws: &Workspace, model: &str) -> Result<Option<String>> {
+    let Some((w, pin)) = ws
+        .config
+        .model(model)
+        .and_then(|m| m.weights.as_ref().zip(m.sha256.as_ref()))
+    else {
+        return Ok(None);
+    };
+    let path = ws.resolve(w);
+    let bytes = match std::fs::read(&path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let got = sha256_hex(&bytes);
+    if !got.eq_ignore_ascii_case(pin) {
+        bail!(
+            "not deploying {model}: weights {} are {}…, pinned {}…",
+            path.display(),
+            &got[..12],
+            &pin[..12.min(pin.len())]
+        );
+    }
+    Ok(Some(got))
+}
+
 /// The full evaluation detail behind an [`Evidence`] entry, if it covers the
 /// whole dataset.
 pub fn full_eval(ledger: &Ledger, seq: i64) -> Result<Value> {
@@ -382,6 +412,10 @@ fn deploy_once(
         Ok(t) => t,
         Err(e) => return rule(e),
     };
+    let weights = match check_weights(ws, model) {
+        Ok(w) => w,
+        Err(e) => return rule(e),
+    };
     let previous = ev.deployments.get(alias);
     if previous.is_some_and(|p| p.model == model && p.task.as_deref() == task) {
         return Ok(Some(Outcome::Unchanged(format!(
@@ -394,6 +428,7 @@ fn deploy_once(
         task,
         merge(
             json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "training": training,
+                   "weights_sha256": weights,
                    "previous": previous.map(|p| json!({"model": p.model, "seq": p.seq}))}),
             extra,
         ),
@@ -554,13 +589,17 @@ fn rollback_once(
             )
         }
     };
+    let weights = match check_weights(ws, &model) {
+        Ok(w) => w,
+        Err(e) => return refused(Refusal::Rule, format!("{e:#}")),
+    };
     let record = deployment_record(
         alias,
         &model,
         task.as_deref(),
         merge(
             json!({"evaluation_seq": eval_seq, "policy": policy_detail(&pol), "training": training,
-                   "rollback_of": current.seq,
+                   "rollback_of": current.seq, "weights_sha256": weights,
                    "previous": {"model": cur_model, "seq": current.seq}}),
             extra,
         ),

@@ -52,7 +52,7 @@ It does **not** detect, on its own:
 - the newest records being dropped;
 - the whole chain being rewritten from the tampered record onward.
 
-Both need the head hash kept outside the file. `verify` prints it; phase 2 signs it.
+Both need the head hash kept outside the file. `verify` prints it, and `verify --expect-head HASH` exits 1 unless the intact chain still holds the record with that hash, so it also works after the ledger has grown. Nothing signs or stores the hash for you; phase 2 signs it.
 
 ## 3. Adapters
 
@@ -173,9 +173,10 @@ The gateway serves only while its ledger works; [THREAT_MODEL.md](THREAT_MODEL.m
 `intelos promote ALIAS --candidate M` moves a deployment only if every one of these holds:
 1. the policy is approved;
 2. the candidate has a passing evaluation on the full dataset;
-3. the incumbent has a current evaluation of the weights it uses now, on the same dataset digest;
+3. the incumbent has a current evaluation of the weights it uses now, on the same dataset digest and under the task's current definition (metric, fields, bar, prompt);
 4. if the candidate declares `base`, a passing `training_run` produced exactly its pinned weights;
-5. on the paired items, the one-sided exact McNemar test (wins vs losses, Binomial(n, ½)) gives p < alpha (default 0.05).
+5. on the paired items, the one-sided exact McNemar test (wins vs losses, Binomial(n, ½)) gives p < alpha (default 0.05);
+6. the candidate's weights file, if it is on this machine, still has the pinned digest.
 
 The comparison is recorded in the deployment's `detail.promotion`.
 

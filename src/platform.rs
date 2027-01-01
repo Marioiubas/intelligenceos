@@ -45,9 +45,13 @@ pub fn eval(
     model: &str,
     concurrency: usize,
     limit: Option<usize>,
+    answers: Option<&std::path::Path>,
     as_json: bool,
 ) -> Result<i32> {
     let cfg = &ws.config;
+    if let Some(p) = answers.filter(|p| p.exists()) {
+        bail!("--answers {}: the file exists already", p.display());
+    }
     let t = cfg
         .task(task)
         .with_context(|| format!("unknown task {task:?} (declare it in [[tasks]])"))?;
@@ -83,6 +87,9 @@ pub fn eval(
         &ds,
         &eval::Options { concurrency, limit },
     ))?;
+    if let Some(p) = answers {
+        eval::write_answers(p, &ds, &outcome.results)?;
+    }
     let mut ledger = ws.open_ledger()?;
     let mut record = outcome.record;
     record.detail["policy"] = policy_detail(&policy::check(
@@ -818,11 +825,23 @@ fn promote_once(
             "the incumbent {incumbent} has no evaluation of the weights it uses now: {why}; evaluate it again"
         ));
     }
+    // Results of different metrics or prompts cannot be compared either. This
+    // holds for the candidate even if the policy requires no evaluation.
+    let t = ws.config.task(task).expect("checked");
+    let cand_eval = ev.evals.get(&(task.to_string(), candidate.to_string()));
+    for (model, e) in [(candidate, cand_eval), (&incumbent, Some(inc_eval))] {
+        let changed = e.map(|e| router::other_definition(t, e));
+        if let Some(why) = changed.filter(|c| !c.is_empty()) {
+            return refuse(format!(
+                "{model} has no evaluation under the task's current definition: {}; evaluate it again",
+                why.join("; ")
+            ));
+        }
+    }
     let training = match lineage(ws, &ledger, candidate, task, waiver) {
         Ok(l) => l,
         Err(e) => return refuse(format!("{e:#}")),
     };
-    let t = ws.config.task(task).expect("checked");
     let ds = eval::load_dataset(&ws.resolve(&t.dataset), t.dataset_sha256.as_deref())?;
     let ids: Vec<String> = ds.items.iter().map(|i| i.id.clone()).collect();
     let failed = |d: &Value| -> BTreeSet<String> {
@@ -854,13 +873,17 @@ fn promote_once(
             "{candidate} is not significantly better than {incumbent} (needs more wins than losses and p < {alpha})"
         ));
     }
+    let weights = match control::check_weights(ws, candidate) {
+        Ok(w) => w,
+        Err(e) => return refuse(format!("{e:#}")),
+    };
     let record = deployment_record(
         alias,
         candidate,
         Some(task),
         json!({"evaluation_seq": cand_seq, "policy": policy_detail(&pol),
                "previous": {"model": incumbent, "seq": current.seq},
-               "training": training,
+               "training": training, "weights_sha256": weights,
                "promotion": {"incumbent_evaluation_seq": inc_eval.seq, "comparison": cmp}}),
     );
     let Some(a) = control::record_decision(&mut ledger, record, since)? else {

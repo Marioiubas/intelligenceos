@@ -23,7 +23,7 @@ use serde_json::Value;
 use crate::evidence::Status;
 use crate::ledger::{Ledger, Query};
 use crate::posture;
-use crate::spec::{Location, Prefer};
+use crate::spec::{Location, Prefer, TaskSpec};
 use crate::workspace::Config;
 
 pub const DEPLOYMENT_KIND: &str = "deployment";
@@ -40,6 +40,11 @@ pub struct EvalSummary {
     pub usd_per_request: Option<f64>,
     pub p50_latency_ms: Option<f64>,
     pub model_sha256: Option<String>,
+    /// The dataset it measured on.
+    pub dataset_sha256: Option<String>,
+    /// What the task's definition was then (`eval::recorded_definition`).
+    #[serde(skip)]
+    pub definition: Value,
     /// Set when it measured only a part of its dataset ("60 of 200 items").
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partial: Option<String>,
@@ -92,6 +97,11 @@ impl Evidence {
                     .pointer("/model/sha256")
                     .and_then(Value::as_str)
                     .map(str::to_string),
+                dataset_sha256: detail
+                    .pointer("/dataset/sha256")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                definition: crate::eval::recorded_definition(&detail),
                 partial: f("/result/n")
                     .zip(f("/dataset/n"))
                     .filter(|(n, of)| n < of)
@@ -113,6 +123,37 @@ impl Evidence {
     }
 }
 
+/// Why `e` does not hold for the task as it is defined now: a changed bar,
+/// metric, prompt or dataset needs a new evaluation. Empty if it holds.
+pub fn other_definition(task: &TaskSpec, e: &EvalSummary) -> Vec<String> {
+    let mut reasons = Vec::new();
+    let changed = crate::eval::definition_changes(task, &e.definition);
+    if !changed.is_empty() {
+        reasons.push(format!(
+            "evaluation #{} was made under another definition of task {} (changed: {})",
+            e.seq,
+            task.name,
+            changed.join(", ")
+        ));
+    }
+    if let (Some(pinned), Some(measured)) = (&task.dataset_sha256, &e.dataset_sha256) {
+        if !pinned.eq_ignore_ascii_case(measured) {
+            reasons.push(format!(
+                "evaluation #{} measured another dataset ({}…), task {} pins {}…",
+                e.seq,
+                short(measured),
+                task.name,
+                short(pinned)
+            ));
+        }
+    }
+    reasons
+}
+
+fn short(digest: &str) -> &str {
+    digest.get(..12).unwrap_or(digest)
+}
+
 /// Why `e` is not an evaluation of the weights pinned now, if it is not.
 /// Without a pin there is nothing to compare.
 pub fn other_weights(pinned: Option<&str>, e: &EvalSummary) -> Option<String> {
@@ -123,7 +164,6 @@ pub fn other_weights(pinned: Option<&str>, e: &EvalSummary) -> Option<String> {
             e.seq
         ));
     };
-    let short = |s: &str| s.get(..12).unwrap_or(s).to_string();
     (!pinned.eq_ignore_ascii_case(evaluated)).then(|| {
         format!(
             "evaluation #{} was of different weights ({}…), pinned {}…",
@@ -285,12 +325,15 @@ pub fn route(cfg: &Config, ev: &Evidence, req: &Request) -> Result<Decision, Bad
             (Some(t), None) if policy.require_evaluation => {
                 reasons.push(format!("no evaluation of {name} on task {t}"));
             }
-            (Some(_), Some(e)) if policy.require_evaluation => {
+            (Some(t), Some(e)) if policy.require_evaluation => {
                 if e.status != Status::Pass {
                     reasons.push(match &e.stale {
                         Some(why) => format!("evaluation #{} is stale: {why}", e.seq),
                         None => format!("evaluation #{} is {}", e.seq, e.status.as_str()),
                     });
+                }
+                if let Some(spec) = cfg.task(t) {
+                    reasons.extend(other_definition(spec, e));
                 }
                 reasons.extend(other_weights(m.sha256.as_deref(), e));
                 if let Some(part) = &e.partial {
@@ -408,6 +451,8 @@ mod tests {
             usd_per_request: Some(usd),
             p50_latency_ms: Some(100.0),
             model_sha256: None,
+            dataset_sha256: None,
+            definition: Value::Null,
             partial: None,
         }
     }

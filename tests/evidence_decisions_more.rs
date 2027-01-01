@@ -594,3 +594,107 @@ fn a_control_api_that_cannot_write_its_log_still_answers() {
     });
     assert_eq!(status, 500);
 }
+
+/// A workspace where x serves `a`, which answers none of ten items, and where
+/// `ft` answers them all: a fine-tune with a training run and a weights file.
+fn with_weights_on_disk() -> Ws {
+    let ws = Ws::new(&["a", "ft"]);
+    let items =
+        (0..10).map(|i| format!("{{\"id\":\"{i}\",\"input\":\"{i}\",\"expected\":\"{i}\"}}\n"));
+    fs::write(ws.dir.path().join("d.jsonl"), items.collect::<String>()).unwrap();
+    fs::write(ws.dir.path().join("ft.gguf"), "v1").unwrap();
+    let toml = ws.dir.path().join("intelos.toml");
+    let cfg = fs::read_to_string(&toml).unwrap();
+    let with = cfg.replace("base = \"a\"\n", "base = \"a\"\nweights = \"ft.gguf\"\n");
+    fs::write(&toml, with).unwrap();
+    ws.ok(&["policy", "approve", "--by", "test"]);
+    let made = json!({"exit_code": 0, "problems": [], "weights_sha256": sha256_hex(b"v1")});
+    ws.record("t/ft", "training_run", "pass", 1, made);
+    for (model, failed) in [("a", 10), ("ft", 0)] {
+        let failed: Vec<String> = (0..failed).map(|i| i.to_string()).collect();
+        let d = json!({"model": {"sha256": sha256_hex(b"v1")}, "dataset": {"n": 10},
+            "result": {"n": 10, "failed_ids": failed}});
+        ws.record(&format!("t/{model}"), "model_evaluation", "pass", 1, d);
+    }
+    ws.deploy("a");
+    ws
+}
+
+/// A promotion and a rollback check the training run and the weights file, as
+/// a deployment does, and record both.
+#[test]
+fn a_promotion_and_a_rollback_check_the_training_and_the_weights_file() {
+    let ws = with_weights_on_disk();
+    let file = ws.dir.path().join("ft.gguf");
+    let newest = || ws.of_kind("deployment")[0].record.detail.clone();
+    let promote: &[&str] = &["promote", "x", "--candidate", "ft", "--task", "t"];
+    for command in [promote, &["rollback", "x"]] {
+        let before = ws.of_kind("deployment").len();
+        fs::write(&file, "v2").unwrap();
+        let (code, text) = ws.run(command);
+        assert_eq!(code, 1, "{command:?}: {text}");
+        assert!(text.contains("not deploying ft: weights"), "{text}");
+        assert_eq!(ws.of_kind("deployment").len(), before);
+
+        fs::write(&file, "v1").unwrap();
+        ws.ok(command);
+        let d = newest();
+        assert_eq!(d["model"], "ft");
+        assert_eq!(d["weights_sha256"], sha256_hex(b"v1"), "{d}");
+        assert_eq!(d["training"]["status"], "pass", "{d}");
+        ws.deploy("a");
+    }
+}
+
+/// Two results can be compared only if the same metric, prompt and dataset gave
+/// them: the evaluation of the current model must be as current as the other.
+#[test]
+fn a_promotion_does_not_compare_with_an_evaluation_under_another_definition() {
+    let ws = with_weights_on_disk();
+    let failed: Vec<String> = (0..10).map(|i| i.to_string()).collect();
+    let evaluated = |model: &str, n: u32, definition: Value| {
+        let failed = if model == "a" { &failed[..] } else { &[] };
+        let d = json!({"model": {"sha256": sha256_hex(b"v1")}, "dataset": {"n": 10},
+            "task_definition": definition, "result": {"n": 10, "failed_ids": failed}});
+        ws.record(&format!("t/{model}"), "model_evaluation", "pass", n, d)
+    };
+    let promote = &["promote", "x", "--candidate", "ft", "--task", "t"];
+    let system = sha256_hex(b"another prompt");
+    for (n, old, what) in [
+        (2, json!({"metric": "contains"}), "metric"),
+        (
+            3,
+            json!({"metric": "exact_match", "system_sha256": system}),
+            "system",
+        ),
+    ] {
+        let seq = evaluated("a", n, old);
+        let (code, text) = ws.run(promote);
+        assert_eq!(code, 1, "{what}: {text}");
+        let why = format!(
+            "evaluation #{seq} was made under another definition of task t (changed: {what})"
+        );
+        assert!(
+            text.contains(&why) && text.contains("evaluate it again"),
+            "{text}"
+        );
+        assert_eq!(ws.of_kind("deployment").len(), 1);
+    }
+    evaluated("a", 4, json!({"metric": "exact_match"}));
+    // The same for the candidate, even if the policy requires no evaluation.
+    let toml = ws.dir.path().join("intelos.toml");
+    let cfg = fs::read_to_string(&toml).unwrap();
+    fs::write(
+        &toml,
+        format!("[policy]\nrequire_evaluation = false\n{cfg}"),
+    )
+    .unwrap();
+    ws.ok(&["policy", "approve", "--by", "test"]);
+    evaluated("ft", 5, json!({"metric": "contains"}));
+    let (code, text) = ws.run(promote);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("ft has no evaluation under"), "{text}");
+    evaluated("ft", 6, json!({"metric": "exact_match"}));
+    ws.ok(promote);
+    assert_eq!(ws.of_kind("deployment")[0].record.detail["model"], "ft");
+}

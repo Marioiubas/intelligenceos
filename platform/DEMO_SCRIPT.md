@@ -2,7 +2,7 @@
 
 Every number below was measured in the Alpha 001 pilot and is in `pilot/results/` or the ledger. Say only what is here.
 
-Do not describe this as a multi-machine, GPU or production deployment. It ran on one 4-CPU host, on synthetic data, and it is **not accepted** (`ALPHA_001_ACCEPTANCE.md`).
+Do not describe this as a multi-machine, GPU or production deployment. It ran on one 4-CPU host, on synthetic data. The owner accepted Alpha 001 on 2026-12-31 for revision 6 of the acceptance package only, and without a human security or cryptographic review (`ALPHA_001_ACCEPTANCE.md`). The pilot numbers here are older than that revision.
 
 Running time is about 10 minutes, using pre-recorded results. A live rerun of the evaluations takes about an hour on 4 CPUs.
 
@@ -64,13 +64,13 @@ Show `pilot/results/promote-v2.txt`.
 
 ## 8. Trying to break it (1 min)
 
-Show `acceptance/results/acceptance.tsv`.
+Show `acceptance/results/acceptance.tsv`. These are the results of the first self-test, in December 2026, not of the accepted revision.
 
 - Refused: stale evidence, swapped weights, edited policy, a forbidden tool call, duplicate submission, a tampered ledger, missing isolation.
 - One real defect: released ComputeMesh 1.2.1 reports a cancelled job as success.
-- Two cases could not run: one because its integration is unmerged, and one because no reviewer holds pins for the binaries yet.
+- Two cases could not run at that time: one because its integration was unmerged, and one because no reviewer held pins for the binaries.
 - Every refusal counts only after a control showed the same setup succeeding. An earlier isolation result passed for the wrong reason; say so if asked.
 
 ## 9. Where it stands (30 s)
 
-"Not accepted. The suite was written by the same agent that built the pilot, so it is a self-test until someone independent runs it. We need two physical machines and the ComputeMesh fixes merged. Everything you saw is in a ledger whose hash chain verifies."
+"The owner accepted Alpha 001 on 31 December 2026, for one exact build. A separate reviewer ran the suite against signed pins and all 12 required cases passed. That reviewer was an AI agent of the same kind as the implementer, and no person has done a security or cryptographic review. It ran on one machine with synthetic data; two physical machines are still to come. The pilot you saw is in a ledger whose hash chain verifies."

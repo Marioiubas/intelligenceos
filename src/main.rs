@@ -9,7 +9,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 
 use intelligenceos::adapters::{codeproof, computemesh, neuralsurgeon, sandbox};
 use intelligenceos::evidence::{sha256_hex, validate_name, Envelope, NewRecord, Status};
-use intelligenceos::ledger::{Ledger, Query};
+use intelligenceos::ledger::{Ledger, Query, GENESIS};
 use intelligenceos::mcp::{McpConfig, Server};
 use intelligenceos::posture::{self, Requirement};
 use intelligenceos::render;
@@ -165,6 +165,11 @@ enum Cmd {
     },
     /// Recompute the ledger's hash chain; exit 1 if anything was tampered with.
     Verify {
+        /// A head hash printed by an earlier `verify` and kept outside this
+        /// machine. The ledger must still hold that record: exit 1 if the
+        /// chain was rewritten or its newest records were dropped since.
+        #[arg(long, value_name = "SHA256")]
+        expect_head: Option<String>,
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
     },
@@ -202,6 +207,11 @@ enum Cmd {
         /// (mixed operating systems; same commit required).
         #[arg(long, value_enum, default_value = "ship", requires = "mesh")]
         worker_bin: platform::WorkerBin,
+        /// Also write each item's expected answer, the model's answer and its
+        /// score to this new file (JSONL), so the result can be recomputed.
+        /// It holds the dataset's content: treat it like the dataset.
+        #[arg(long, conflicts_with = "mesh")]
+        answers: Option<PathBuf>,
         #[arg(long, value_enum, default_value = "text")]
         format: Format,
     },
@@ -653,9 +663,28 @@ fn run(cli: Cli) -> Result<i32> {
             }
             Ok(0)
         }
-        Cmd::Verify { format } => {
+        Cmd::Verify {
+            expect_head,
+            format,
+        } => {
             let ws = workspace(&cli.workspace)?;
-            let v = ws.open_ledger()?.verify()?;
+            let ledger = ws.open_ledger()?;
+            let mut v = ledger.verify()?;
+            if let Some(want) = expect_head {
+                let want = want.trim().to_ascii_lowercase();
+                if want.len() != 64 || !want.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    bail!("--expect-head needs the 64 hex digits that `intelos verify` printed");
+                }
+                if want == GENESIS {
+                    bail!("--expect-head: the head of an empty ledger proves nothing");
+                }
+                if v.ok && !ledger.has_hash(&want)? {
+                    v.ok = false;
+                    v.error = Some(format!(
+                        "no record has the expected head {want}: the chain was rewritten, or its newest records were dropped"
+                    ));
+                }
+            }
             match format {
                 Format::Json => println!("{}", serde_json::to_string_pretty(&v)?),
                 _ => {
@@ -692,6 +721,7 @@ fn run(cli: Cli) -> Result<i32> {
             mesh,
             shards,
             worker_bin,
+            answers,
             format,
         } => {
             let ws = workspace(&cli.workspace)?;
@@ -712,6 +742,7 @@ fn run(cli: Cli) -> Result<i32> {
                 &model,
                 concurrency,
                 limit,
+                answers.as_deref(),
                 matches!(format, Format::Json),
             )
         }

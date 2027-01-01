@@ -19,8 +19,14 @@
 lock_version: 1
 platform: noetform
 release: alpha-001
-written: 2026-12-17
-status: not-accepted   # see ALPHA_001_ACCEPTANCE.md: independent acceptance is outstanding
+revision: 6          # 1: 2026-12-17 to 2026-12-19 (intelligenceos d31db280); independently run 2026-12-27, NOT_ACCEPTED
+                     # 2: 2026-12-27 (intelligenceos 460f48eb); independently run 2026-12-27, ELIGIBLE
+                     # 3: 2026-12-27 (intelligenceos a52dc162); independently run 2026-12-27, ELIGIBLE
+                     # 4: 2026-12-27 (intelligenceos 1a6f3e2c); independently run 2026-12-28, ELIGIBLE
+                     # 5: 2026-12-28 (intelligenceos f07b1282); independently run 2026-12-31, NOT_ACCEPTED
+                     # 6: 2026-12-31 (intelligenceos a480c2bc); independently run 2026-12-31, ELIGIBLE; accepted by the owner 2026-12-31
+written: 2026-12-31
+status: accepted   # by the owner, revision 6 only, as pinned at intelligenceos a480c2bc; see ALPHA_001_ACCEPTANCE.md for the limits
 
 components:
   intelligenceos:
@@ -28,34 +34,28 @@ components:
     repo: https://github.com/Marioiubas/intelligenceos
     object_format: sha256
     default_branch: claude/sharp-ritchie-udj99b
-    default_commit: cc06e28f1fc6f5f0f4f87f2bedb70ef25d19914f14fb518b625caaef8ed860c7
-    alpha_branch: claude/busy-rubin-p01pxq   # PR #8, unmerged
-    alpha_commit: self   # the commit that contains this file
+    default_commit: 209ae9fa5ff3c442b82ed1c0ed72d6d4bc505f85d23f33e1a994f5f63a733af0   # revisions 2 to 6 are based on it
+    alpha_branch: claude/busy-rubin-p01pxq   # revisions 2 to 6 of the acceptance suite, unmerged when written
+    alpha_commit: self   # the commit that contains this file; for the accepted revision 6 that is a480c2bc
     released: false      # no tags exist
     binary: intelos
-    open_prs:
-      - number: 7
-        branch: sandbox-evidence
-        commit: fc75aa936c6d9055b2fef82e68b06961222daa16c93104ed4e047ba04b411fe8
-        state: unmerged, never CI-built (GitHub-hosted runners billing-blocked)
-      - number: 8
-        branch: claude/busy-rubin-p01pxq
-        state: unmerged (agent contracts, Studio agent contracts, Alpha 001 platform files)
 
   computemesh:
     role: placement and execution of jobs and services across workers
     repo: https://github.com/Marioiubas/computemesh
     object_format: sha1
-    released_commit: 4108eea9b005a4f7e371ad1a6b31079a436375e6   # main, tag v1.2.1
-    released_version: 1.2.1
-    alpha_commit: 0a8c35ca6d655e36430bd4830dcf14b0b04620b1      # pivot/services, draft PR #8
-    alpha_reason: only branch with the versioned `--json` CLI (computemesh.cli/v1) that intelos reads
-    released: false      # alpha_commit is unmerged; Cargo.toml still says 1.2.1 although docs say 1.3
-    binary: cmesh
+    alpha_commit: eba7a8495bbda1a48c5ead4c05f06dcaa3aaad09   # main, tag v1.6.1 (published 2026-12-27)
+    version: 1.6.1
+    released: true
+    binary: cmesh   # the official release file, not a local build
+    release_asset: cmesh-v1.6.1-x86_64-unknown-linux-gnu.tar.gz
+    release_asset_sha256: 751c3ce89396f0553f44499e091f6bdeca891f8038f754dd6b0f84c69f24c24e
+    binary_sha256: 1bd589ba7158b040b28e1e999152234eb930ffca931069cc54220cda37580e28   # equals the release's buildinfo
+    pilot_commit: 0a8c35ca6d655e36430bd4830dcf14b0b04620b1   # what the pilot of 2026-12-17 ran; now an ancestor of v1.6.1
     not_used:
-      - commit: 3a7aae38e561c8ccf111dd49de69df35144231b9
-        branch: sandbox-backend
-        why: draft PR #9; conflicts with pivot/services (15 files); its broker tests are skipped in CI
+      - commit: 4108eea9b005a4f7e371ad1a6b31079a436375e6
+        version: 1.2.1
+        why: known defect, `wait` exits 0 on a cancelled job. Revision 1 failed on it; fixed in 1.2.3. Do not use it for gates or evidence
       - commit: 095411addb228d0859b107d51d19b2b6059c9164
         branch: claude/intelos-integration
         why: superseded; based on 1.2.0; unversioned JSON
@@ -135,16 +135,16 @@ contracts:
     location: src/evidence.rs; docs/INTEGRATION_SPEC.md §2
   - id: computemesh.cli/v1
     owner: computemesh
-    location: src/cli_json.rs; docs/json-output.md (pivot/services only)
+    location: src/cli_json.rs; docs/json-output.md (released since 1.3.0)
     consumers: [intelos eval --mesh]   # since this lock; the earlier unversioned shape is still accepted
   - id: broker.exec/v1
     owner: sandbox
     location: code/crates/execspec/src/lib.rs; code/docs/contracts/execution-v1/
-    consumers: [computemesh sandbox-backend (unmerged), codeproof broker-exec-mode (unmerged)]
+    consumers: [computemesh (released since 1.3.0), codeproof broker-exec-mode (unmerged on 2026-12-17)]
   - id: broker.evidence/v1
     owner: sandbox
     location: code/crates/broker-cli/src/cmd/evidence.rs
-    consumers: ["intelos sandbox (PR #7, unmerged)"]
+    consumers: ["intelos sandbox (PR #7, merged)"]
     note: unsigned; `audit.verified` is the broker's own claim
   - id: codeproof.report 0.8.0 / acceptance 1.0.0 / gate 1.0.0
     owner: codeproof
@@ -201,8 +201,5 @@ datasets:
 
 blockers:
   - two physical workers: not available to this campaign (one cloud container, 4 CPUs, no GPU)
-  - GitHub-hosted CI: billing block (Chronos, AegisQ Perf/Fuzz, IntelligenceOS PR #7)
   - independent acceptance: CodeProof keys and acceptance contracts must be held by someone other than the implementing agent
   - AegisQ: P0a, P0b, G-CRYPTO and G-SEC human reviews
-  - ComputeMesh 1.2.1: wait exits 0 on a cancelled job (acceptance case cancelled-workload-released-1.2.1 FAIL)
-  - ComputeMesh broker backend: unmerged (PR #9), so isolation-unavailable-computemesh is MISSING

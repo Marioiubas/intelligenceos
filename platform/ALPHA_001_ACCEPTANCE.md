@@ -1,6 +1,27 @@
 # Alpha 001 acceptance
 
-**Verdict: NOT ACCEPTED.**
+**Verdict: ACCEPTED by the owner on 2026-12-31, for revision 6 of the acceptance package only.** This file reports that decision. The authoritative record is the owner's verdict in the private `noetform-assurance` repository (`alpha-001-r6/verdicts/2026-12-31.md`).
+
+## Update, 2026-12-31: revision 6 was `ELIGIBLE`, and the owner accepted it
+
+- **Independent run of revision 6: `ELIGIBLE`.** All 12 required cases PASS and all five cross-checks MATCH, against owner-signed pins, with no failed attempts. The reviewer was a separate session of the same kind of AI agent as the implementer, and the implementer wrote its task text.
+- **The acceptance covers one build:** `intelos` at `a480c2bc…` with the other artifacts pinned for revision 6. A later commit, including this one, is not covered.
+- **No human security or cryptographic review was done.** The owner waived both for Alpha 001 only.
+- **The owner accepted these known limits:**
+  - Everything ran on one machine, with synthetic data. No two physical machines were used.
+  - A job hit by a coordinator crash can be started twice.
+  - A process that leaves its process group can survive a cancel.
+  - Without seccomp, the refusal by a new broker worker is not tested.
+- **The reviewer listed six new weaknesses of the package,** and the owner accepted them as known issues. The verdict has the full list. These concern what the run shows:
+  - `duplicate-job-attempt` miscounts coordinator crashes, and could pass without any.
+  - The `LLAMA_LIBS` attacks change a list of digests, not a library.
+  - The `base-gguf` check went through a proxy that re-signs TLS, so it does not prove by itself where the file came from.
+  - Some Docker settings are recorded but not judged.
+- **What an acceptance does not say:** that the software is free of faults, or that it is ready for production.
+
+## The first assessment: NOT ACCEPTED (2026-12-17 to 2026-12-19)
+
+This is the original assessment, kept as it was written. The updates say what has changed since.
 
 The pilot ran end to end with real binaries and a real open-weight model, and most gates behaved as designed. Alpha 001 cannot be accepted, for five reasons:
 
@@ -14,6 +35,53 @@ The pilot ran end to end with real binaries and a real open-weight model, and mo
 5. **AegisQ human reviews (P0a, P0b, G-CRYPTO, G-SEC) are outstanding.** Nothing review-gated was used, and no agent recorded a review.
 
 Evidence is in `pilot/results/` and `acceptance/results/`. The ledger chain verifies at 25 records (head `e0e15099…`). Deviations from the pre-registered plan are in `pilot/results/DEVIATIONS.md`.
+
+## Update, 2026-12-31: revision 5 was `NOT_ACCEPTED`, revision 6 fixes the cause
+
+- **Independent run of revision 5: `NOT_ACCEPTED`.** 11 PASS, `binding` FAIL. All owner-signed digests matched and all five cross-checks were MATCH. The evidence is with the owner.
+- **The cause was the package's instructions.** They left the suite's files writable for the programs under test on machines where container shells start with umask `0000`. `binding` found that. It then did not try its 34 altered inputs, and the 11 PASS were made without the protection they rely on.
+- **This run showed no fault in `intelos` or the other programs.** It does not show that they are free of faults either.
+- **Revision 6 fixes the cause** and 10 of the 12 other weaknesses that the reviewer listed, and discloses two. See `acceptance/README.md`.
+- **It needs new signed pins and a new independent run.** The verdict stays NOT ACCEPTED until the owner records one. No human security or cryptographic review has been done, and no physical workers were used.
+
+## Update, 2026-12-28: revision 4 was `ELIGIBLE`, revision 5 fixes the weaknesses found
+
+- **Independent run of revision 4: `ELIGIBLE`.** All 12 required cases PASS and all five cross-checks MATCH, against owner-signed pins. The reviewer was again a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
+- **The reviewer listed 18 weaknesses,** two of them already disclosed. None is known to have changed that result.
+- **The owner's decision:** fix them before deciding.
+- **Revision 5 fixes 15 and discloses 3** that this repository cannot fix. Two were real gaps in `intelos`: an evaluation still counted after the task's bar or prompt changed, and `deploy` did not check the weights file again. See `acceptance/README.md`.
+- **It needs new signed pins and a new independent run.** The verdict stays NOT ACCEPTED until the owner records one. No human security or cryptographic review has been done, and no physical workers were used.
+
+## Update, 2026-12-27: revision 3 was `ELIGIBLE`, revision 4 fixes the new weaknesses found
+
+- **Independent run of revision 3: `ELIGIBLE`.** All 12 required cases PASS and all four cross-checks MATCH, against owner-signed pins. The reviewer was again a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
+- **The reviewer listed ten new weaknesses** in the suite and the package. None changed that result.
+- **The owner's decision:** fix them before accepting.
+- **Revision 4 fixes them.** It changes the suite and the signed tools, so it needs new signed pins and a new independent run. See `acceptance/README.md`.
+- **The verdict stays NOT ACCEPTED** until the owner records one. No human security or cryptographic review has been done, and no physical workers were used.
+
+## Update, 2026-12-27: revision 2 was `ELIGIBLE`, revision 3 fixes the weaknesses found
+
+- **Independent run of revision 2: `ELIGIBLE`.** All 12 required cases PASS and all four cross-checks MATCH, against owner-signed pins. The reviewer was a separate session of the same kind of AI agent as the implementer. The evidence is with the owner.
+- **The reviewer listed ten weaknesses** in the suite and the package. None changed that result.
+- **The owner's decision:** Alpha 001 is accepted after these weaknesses are fixed. The condition is not met by this document or by the implementing agent's own tests.
+- **Revision 3 fixes them.** It changes the suite and the signed tools, so it needs new signed pins and a new independent run. See `acceptance/README.md`.
+- **The verdict stays NOT ACCEPTED** until the owner records one. Item 3 above is still true: no physical workers were used.
+
+## Update, 2026-12-27: human reviews waived by the owner
+
+The owner has waived the human security and cryptographic reviews as conditions for accepting Alpha 001. The decision is on `main` of `noetform-assurance`, in `GOVERNANCE.md`, "Waivers". It replaces the human-review conditions in items 1 and 5 above.
+
+- **No human security or cryptographic review of Alpha 001 has been done.** Any description of Alpha 001 must say so.
+- It covers Alpha 001 only. AegisQ's own review gates (P0a, P0b, G-CRYPTO, G-SEC) still apply to AegisQ, and Alpha 001 uses nothing behind them.
+- Alpha 001 stays NOT ACCEPTED until an independent run against owner-signed pins is `ELIGIBLE` and the owner records a verdict.
+
+## Update, 2026-12-27: revision 1 was run independently, revision 2 is proposed
+
+- **Independent run of revision 1: `NOT_ACCEPTED`.** 11 PASS, `cancelled-workload-released-1.2.1` FAIL, `isolation-unavailable-computemesh` MISSING. All owner-signed digests matched. The evidence is with the owner.
+- **The rebuilt `intelos` did not match the pinned file.** The cause was the C compiler: Ubuntu had updated `gcc-13` from `13.3.0-6ubuntu2~24.04.1` to `~24.04.2`. The same source gives the pinned digest with the old package and the reviewer's digest with the new one. 21 bytes differ. Neither the source nor the pinned file was wrong, but the package did not pin the compiler.
+- **Revision 2** uses the official ComputeMesh 1.6.1 release, tests lost isolation through ComputeMesh for real, and pins the build environment. See `acceptance/README.md`.
+- **The verdict does not change.** Revision 2 is meant to resolve item 2 above and the ComputeMesh part of item 4, but only an independent run against owner-signed pins can show that. Items 1 and 3 are open; item 5 no longer blocks acceptance (see above). The rest of this document describes revision 1.
 
 ## Pilot (pre-registered in `pilot/PLAN.md`)
 
@@ -91,6 +159,14 @@ The harness was also checked against faults injected on purpose, with output kep
 - **The wrong LoRA passed as `SELECTED_GGUF`:** `holdout-quality` FAIL and `binding` FAIL.
 
 ## What would be needed to accept
+
+This list is from the first assessment. On 2026-12-31:
+
+- Item 1 is done, for revision 6.
+- Item 2 is done differently: since revision 2 the package uses a released ComputeMesh with the broker backend.
+- Item 3 is not done. The owner accepted it as a known limit.
+- Item 4 did not arise, because no AegisQ capability is in the path. AegisQ's own review gates still apply.
+- Item 5 is done for this repository: its CI runs again.
 
 1. The owner verifies and signs the pins. The independent reviewer then runs `run_review.sh` from the `noetform-assurance` package and reports `ELIGIBLE`, with its evidence. The current required cases include one known FAIL and one known MISSING (both covered by item 2 below), so an independent run today is expected to report `NOT_ACCEPTED`.
 2. ComputeMesh: either fix the cancelled-job exit code in a release or lock the alpha line as released, after review. Then merge the broker backend so the MISSING case can run.
