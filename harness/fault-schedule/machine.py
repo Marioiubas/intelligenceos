@@ -113,6 +113,7 @@ class Machine:
         self.newest = 0
         self.recorded = {}  # the deployment that each command recorded
         self.waiting = []  # requests to the control API that are not let in yet
+        self.let_in = None  # the last one that was
         self.selector = selectors.DefaultSelector()
         with open(f"{folder}/shared", "wb") as f:
             f.write(bytes(32))
@@ -640,10 +641,11 @@ class Machine:
                     else:
                         self.kill(task)
                     return
-        done = [t for t in self.tasks.values() if t.program is self.api and t.step == "say" and not t.over]
-        if task.step == "enter" and task.then and done:
-            # The one before it is done but has not answered yet. Whether this one is let in by now or a moment later is
-            # up to the threads of the control API; its turn comes after that answer.
+        before = self.let_in
+        if task.step == "enter" and task.then and before and before.step == "say" and not before.over:
+            # The one right before it is done but has not answered yet. Whether this one is let in by now or a moment later
+            # is up to the threads of the control API; its turn comes after that answer. An older answer that is still
+            # held up has nothing to do with it.
             self.log("goes", task.n, step=task.step)
             self.later(self.tick + 1, self.work, task)
             return
@@ -651,6 +653,8 @@ class Machine:
         self.clock()
         self.log("goes", task.n, step=task.step)
         if task.then:
+            if task.step == "enter":
+                self.let_in = task
             task.step, task.then, task.arrived = task.then, None, False
             self.later(self.tick + 1, self.work, task)
             return
@@ -658,12 +662,14 @@ class Machine:
             self.says(task)
             self.look(task.n)
             return
-        line, task.line = task.line, None
+        line, task.line, entering = task.line, None, task.step == "enter"
         if line:
-            if task.step == "enter":
+            if entering:
                 self.waiting.append(task)
             line.go()
             self.settles(task)
+            if entering and task.line:
+                self.let_in = task
         self.look(task.n)
         if task.line or task.over:
             self.next(task)

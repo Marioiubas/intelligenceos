@@ -115,6 +115,9 @@ What this cannot see:
 - A disk that loses what it had confirmed, a torn write, a loss of power, and a disk that is full for some writes and not for others.
 - A gateway that is held just before it writes, while another request comes. Its ledger is behind one lock, so the second one waits,
   and the run is inconclusive.
+- What goes on behind an answer that is held up. The harness stops the thread that would send it, and a request that waits for the
+  control API has been woken on that same thread. So it starts only when the answer is out. A slow client does not do that. A request
+  that comes later is not held up.
 - A program that is slow. One that is quiet for about 30 ms while another one is held counts as waiting for it. If it was only slow,
   the run is inconclusive, and not wrong. This can happen where `git` is slow.
 - A step that nobody has named. A fault can be only where `scenario.py` has a word for it.
@@ -144,6 +147,9 @@ wrote in it, but what the scenario made happen: an evaluation that was made to f
 | `w16` | A promotion was compared with an evaluation of the weights that the model in use is pinned to |
 | `w17` | A rollback that names a deployment undoes that one or none |
 | `w18` | A rollback that names none undoes the deployment that its operator saw |
+
+`w11` does not look at NeuralSurgeon's records. `intelos train` writes one of them before its own, so a training that is killed or fails
+between the two leaves it there (`training-half-recorded`). `docs/` does not say whether it may.
 
 For a gate, evidence is outdated in the sense of `w6` if it was so at every moment since the gate began: a gate takes the time before
 it reads, and one that is held in between can pass on evidence that has become too old. For a deployment `w1` looks at the moment of the
@@ -211,7 +217,7 @@ looked at it twice. 29 scenarios are copies from Chronos, with the digests that 
 harness, because the 29 left safeguards untouched; 23 of them were added after the two looks. Their predictions were made by the same
 model, without a change to it, before they ran here.
 
-The last 8 came later. A third look, at Chronos's predictions for a campaign, ran about 1,500 other scenarios with this harness and
+Another 8 came later. A third look, at Chronos's predictions for a campaign, ran about 1,500 other scenarios with this harness and
 found mistakes in the harness and in the model. In the harness these were corrected:
 
 - A promotion followed the order of the evaluations, and not what the scenario says about `better`.
@@ -222,3 +228,9 @@ found mistakes in the harness and in the model. In the harness these were correc
 The 68 older scenarios end as before. The 8 are made from scenarios that showed the mistakes, so they had run before their
 predictions were made, and those come from a corrected model (`+m3`). They keep the corrections in place, and are no evidence of
 their own.
+
+The last 3 came after Chronos's campaign of 12,040 runs, from an agent that reviewed it and from the author's answer to it. They had run
+before their predictions were made, and those come from a corrected model (`+m4`). `api-answer-held` keeps the mistake of the model that
+the campaign found: the control API can take the next request before the last answer is out. `api-older-answer-held` keeps a mistake of
+this harness: it held a request for every answer that was not out yet, and not only for the one right before it. No run of the campaign was
+different because of that.
