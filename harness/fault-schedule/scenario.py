@@ -13,7 +13,7 @@ STEPS = (
 
 ONE_WORD = re.compile(r"[a-z0-9_.][a-z0-9_.-]{0,63}")
 # The steps that the program has only since f9a021b.
-NEW_STEPS = ("read-newest",)
+NEW_STEPS = ("read-newest", "write-decision")
 NEWEST = "f9a021b"
 SIMULATION = "simulation:"
 EVALUATIONS = 12  # the stand-in for the model server has to tell them apart

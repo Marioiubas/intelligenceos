@@ -12,18 +12,13 @@ import json
 import os
 import shutil
 
+from checks import REFRESH
 from harness import built, each
 from machine import Machine  # noqa: F401  (the workers need it)
 from scenario import STEPS, Scenario
 from witness import Witness
 from workspace import NEWER
 
-# The README names this limit: whether a request is about to write its decision or its outcome is not to be seen while the
-# evidence is due to be read again or cannot be read.
-UNNAMED = (
-    "Trouble: the gateway does not explain its choice",
-    "Trouble: while the ledger cannot be read, nobody says which record this is",
-)
 TICKS = 7  # of an added pause: in no scenario does anything happen just as long after a step
 
 
@@ -53,6 +48,25 @@ def steps_of(log, newer):
             reached[e["n"], step] = number + 1
             places.append((e["n"], step, number))
     return places
+
+
+def cannot_say(scenario, log):
+    """Whether nobody could say which record a request was about to write when the run ended in trouble. The README names
+    the two cases: the ledger cannot be read then, or the gateway's evidence is due to be read again. Anything else that
+    the driver does not know is a mistake of the driver."""
+    unreadable, read = set(), 0
+    serves = [n for n, (_, kind, _) in enumerate(scenario.commands, 1) if kind in ("serve", "ask")]
+    failed = {(e["t"], e["n"]) for e in log if e["e"] == "point" and e["what"] == "failed" and e["text"] == "read"}
+    for e in log:
+        if e["e"] == "fault" and e["kind"] == "unreadable":
+            unreadable.add(e["fault"])
+        elif e["e"] == "fault" and e["kind"] == "over":
+            unreadable.discard(e["fault"])
+        elif e["e"] == "goes" and e["step"] == "read-deployments" and e["n"] in serves and (e["t"], e["n"]) not in failed:
+            read = e["t"]  # the last part of what the gateway reads
+        elif e["e"] == "trouble":
+            return bool(unreadable) or e["t"] - read >= REFRESH
+    return False
 
 
 def objects(scenario, faults, log, newer):
@@ -144,8 +158,8 @@ def check(args):
         mine = faults[-1]
         name = f"{scenario.name}: {mine['kind']} of command {mine['command']} before {mine['before']} number {mine['number']}"
         trouble = [e["why"] for e in log if e["e"] == "trouble"]
-        if trouble and mine["before"] in ("write-decision", "write-outcome") and all(w in UNNAMED for w in trouble):
-            # The README names this limit. The run is inconclusive, and that is what is checked here.
+        if trouble and mine["before"] in ("write-decision", "write-outcome") and cannot_say(scenario, log):
+            # The run is inconclusive, and that is right.
             count("places before a request's record where the harness says that it cannot put a fault", True, name)
             print(f"  cannot be put: {name}: {trouble[0]}")
             continue
