@@ -1,0 +1,98 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "simulation-alone",
+  "model": "intelos-control-209ae9f",
+  "scenario": "simulation-alone",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "subject": "simulation:raft",
+        "id": "e1",
+        "result": "pass",
+        "simulation": "valid"
+      }
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "chronos"
+        ]
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "model": "a",
+        "id": "e2",
+        "result": "pass",
+        "simulation": "false"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "chronos"
+        ]
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "ask": {
+        "model": "a",
+        "task": true
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A valid simulation is all the evidence there is, and then a record that only claims to be one."
+}

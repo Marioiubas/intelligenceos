@@ -1,0 +1,112 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "killed-deploys",
+  "model": "intelos-control-209ae9f",
+  "scenario": "killed-deploys",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "b",
+        "via": "api"
+      }
+    },
+    {
+      "at": 101,
+      "node": "n1",
+      "deploy": {
+        "model": "a",
+        "via": "api"
+      }
+    },
+    {
+      "at": 130,
+      "node": "n1",
+      "deploy": {
+        "model": "b",
+        "via": "api"
+      }
+    },
+    {
+      "at": 150,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "kill",
+      "command": 4,
+      "before": "append",
+      "number": 0
+    },
+    {
+      "at": 1,
+      "kind": "kill",
+      "command": 5,
+      "before": "say",
+      "number": 0
+    },
+    {
+      "at": 1,
+      "kind": "kill",
+      "command": 6,
+      "before": "append",
+      "number": 0
+    }
+  ],
+  "description": "deploy is killed right before it records and right after, on the command line and in the control API."
+}

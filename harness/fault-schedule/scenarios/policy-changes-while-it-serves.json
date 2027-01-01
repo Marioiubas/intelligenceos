@@ -1,0 +1,94 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "policy-changes-while-it-serves",
+  "model": "intelos-control-209ae9f",
+  "scenario": "policy-changes-while-it-serves",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "b"
+          }
+        ]
+      }
+    },
+    {
+      "at": 101,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 170,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 190,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 210,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A running gateway keeps the policy it started with, also when another one is approved."
+}

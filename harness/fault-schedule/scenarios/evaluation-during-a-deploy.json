@@ -1,0 +1,60 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "evaluation-during-a-deploy",
+  "model": "intelos-control-209ae9f",
+  "scenario": "evaluation-during-a-deploy",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 50,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "fail"
+      }
+    }
+  ],
+  "faults": [
+    {
+      "at": 1,
+      "kind": "pause",
+      "command": 3,
+      "before": "append",
+      "number": 0,
+      "ticks": 40
+    }
+  ],
+  "description": "An evaluation fails after deploy has read the evidence and before it records."
+}

@@ -1,0 +1,110 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "rollback-to-a-waived-training",
+  "model": "intelos-control-209ae9f",
+  "scenario": "rollback-to-a-waived-training",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "f",
+        "weights": "w1",
+        "base": "a"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "warned"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "evaluate": {
+        "model": "f",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "deploy": {
+        "model": "f"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "f",
+        "waive": true
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "rollback": {
+        "saw": 7
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "warned"
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 200,
+      "node": "n1",
+      "rollback": {
+        "saw": 10
+      }
+    }
+  ],
+  "faults": [],
+  "description": "A person waived the warnings of the training run. Going back to that deployment repeats their decision."
+}

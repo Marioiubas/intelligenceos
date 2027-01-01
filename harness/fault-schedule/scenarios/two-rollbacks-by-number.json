@@ -1,0 +1,79 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "two-rollbacks-by-number",
+  "model": "intelos-control-209ae9f",
+  "scenario": "two-rollbacks-by-number",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "rollback": {
+        "saw": 5,
+        "names": true,
+        "via": "api"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "rollback": {
+        "saw": 5,
+        "names": true,
+        "via": "api"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "The same, and both say which deployment they mean. At 209ae9f there is no way to say it."
+}

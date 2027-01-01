@@ -1,0 +1,100 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "promotion-after-an-edit",
+  "model": "intelos-control-f9a021b",
+  "scenario": "promotion-after-an-edit",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "edit": {
+        "models": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b"
+          },
+          {
+            "name": "c"
+          }
+        ]
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "serve": {}
+    }
+  ],
+  "faults": [],
+  "description": "The policy is edited and nobody approved it: a promotion has to wait."
+}

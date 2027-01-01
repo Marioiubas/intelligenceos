@@ -1,0 +1,70 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "compared-with-a-part",
+  "model": "intelos-control-f9a021b",
+  "scenario": "compared-with-a-part",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass",
+        "part": true
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "The newest evaluation of the model in use looked at a part of the data."
+}

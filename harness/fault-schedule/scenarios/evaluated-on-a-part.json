@@ -1,0 +1,78 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "evaluated-on-a-part",
+  "model": "intelos-control-209ae9f",
+  "scenario": "evaluated-on-a-part",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass",
+        "part": true
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "envelope": {
+        "source": "bench",
+        "model": "b",
+        "id": "e1",
+        "result": "pass",
+        "part": true
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "ask": {
+        "model": "a",
+        "task": true
+      }
+    }
+  ],
+  "faults": [],
+  "description": "eval --limit measures a part of the data and passes; so does another tool that says so."
+}

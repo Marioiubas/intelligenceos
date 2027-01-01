@@ -1,0 +1,60 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "clock-was-ahead",
+  "model": "intelos-control-209ae9f",
+  "scenario": "clock-was-ahead",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      }
+    ],
+    "max_age": 100
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [
+    {
+      "at": 10,
+      "kind": "clock",
+      "by": 20000
+    },
+    {
+      "at": 35,
+      "kind": "clock",
+      "by": -20000
+    }
+  ],
+  "description": "The clock is two hours ahead while the evaluation runs, and is set right."
+}

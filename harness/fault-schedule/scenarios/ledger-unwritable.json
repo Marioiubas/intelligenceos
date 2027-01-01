@@ -1,0 +1,97 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "ledger-unwritable",
+  "model": "intelos-control-209ae9f",
+  "scenario": "ledger-unwritable",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ]
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "ask": {
+        "model": "b",
+        "task": true
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "deploy": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "gate": {}
+    }
+  ],
+  "faults": [
+    {
+      "at": 78,
+      "kind": "unwritable",
+      "until": 175
+    }
+  ],
+  "description": "The ledger can be read but not written: programs end with an error, and the gateway is asked for something that is allowed and something that is not."
+}

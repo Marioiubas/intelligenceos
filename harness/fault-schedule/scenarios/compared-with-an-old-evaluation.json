@@ -1,0 +1,85 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "compared-with-an-old-evaluation",
+  "model": "intelos-control-f9a021b",
+  "scenario": "compared-with-an-old-evaluation",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      }
+    ],
+    "max_age": 200
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 260,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 280,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 300,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 320,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 340,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "The evaluation of the model in use is too old when another model is compared with it."
+}

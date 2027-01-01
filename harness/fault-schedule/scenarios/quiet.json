@@ -1,0 +1,176 @@
+{
+  "schema": "chronos-scenario/1",
+  "name": "quiet",
+  "model": "intelos-control-209ae9f",
+  "scenario": "quiet",
+  "seed": 1,
+  "conditions": {
+    "jitter": 0,
+    "loss": 0
+  },
+  "cluster": {
+    "models": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b"
+      },
+      {
+        "name": "f",
+        "weights": "w1",
+        "base": "a"
+      }
+    ],
+    "max_age": 900
+  },
+  "horizon": 1000,
+  "workload": [
+    {
+      "at": 1,
+      "node": "n1",
+      "approve": {}
+    },
+    {
+      "at": 20,
+      "node": "n1",
+      "evaluate": {
+        "model": "a",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 40,
+      "node": "n1",
+      "evaluate": {
+        "model": "b",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 60,
+      "node": "n1",
+      "train": {
+        "model": "f",
+        "weights": "w1",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 80,
+      "node": "n1",
+      "evaluate": {
+        "model": "f",
+        "result": "pass"
+      }
+    },
+    {
+      "at": 100,
+      "node": "n1",
+      "deploy": {
+        "model": "a"
+      }
+    },
+    {
+      "at": 120,
+      "node": "n1",
+      "promote": {
+        "model": "b"
+      }
+    },
+    {
+      "at": 140,
+      "node": "n1",
+      "rollback": {
+        "saw": 7
+      }
+    },
+    {
+      "at": 160,
+      "node": "n1",
+      "deploy": {
+        "model": "f"
+      }
+    },
+    {
+      "at": 180,
+      "node": "n1",
+      "read": {
+        "subject": "app",
+        "report": "r1",
+        "commit": 1,
+        "result": "pass"
+      }
+    },
+    {
+      "at": 200,
+      "node": "n1",
+      "envelope": {
+        "source": "chronos",
+        "subject": "simulation:raft",
+        "id": "e1",
+        "result": "pass",
+        "simulation": "valid"
+      }
+    },
+    {
+      "at": 220,
+      "node": "n1",
+      "gate": {}
+    },
+    {
+      "at": 240,
+      "node": "n1",
+      "gate": {
+        "requires": [
+          "codeproof/app"
+        ]
+      }
+    },
+    {
+      "at": 260,
+      "node": "n1",
+      "rollback": {
+        "saw": 9,
+        "names": true
+      }
+    },
+    {
+      "at": 280,
+      "node": "n1",
+      "serve": {}
+    },
+    {
+      "at": 300,
+      "node": "n1",
+      "ask": {
+        "model": "x"
+      }
+    },
+    {
+      "at": 320,
+      "node": "n1",
+      "ask": {
+        "model": "b",
+        "task": true
+      }
+    },
+    {
+      "at": 360,
+      "node": "n1",
+      "ask": {
+        "model": "auto",
+        "task": true
+      }
+    },
+    {
+      "at": 400,
+      "node": "n1",
+      "ask": {
+        "model": "b"
+      }
+    }
+  ],
+  "faults": [],
+  "description": "No fault, one command after the other: everything is allowed and every check has something to look at."
+}

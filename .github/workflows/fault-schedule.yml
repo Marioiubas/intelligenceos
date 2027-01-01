@@ -1,0 +1,119 @@
+name: fault-schedule
+
+# Fault schedules against the program of two pinned commits. See harness/fault-schedule/README.md. It says nothing about
+# the commit it runs in, so it runs only when the harness changes.
+on:
+  pull_request:
+    paths:
+      - "harness/fault-schedule/**"
+      - ".github/workflows/fault-schedule.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fault-schedule-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "1"
+  GIT_DEFAULT_HASH: sha256
+  RUST: "1.97.0"
+
+jobs:
+  run:
+    name: ${{ matrix.commit }}
+    # GitHub-hosted, and never the owner's machine: see ci.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        commit: [209ae9f, f9a021b]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # build.sh takes the pinned commits from the history.
+          fetch-depth: 0
+      - name: Rust
+        run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - name: Build
+        run: harness/fault-schedule/build.sh ${{ matrix.commit }} "$RUNNER_TEMP/fs"
+      - name: Runs
+        run: |
+          set -o pipefail
+          python3 harness/fault-schedule/harness.py run --build "$RUNNER_TEMP/fs" --out "$RUNNER_TEMP/runs" --runs 3 \
+            --known harness/fault-schedule/known.json \
+            harness/fault-schedule/scenarios/*.json | tee "$RUNNER_TEMP/runs.txt"
+      - name: Does the harness notice its own mistakes?
+        if: always()
+        run: |
+          set -o pipefail
+          python3 harness/fault-schedule/harness.py check --build "$RUNNER_TEMP/fs" --out "$RUNNER_TEMP/check" \
+            harness/fault-schedule/scenarios/*.json | tee "$RUNNER_TEMP/check.txt"
+      - name: Summary
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP"
+          {
+            echo "Implementation tests on one host, at ${{ matrix.commit }}. They accept nothing."
+            for f in runs.txt check.txt; do
+              if [ -f "$f" ]; then printf '\n```\n'; cat "$f"; printf '```\n'; fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: fault-schedule-${{ matrix.commit }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/runs/observations
+            ${{ runner.temp }}/runs/runs/*/*/log.jsonl
+            ${{ runner.temp }}/runs/runs/*/*/found.txt
+            ${{ runner.temp }}/runs.txt
+            ${{ runner.temp }}/check.txt
+            ${{ runner.temp }}/fs/build.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  damaged:
+    name: damaged copies, part ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Rust
+        run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - name: Build
+        run: harness/fault-schedule/build.sh f9a021b "$RUNNER_TEMP/fs"
+      - name: Is each safeguard missed when it is gone?
+        run: |
+          set -o pipefail
+          python3 harness/fault-schedule/damaged.py --build "$RUNNER_TEMP/fs" --out "$RUNNER_TEMP/damaged" \
+            --part ${{ matrix.part }} --of 3 harness/fault-schedule/scenarios/*.json | tee "$RUNNER_TEMP/damaged.txt"
+      - name: Summary
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP"
+          {
+            echo "Copies of f9a021b with one safeguard taken out, on one host."
+            if [ -f damaged.txt ]; then printf '\n```\n'; cat damaged.txt; printf '```\n'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: fault-schedule-damaged-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/damaged/damaged.csv
+            ${{ runner.temp }}/damaged/runs/*/found.txt
+          retention-days: 30
+          if-no-files-found: warn
