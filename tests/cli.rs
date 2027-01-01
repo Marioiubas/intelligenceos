@@ -1289,6 +1289,45 @@ fn call(id: i64, name: &str, args: Value) -> Value {
 }
 
 #[test]
+fn mcp_a_result_that_an_agent_reports_again_counts_again() {
+    let ws = Ws::new();
+    let report = |id, status: &str| {
+        let args = json!({"source": "agent", "subject": "s", "kind": "check",
+            "status": status, "title": format!("check: {status}")});
+        call(id, "record_evidence", args)
+    };
+    let gate = |id| call(id, "gate", json!({}));
+    let resp = mcp(
+        &ws,
+        &["--allow-write"],
+        &[
+            report(1, "fail"),
+            report(2, "pass"),
+            gate(3),
+            report(4, "fail"),
+            gate(5),
+            // The same result twice in a row is one record.
+            report(6, "fail"),
+            report(7, "pass"),
+            gate(8),
+        ],
+    );
+    let of = |i: usize| &resp[i - 1]["result"]["structuredContent"];
+    let recorded = [1, 2, 4, 6, 7].map(|i| {
+        let r = of(i);
+        (r["seq"].as_i64().unwrap(), r["duplicate"] == true)
+    });
+    assert_eq!(
+        recorded,
+        [(1, false), (2, false), (3, false), (3, true), (4, false)]
+    );
+    assert_eq!(
+        [3, 5, 8].map(|i| of(i)["verdict"].as_str().unwrap()),
+        ["pass", "fail", "pass"]
+    );
+}
+
+#[test]
 fn mcp_read_only_by_default() {
     let ws = Ws::new();
     let runs = fixtures().join("neuralsurgeon/runs");

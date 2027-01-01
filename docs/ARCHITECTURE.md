@@ -25,13 +25,13 @@ Every piece of evidence becomes one record (`src/evidence.rs`):
 | `status` | `pass`, `fail`, `inconclusive` or `info` |
 | `title` | One-line summary |
 | `detail` | Source-specific JSON (requirements, findings, job output) |
-| `payload_sha256` | SHA-256 of the raw artifact the record came from |
+| `payload_sha256` | SHA-256 of the raw artifact the record came from. For CodeProof also of the result of `check-proof`, for NeuralSurgeon also of `--fail-on`. A reading whose result comes back after another one gets a derived value ([INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §2) |
 | `recorded_at` | RFC 3339 UTC, seconds |
 | `prev_hash`, `hash` | Hash chain (below) |
 
 `info` records something that happened without a verdict (a job was submitted). It never affects the posture.
 
-Records are **idempotent** on `(source, subject, kind, payload_sha256)`: ingesting the same report twice returns the existing record.
+Records are **idempotent** on `(source, subject, kind, payload_sha256)`: ingesting the same report twice in a row, with the same result, returns the existing record. If another result was recorded in between, a built-in reader or the MCP tool `record_evidence` appends a new record (`Ledger::append_readings`), because the check ran again; an envelope with the same bytes stays the record it was.
 
 ## 2. The ledger and its hash chain
 
@@ -81,8 +81,9 @@ Details:
 
 `src/posture.rs`. For each `(source, subject, kind)` the newest non-`info` record is taken. Its *effective* status is `inconclusive` if it is stale:
 
-1. it is older than `max_age` (`intelos.toml` `[posture] max_age`, or `--max-age`); or
-2. it is a CodeProof report with a `git_commit`, its `root_path` exists on this machine, and that checkout's `HEAD` is now a different commit.
+1. it is older than `max_age` (`intelos.toml` `[posture] max_age`, or `--max-age`), or was recorded more than 5 minutes in the future;
+2. it is a CodeProof report with a `git_commit`, its `root_path` exists on this machine, and that checkout's `HEAD` is now a different commit or cannot be read; or
+3. its `detail.binds` no longer match or cannot be checked ([INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §5).
 
 Each entry is then placed in a group by `src/contracts.rs`: `simulation` when it satisfies a registered contract under `contracts/` (today Chronos's simulation evidence), `operational` otherwise. A record that claims a contract and breaks it stays operational and never counts as a pass: its `counted_status` is `inconclusive`, or `fail` when it failed. `status` and `effective` are kept for display. See [POSTURE_GROUPS.md](POSTURE_GROUPS.md).
 
@@ -138,20 +139,26 @@ intelos.toml ─► spec.rs (providers, models, tasks, policy; validated at load
                    ▼
                 ledger ◄── deploy / rollback (kind deployment, needs passing evidence)
                    │
-                   ▼  Evidence::load (fresh evaluations + current deployments, cached 5 s)
+                   ▼  Evidence::load (fresh evaluations + current deployments, re-read every 5 s)
  intelos serve ─► gateway.rs ─► router.rs ─► provider.rs ─► owned / confidential / external
-                   │  every decision → kind inference record (no content)
+                   │  before sending → kind routing_decision; outcome or refusal → kind inference (no content)
                    ▼
  intelos usage ─► owned share, refusals, cost
 ```
 
 The router applies its rules in this order:
 
-1. **Hard constraints.** The location must be allowed for the data class. For a task request, the model needs a fresh, passing evaluation of the same weights pin.
+1. **Hard constraints.** The location must be allowed for the data class. For a task request, the model needs a fresh, passing evaluation of the same weights pin over the whole dataset.
 2. **Preference:** `cost`, `quality` or `latency`.
 3. **Tie-breaks:** owned before external, then by name.
 
 If no model passes the hard constraints, the request is refused with every model's reasons. The evidence kinds are specified in [INTEGRATION_SPEC.md](INTEGRATION_SPEC.md) §7, and the threats in [THREAT_MODEL.md](THREAT_MODEL.md).
+
+### Recording a decision
+
+Reading the evidence and appending the deployment are separate steps, and other programs write to the same ledger. `deploy`, `rollback` and `promote` therefore note the newest `seq` before they read anything. `Ledger::append_unless_newer` then looks, in the transaction that appends, for a newer evaluation, deployment, training run or policy approval. If there is one, nothing is written and the decision is made again from the start, up to three times.
+
+The gateway serves only while its ledger works; [THREAT_MODEL.md](THREAT_MODEL.md) says what happens when it does not.
 
 ### Signed policy
 
@@ -166,9 +173,10 @@ If no model passes the hard constraints, the request is refused with every model
 `intelos promote ALIAS --candidate M` moves a deployment only if every one of these holds:
 1. the policy is approved;
 2. the candidate has a passing evaluation on the full dataset;
-3. the incumbent has a current evaluation on the same dataset digest;
+3. the incumbent has a current evaluation of the weights it uses now, on the same dataset digest;
 4. if the candidate declares `base`, a passing `training_run` produced exactly its pinned weights;
-5. on the paired items, the one-sided exact McNemar test (wins vs losses, Binomial(n, ½)) gives p < alpha (default 0.05).
+5. on the paired items, the one-sided exact McNemar test (wins vs losses, Binomial(n, ½)) gives p < alpha (default 0.05);
+6. the candidate's weights file, if it is on this machine, still has the pinned digest.
 
 The comparison is recorded in the deployment's `detail.promotion`.
 

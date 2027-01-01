@@ -33,7 +33,7 @@ The platform adds what none of the engines has:
 - **Task evaluations with honest statistics.** A model is good enough for a task only if the lower bound of its confidence interval clears the bar on enough samples. A small sample is `inconclusive`, never `pass`.
 - **Policy-enforcing inference gateway.** It is OpenAI-compatible. A data class decides where a request may run. A task decides which models have earned the right to serve it. When nothing qualifies, the request is refused rather than silently sent elsewhere.
 - **Deployments that need evidence.** An alias such as `orders` points to a model only while that model has a passing, fresh evaluation for the task. Rollback re-checks the evidence too.
-- **One tamper-evident ledger.** Every evaluation, deployment, routing decision and engine verdict is a hash-chained record. This is the audit trail a regulated customer asks for.
+- **One tamper-evident ledger.** Every evaluation, deployment, routing decision and engine verdict is a hash-chained record. A request whose routing decision cannot be recorded is not sent. This is the audit trail a regulated customer asks for.
 - **Usage economics.** It reports the share of requests that ran on owned hardware, and the cost avoided.
 
 The sales pitch is a measured version of the founding conversation's economics:

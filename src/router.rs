@@ -45,6 +45,9 @@ pub struct EvalSummary {
     /// What the task's definition was then (`eval::recorded_definition`).
     #[serde(skip)]
     pub definition: Value,
+    /// Set when it measured only a part of its dataset ("60 of 200 items").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partial: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -99,6 +102,10 @@ impl Evidence {
                     .and_then(Value::as_str)
                     .map(str::to_string),
                 definition: crate::eval::recorded_definition(&detail),
+                partial: f("/result/n")
+                    .zip(f("/dataset/n"))
+                    .filter(|(n, of)| n < of)
+                    .map(|(n, of)| format!("{n} of {of} items")),
             };
             // Several sources may evaluate the same pair; the newest wins.
             let key = (task.to_string(), model.to_string());
@@ -114,6 +121,27 @@ impl Evidence {
             deployments: load_deployments(ledger)?,
         })
     }
+}
+
+/// Why `e` is not an evaluation of the weights pinned now, if it is not.
+/// Without a pin there is nothing to compare.
+pub fn other_weights(pinned: Option<&str>, e: &EvalSummary) -> Option<String> {
+    let pinned = pinned?;
+    let Some(evaluated) = &e.model_sha256 else {
+        return Some(format!(
+            "evaluation #{} does not record which weights it measured",
+            e.seq
+        ));
+    };
+    let short = |s: &str| s.get(..12).unwrap_or(s).to_string();
+    (!pinned.eq_ignore_ascii_case(evaluated)).then(|| {
+        format!(
+            "evaluation #{} was of different weights ({}…), pinned {}…",
+            e.seq,
+            short(evaluated),
+            short(pinned)
+        )
+    })
 }
 
 pub fn load_deployments(ledger: &Ledger) -> Result<BTreeMap<String, Deployment>> {
@@ -298,18 +326,10 @@ pub fn route(cfg: &Config, ev: &Evidence, req: &Request) -> Result<Decision, Bad
                         }
                     }
                 }
-                if let (Some(pinned), Some(evaluated)) = (&m.sha256, &e.model_sha256) {
-                    if !pinned.eq_ignore_ascii_case(evaluated) {
-                        reasons.push(format!(
-                            "evaluation #{} was of different weights ({}…), pinned {}…",
-                            e.seq,
-                            &evaluated[..12.min(evaluated.len())],
-                            &pinned[..12.min(pinned.len())]
-                        ));
-                    }
-                } else if m.sha256.is_some() && e.model_sha256.is_none() {
+                reasons.extend(other_weights(m.sha256.as_deref(), e));
+                if let Some(part) = &e.partial {
                     reasons.push(format!(
-                        "evaluation #{} does not record which weights it measured",
+                        "evaluation #{} measured only {part}; run it in full",
                         e.seq
                     ));
                 }
@@ -424,6 +444,7 @@ mod tests {
             model_sha256: None,
             dataset_sha256: None,
             definition: Value::Null,
+            partial: None,
         }
     }
 

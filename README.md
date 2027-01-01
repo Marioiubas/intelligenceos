@@ -183,7 +183,7 @@ You can also put the hints in the body as `"intelos": {"task": …, "data_class"
 
 Responses carry `x-intelos-model`, `x-intelos-location` and `x-intelos-data-class`. A request no eligible model can serve gets `403 policy_denied` with the reasons. `POST /v1/route` explains a decision without sending anything.
 
-Each decision is recorded in the ledger: class, model, location, tokens, latency and cost. No prompt or completion text is stored.
+Each decision is recorded in the ledger before the request is sent, and its outcome afterwards: class, model, location, tokens, latency and cost. No prompt or completion text is stored. If the ledger cannot be written, or not read for 15 seconds, the gateway answers 503 instead of serving, and `/healthz` says `degraded` ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)).
 
 The gateway listens on loopback by default. To listen on any other address it needs `[gateway] token_env`. The client's `Authorization` header is never passed to a provider; provider keys stay in the gateway's environment.
 
@@ -234,21 +234,21 @@ Each shard reports the build it ran (version, git commit, uncommitted changes) a
 | `intelos ingest envelope <FILE\|->` | Record evidence from any other tool (below) |
 | `intelos record --source … --subject … --kind … --status … --title …` | Record evidence by hand or from a script |
 | `intelos mesh [--subject S] -- <cmesh args>` | Run `cmesh` and record the job outcome; exits with the recorded verdict (0 pass/info, 1 fail, 3 inconclusive; `cmesh`'s own code is in the record), or 2 for an intelos usage or ledger error. Unrecorded commands (e.g. `status`) return `cmesh`'s exit code unchanged, which can include 2 |
-| `intelos sandbox [--limit N]` | Import the Sandbox broker's evidence (`broker evidence`, `broker capabilities --json`; `INTELOS_BROKER` names the binary): one `sandbox_host` record and one `sandbox_session` record per session. Ids, digests, decision counts, hosts, MCP tools, approvals and credential names only; never a credential value, a body or tool arguments. An exec that succeeded is `pass`, one that failed is `fail`, a refusal or an unverified audit chain is `inconclusive`, agent sessions are `info`. Re-importing is idempotent |
+| `intelos sandbox [--limit N]` | Import the Sandbox broker's evidence (`broker evidence`, `broker capabilities --json`; `INTELOS_BROKER` names the binary): one `sandbox_host` record and one `sandbox_session` record per session. Ids, digests, decision counts, hosts, MCP tools, approvals and credential names only; never a credential value, a body or tool arguments. An exec that succeeded is `pass`, one that failed is `fail`, a refusal or an unverified audit chain is `inconclusive`, agent sessions are `info`. Re-importing adds only what changed since the last import |
 | `intelos status [--format text\|json\|markdown] [--max-age 7d] [--source S]` | Current posture: operational verdict, simulation evidence beside it; `--source` filters the list only |
 | `intelos gate [-r SOURCE[/SUBJECT]]...` | Exit 0 pass, 1 fail, 3 inconclusive; without `-r`, operational evidence only |
 | `intelos log [--source] [--subject] [--status] [-n 20]` | Records, newest first |
 | `intelos show <SEQ>` | One record with full detail and hashes |
 | `intelos verify [--expect-head SHA256]` | Recompute the hash chain; exit 1 on tampering. With a head hash that an earlier `verify` printed and that was kept elsewhere, also exit 1 if the chain was rewritten or its newest records were dropped |
 | `intelos models [--hash]` | Registered models, weight pins and evaluation status |
-| `intelos eval --task T --model M [-j 4] [--limit N] [--answers FILE] [--mesh --shards N [--worker-bin ship|installed]]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh. `--answers` also writes every item's expected and actual answer to a new file, so the score can be recomputed; that file holds the dataset's content |
+| `intelos eval --task T --model M [-j 4] [--limit N] [--answers FILE] [--mesh --shards N [--worker-bin ship|installed]]` | Evaluate a model on a task and record the result, optionally sharded on ComputeMesh. `--answers` also writes every item's expected and actual answer to a new file, so the score can be recomputed; that file holds the dataset's content. With `--limit` the result can fail but never pass: it measured only a part of the data |
 | `intelos policy status` / `approve --by NAME [--key K]` / `keygen PREFIX` | Show, approve or sign the routing policy |
 | `intelos train --task T --base M --as NAME --data F -- <command>` | Run a fine-tune and record it with its lineage |
 | `intelos promote ALIAS --candidate M --task T [--alpha 0.05]` | Move an alias to a candidate only if it is significantly better on the same items |
 | `intelos route [--task T] [--class C] [--model M]` | Explain which model a request would go to, and why the others were rejected |
 | `intelos serve [--listen ADDR] [--policy-key PUB]` | OpenAI-compatible gateway; refuses an unapproved policy |
-| `intelos deploy ALIAS --model M --task T` / `rollback ALIAS` / `deployments` | Evidence-gated aliases. The evaluation must be of the pinned weights, on the pinned dataset, under the task's current definition; weights that are on this machine are hashed again |
-| `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost, per day |
+| `intelos deploy ALIAS --model M --task T` / `rollback ALIAS [--undo SEQ]` / `deployments` | Evidence-gated aliases. The evaluation must be of the pinned weights, on the pinned dataset, under the task's current definition; weights that are on this machine are hashed again. `--undo` names the deployment to undo and refuses if another one is in force by now |
+| `intelos usage [--since 7d]` | Routed and refused requests, owned share, cost, per day, and requests whose outcome was not recorded |
 | `intelos agent check NAME --traces runs.jsonl` | Check an agent's recorded runs against its `[[agents]]` contracts (forbidden or allowed tools, step limit, approval before a tool, output fields) and record `agent_contract` evidence |
 | `intelos api [--listen ADDR]` | Control-plane HTTP API for Noetform Studio: reads, plus deploy and rollback with the CLI's checks. Writes need `$INTELOS_API_TOKEN` ([docs/CONTROL_API.md](docs/CONTROL_API.md)) |
 | `intelos mcp [--allow-write] [--allow-any-path]` | MCP server on stdio |

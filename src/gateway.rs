@@ -2,11 +2,18 @@
 //! data policy and the evaluation evidence on every request, and records every
 //! routing decision in the hash-chained ledger without recording content.
 //!
+//! The gateway serves only while its ledger works:
+//! * The decision to send a request to a model is recorded *before* it is sent
+//!   ([`DECISION_KIND`]), and its outcome afterwards ([`AUDIT_KIND`]). If the
+//!   decision cannot be recorded, nothing is sent and the answer is 503.
+//! * The evidence is re-read every `refresh`. If that keeps failing for
+//!   [`MISSED_REFRESHES`] of them, every request is refused with 503.
+//!
 //! Endpoints:
 //! * `POST /v1/chat/completions`: routed and proxied (streaming supported)
 //! * `GET  /v1/models`: models and deployment aliases
 //! * `POST /v1/route`: explain a routing decision without sending anything
-//! * `GET  /healthz`
+//! * `GET  /healthz`: also says whether the ledger can be read and written
 //!
 //! A request says what it is with headers `x-intelos-task` and
 //! `x-intelos-data-class`, or with a body field `"intelos": {"task", "data_class"}`
@@ -15,7 +22,7 @@
 //! is never forwarded: provider keys stay in the gateway.
 
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -36,7 +43,14 @@ use crate::provider::{cost_usd, usage, Clients};
 use crate::router::{self, Decision, Evidence};
 use crate::workspace::Workspace;
 
+/// The outcome of a request: refused, answered or failed upstream.
 pub const AUDIT_KIND: &str = "inference";
+/// The decision to send a request to a model, written before it is sent. One
+/// without an [`AUDIT_KIND`] record of the same `request_id` was sent (or was
+/// about to be), and its outcome is unknown.
+pub const DECISION_KIND: &str = "routing_decision";
+/// Refreshes that may fail in a row before the last evidence is too old.
+const MISSED_REFRESHES: u32 = 3;
 
 pub struct Gateway {
     ws: Workspace,
@@ -48,6 +62,22 @@ pub struct Gateway {
     refresh: Duration,
     counter: AtomicU64,
     policy: crate::policy::Check,
+    /// The last attempt to read the evidence failed.
+    unreadable: AtomicBool,
+    /// The last attempt to write an audit record failed.
+    unwritable: AtomicBool,
+    unwritten: Unwritten,
+}
+
+/// Audit records that could not be written since the start.
+#[derive(Default)]
+struct Unwritten {
+    /// The request was not sent.
+    decisions: AtomicU64,
+    /// The request was refused all the same.
+    refusals: AtomicU64,
+    /// The request was sent and answered; only its decision is recorded.
+    outcomes: AtomicU64,
 }
 
 pub struct Options {
@@ -90,6 +120,9 @@ impl Gateway {
             refresh: opts.refresh,
             counter: AtomicU64::new(0),
             policy,
+            unreadable: AtomicBool::new(false),
+            unwritable: AtomicBool::new(false),
+            unwritten: Unwritten::default(),
             ws,
         }))
     }
@@ -103,11 +136,15 @@ impl Gateway {
             .with_state(self.clone())
     }
 
-    async fn evidence(&self) -> Arc<Evidence> {
+    /// The evidence to decide from, at most `refresh` old, and whether it may
+    /// still be used. If the ledger cannot be read, the last evidence is good
+    /// for a little longer. After that nothing may be served from it: a newer
+    /// evaluation may have failed, or this one may have expired.
+    async fn evidence(&self) -> (Arc<Evidence>, bool) {
         {
             let g = self.evidence.read().await;
             if g.0.elapsed() < self.refresh {
-                return g.1.clone();
+                return (g.1.clone(), true);
             }
         }
         let ledger = self.ledger.clone();
@@ -119,11 +156,20 @@ impl Gateway {
         .await;
         let mut g = self.evidence.write().await;
         match fresh {
-            Ok(Ok(ev)) => *g = (Instant::now(), Arc::new(ev)),
-            // Keep serving with the previous evidence; try again next time.
-            other => eprintln!("intelos gateway: could not refresh evidence: {other:?}"),
+            Ok(Ok(ev)) => {
+                *g = (Instant::now(), Arc::new(ev));
+                self.unreadable.store(false, Ordering::Relaxed);
+            }
+            // The next request tries again.
+            other => {
+                crate::log(format_args!(
+                    "intelos gateway: could not refresh evidence: {other:?}"
+                ));
+                self.unreadable.store(true, Ordering::Relaxed);
+            }
         }
-        g.1.clone()
+        let usable = g.0.elapsed() < self.refresh * MISSED_REFRESHES;
+        (g.1.clone(), usable)
     }
 
     fn request_id(&self) -> String {
@@ -146,15 +192,23 @@ impl Gateway {
         constant_time_eq(got.as_bytes(), want.as_bytes())
     }
 
-    async fn audit(&self, title: String, subject: String, detail: Value) {
+    /// Write one audit record. False if it could not be written, which
+    /// `/healthz` then shows.
+    #[must_use]
+    async fn audit(&self, kind: &str, title: String, subject: String, detail: Value) -> bool {
         let id = detail["request_id"]
             .as_str()
             .unwrap_or_default()
             .to_string();
+        let lost = match (kind, detail["decision"].as_str()) {
+            (DECISION_KIND, _) => &self.unwritten.decisions,
+            (_, Some("refused")) => &self.unwritten.refusals,
+            _ => &self.unwritten.outcomes,
+        };
         let rec = NewRecord {
             source: crate::eval::SOURCE.into(),
             subject,
-            kind: AUDIT_KIND.into(),
+            kind: kind.into(),
             status: Status::Info,
             title,
             detail,
@@ -164,9 +218,14 @@ impl Gateway {
         let res =
             tokio::task::spawn_blocking(move || ledger.lock().expect("ledger lock").append(rec))
                 .await;
-        if !matches!(res, Ok(Ok(_))) {
-            eprintln!("intelos gateway: AUDIT WRITE FAILED: {res:?}");
+        // A duplicate is an older record: this one was not written.
+        let written = matches!(&res, Ok(Ok(a)) if !a.duplicate);
+        self.unwritable.store(!written, Ordering::Relaxed);
+        if !written {
+            lost.fetch_add(1, Ordering::Relaxed);
+            crate::log(format_args!("intelos gateway: AUDIT WRITE FAILED: {res:?}"));
         }
+        written
     }
 }
 
@@ -188,13 +247,13 @@ pub async fn serve(gw: Arc<Gateway>, listen: Option<String>) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("binding {addr}"))?;
-    eprintln!(
+    crate::log(format_args!(
         "intelos gateway on http://{}/v1  (policy: default class {}, {} model(s), {} deployment(s))",
         listener.local_addr()?,
         gw.ws.config.policy.default_class,
         gw.ws.config.models.len(),
-        gw.evidence().await.deployments.len()
-    );
+        gw.evidence().await.0.deployments.len()
+    ));
     axum::serve(listener, gw.router())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
@@ -211,10 +270,43 @@ fn error(status: StatusCode, kind: &str, message: String, extra: Option<Value>) 
     (status, Json(body)).into_response()
 }
 
+fn evidence_unavailable() -> Response {
+    error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "evidence_unavailable",
+        "the gateway cannot read its evidence, so it cannot tell which models may serve".into(),
+        None,
+    )
+}
+
+/// 200 as long as the gateway runs. `status` is `degraded` while the ledger
+/// cannot be read or written; requests are then refused, or soon will be.
+/// `ledger.write` is what the last request saw: only a request writes.
 async fn healthz(State(gw): State<Arc<Gateway>>) -> Json<Value> {
+    // Read the ledger if that is due, so that this does not say `ok` only
+    // because nobody has asked for a while.
+    let _ = gw.evidence().await;
+    let state = |failed: &AtomicBool| {
+        if failed.load(Ordering::Relaxed) {
+            "failing"
+        } else {
+            "ok"
+        }
+    };
+    let lost = |n: &AtomicU64| n.load(Ordering::Relaxed);
+    let (read, write) = (state(&gw.unreadable), state(&gw.unwritable));
+    let status = if (read, write) == ("ok", "ok") {
+        "ok"
+    } else {
+        "degraded"
+    };
     Json(
-        json!({"status": "ok", "policy_sha256": gw.policy.policy_sha256,
-                "policy_approval_seq": gw.policy.approval_seq}),
+        json!({"status": status, "policy_sha256": gw.policy.policy_sha256,
+                "policy_approval_seq": gw.policy.approval_seq,
+                "ledger": {"read": read, "write": write,
+                           "unwritten": {"decisions": lost(&gw.unwritten.decisions),
+                                         "refusals": lost(&gw.unwritten.refusals),
+                                         "outcomes": lost(&gw.unwritten.outcomes)}}}),
     )
 }
 
@@ -228,7 +320,10 @@ async fn models(State(gw): State<Arc<Gateway>>, headers: HeaderMap) -> Response 
         );
     }
     let cfg = &gw.ws.config;
-    let ev = gw.evidence().await;
+    let (ev, usable) = gw.evidence().await;
+    if !usable {
+        return evidence_unavailable();
+    }
     let mut data: Vec<Value> = cfg
         .models
         .iter()
@@ -301,7 +396,10 @@ async fn explain(
             .and_then(Value::as_str)
             .map(str::to_string);
     }
-    let ev = gw.evidence().await;
+    let (ev, usable) = gw.evidence().await;
+    if !usable {
+        return evidence_unavailable();
+    }
     match router::route(&gw.ws.config, &ev, &req) {
         Ok(d) => Json(serde_json::to_value(d).unwrap_or_default()).into_response(),
         Err(router::BadRequest(m)) => {
@@ -356,10 +454,12 @@ async fn chat(
         );
     }
     let req = routing_request(&headers, &mut body);
-    let ev = gw.evidence().await;
     let cfg = &gw.ws.config;
+    let (ev, usable) = gw.evidence().await;
     let decision = match router::route(cfg, &ev, &req) {
         Ok(d) => d,
+        // The deployment may be one that could not be read.
+        Err(_) if !usable => return evidence_unavailable(),
         Err(router::BadRequest(m)) => {
             return error(StatusCode::BAD_REQUEST, "invalid_request_error", m, None)
         }
@@ -369,16 +469,28 @@ async fn chat(
     let mut detail = audit_detail(&id, &decision, &body);
     detail["policy_sha256"] = json!(gw.policy.policy_sha256);
 
+    if !usable {
+        detail["decision"] = json!("refused");
+        detail["reason"] = json!("the evidence in the ledger cannot be read");
+        let title = format!("refused · {} · {subject}", decision.data_class);
+        let _ = gw.audit(AUDIT_KIND, title, subject, detail).await;
+        let mut r = evidence_unavailable();
+        set_header(&mut r, "x-intelos-request-id", &id);
+        return r;
+    }
+
     let Some(model_name) = decision.selected.clone() else {
         let why = decision.refusal.clone().unwrap_or_default();
         detail["decision"] = json!("refused");
         detail["reason"] = json!(why);
-        gw.audit(
-            format!("refused · {} · {subject}", decision.data_class),
-            subject,
-            detail,
-        )
-        .await;
+        let _ = gw
+            .audit(
+                AUDIT_KIND,
+                format!("refused · {} · {subject}", decision.data_class),
+                subject,
+                detail,
+            )
+            .await;
         let mut r = error(
             StatusCode::FORBIDDEN,
             "policy_denied",
@@ -420,7 +532,33 @@ async fn chat(
     detail["provider"] = json!(provider.name);
     detail["location"] = json!(provider.location);
     detail["evaluation_seq"] = json!(eval_seq);
+    let title = format!(
+        "{} · {} → {} ({})",
+        decision.data_class,
+        subject,
+        model.name,
+        provider.location.as_str()
+    );
 
+    // First the record, then the request: what was sent is always in the
+    // ledger, also if this process dies or the client goes away meanwhile.
+    let decided = format!("{title} · decided");
+    if !gw
+        .audit(DECISION_KIND, decided, subject.clone(), detail.clone())
+        .await
+    {
+        let mut r = error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "audit_unavailable",
+            "the gateway cannot record this decision, so the request was not sent".into(),
+            None,
+        );
+        set_header(&mut r, "x-intelos-request-id", &id);
+        return r;
+    }
+
+    // From here the request may have been sent. If its outcome cannot be
+    // recorded, the decision still is, and /healthz shows the gap.
     let t0 = Instant::now();
     let upstream = gw.clients.chat(provider, &body).await;
     let resp = match upstream {
@@ -429,16 +567,18 @@ async fn chat(
             detail["decision"] = json!("upstream_error");
             detail["error"] = json!(format!("{e:#}"));
             detail["latency_ms"] = json!(t0.elapsed().as_millis() as u64);
-            gw.audit(
-                format!(
-                    "upstream error · {} ({}) · {subject}",
-                    model.name,
-                    provider.location.as_str()
-                ),
-                subject,
-                detail,
-            )
-            .await;
+            let _ = gw
+                .audit(
+                    AUDIT_KIND,
+                    format!(
+                        "upstream error · {} ({}) · {subject}",
+                        model.name,
+                        provider.location.as_str()
+                    ),
+                    subject,
+                    detail,
+                )
+                .await;
             let mut r = error(
                 StatusCode::BAD_GATEWAY,
                 "upstream_error",
@@ -457,20 +597,13 @@ async fn chat(
         ("x-intelos-location", provider.location.as_str().to_string()),
         ("x-intelos-data-class", decision.data_class.clone()),
     ];
-    let title = format!(
-        "{} · {} → {} ({})",
-        decision.data_class,
-        subject,
-        model.name,
-        provider.location.as_str()
-    );
 
     if streaming && status.is_success() {
         // Audit the decision now; the stream's size and timing are not recorded.
         detail["latency_ms_to_headers"] = json!(t0.elapsed().as_millis() as u64);
         // Token counts are not known for a stream; a free provider still costs 0.
         detail["usd"] = json!(cost_usd(provider, None, None));
-        gw.audit(title, subject, detail).await;
+        let _ = gw.audit(AUDIT_KIND, title, subject, detail).await;
         let ct = resp
             .headers()
             .get("content-type")
@@ -492,8 +625,8 @@ async fn chat(
     detail["prompt_tokens"] = json!(pt);
     detail["completion_tokens"] = json!(ct);
     detail["usd"] = json!(cost_usd(provider, pt, ct));
-    gw.audit(format!("{title} · {latency}ms"), subject, detail)
-        .await;
+    let title = format!("{title} · {latency}ms");
+    let _ = gw.audit(AUDIT_KIND, title, subject, detail).await;
 
     let mut r = Response::new(Body::from(bytes));
     *r.status_mut() = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);

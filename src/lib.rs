@@ -23,3 +23,10 @@ pub mod router;
 pub mod spec;
 pub mod train;
 pub mod workspace;
+
+/// Write a line to a server's log (standard error). `eprintln!` panics when
+/// that fails, for example on a full disk, and the client then gets no answer.
+pub(crate) fn log(line: std::fmt::Arguments<'_>) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "{line}");
+}
