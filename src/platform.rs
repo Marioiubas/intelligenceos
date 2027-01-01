@@ -825,11 +825,23 @@ fn promote_once(
             "the incumbent {incumbent} has no evaluation of the weights it uses now: {why}; evaluate it again"
         ));
     }
+    // Results of different metrics or prompts cannot be compared either. This
+    // holds for the candidate even if the policy requires no evaluation.
+    let t = ws.config.task(task).expect("checked");
+    let cand_eval = ev.evals.get(&(task.to_string(), candidate.to_string()));
+    for (model, e) in [(candidate, cand_eval), (&incumbent, Some(inc_eval))] {
+        let changed = e.map(|e| router::other_definition(t, e));
+        if let Some(why) = changed.filter(|c| !c.is_empty()) {
+            return refuse(format!(
+                "{model} has no evaluation under the task's current definition: {}; evaluate it again",
+                why.join("; ")
+            ));
+        }
+    }
     let training = match lineage(ws, &ledger, candidate, task, waiver) {
         Ok(l) => l,
         Err(e) => return refuse(format!("{e:#}")),
     };
-    let t = ws.config.task(task).expect("checked");
     let ds = eval::load_dataset(&ws.resolve(&t.dataset), t.dataset_sha256.as_deref())?;
     let ids: Vec<String> = ds.items.iter().map(|i| i.id.clone()).collect();
     let failed = |d: &Value| -> BTreeSet<String> {

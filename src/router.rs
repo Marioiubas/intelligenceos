@@ -23,7 +23,7 @@ use serde_json::Value;
 use crate::evidence::Status;
 use crate::ledger::{Ledger, Query};
 use crate::posture;
-use crate::spec::{Location, Prefer};
+use crate::spec::{Location, Prefer, TaskSpec};
 use crate::workspace::Config;
 
 pub const DEPLOYMENT_KIND: &str = "deployment";
@@ -123,6 +123,37 @@ impl Evidence {
     }
 }
 
+/// Why `e` does not hold for the task as it is defined now: a changed bar,
+/// metric, prompt or dataset needs a new evaluation. Empty if it holds.
+pub fn other_definition(task: &TaskSpec, e: &EvalSummary) -> Vec<String> {
+    let mut reasons = Vec::new();
+    let changed = crate::eval::definition_changes(task, &e.definition);
+    if !changed.is_empty() {
+        reasons.push(format!(
+            "evaluation #{} was made under another definition of task {} (changed: {})",
+            e.seq,
+            task.name,
+            changed.join(", ")
+        ));
+    }
+    if let (Some(pinned), Some(measured)) = (&task.dataset_sha256, &e.dataset_sha256) {
+        if !pinned.eq_ignore_ascii_case(measured) {
+            reasons.push(format!(
+                "evaluation #{} measured another dataset ({}…), task {} pins {}…",
+                e.seq,
+                short(measured),
+                task.name,
+                short(pinned)
+            ));
+        }
+    }
+    reasons
+}
+
+fn short(digest: &str) -> &str {
+    digest.get(..12).unwrap_or(digest)
+}
+
 /// Why `e` is not an evaluation of the weights pinned now, if it is not.
 /// Without a pin there is nothing to compare.
 pub fn other_weights(pinned: Option<&str>, e: &EvalSummary) -> Option<String> {
@@ -133,7 +164,6 @@ pub fn other_weights(pinned: Option<&str>, e: &EvalSummary) -> Option<String> {
             e.seq
         ));
     };
-    let short = |s: &str| s.get(..12).unwrap_or(s).to_string();
     (!pinned.eq_ignore_ascii_case(evaluated)).then(|| {
         format!(
             "evaluation #{} was of different weights ({}…), pinned {}…",
@@ -302,29 +332,8 @@ pub fn route(cfg: &Config, ev: &Evidence, req: &Request) -> Result<Decision, Bad
                         None => format!("evaluation #{} is {}", e.seq, e.status.as_str()),
                     });
                 }
-                // The verdict holds for the task as it was defined then. A
-                // changed bar, metric, prompt or dataset needs a new evaluation.
                 if let Some(spec) = cfg.task(t) {
-                    let changed = crate::eval::definition_changes(spec, &e.definition);
-                    if !changed.is_empty() {
-                        reasons.push(format!(
-                            "evaluation #{} was made under another definition of task {t} (changed: {})",
-                            e.seq,
-                            changed.join(", ")
-                        ));
-                    }
-                    if let (Some(pinned), Some(measured)) =
-                        (&spec.dataset_sha256, &e.dataset_sha256)
-                    {
-                        if !pinned.eq_ignore_ascii_case(measured) {
-                            reasons.push(format!(
-                                "evaluation #{} measured another dataset ({}…), task {t} pins {}…",
-                                e.seq,
-                                &measured[..12.min(measured.len())],
-                                &pinned[..12.min(pinned.len())]
-                            ));
-                        }
-                    }
+                    reasons.extend(other_definition(spec, e));
                 }
                 reasons.extend(other_weights(m.sha256.as_deref(), e));
                 if let Some(part) = &e.partial {

@@ -205,7 +205,7 @@ intelos eval --task ticket-routing --model qwen-0.5b-tickets
 intelos promote tickets --candidate qwen-0.5b-tickets --task ticket-routing
 ```
 
-`promote` needs a passing training run whose weights digest matches the candidate's pin, a passing full evaluation of the candidate, and a current evaluation of the incumbent on the same dataset digest. Two overlapping confidence intervals are not enough: it counts items only the candidate got right against items only the incumbent got right. [examples/ticket-routing](examples/ticket-routing) is a real run.
+`promote` needs a passing training run whose weights digest matches the candidate's pin, a passing full evaluation of the candidate, and a current evaluation of the incumbent on the same dataset digest and under the task's current definition. After a change to the task, evaluate both models again. Two overlapping confidence intervals are not enough: it counts items only the candidate got right against items only the incumbent got right. [examples/ticket-routing](examples/ticket-routing) is a real run.
 
 ## Evaluate on ComputeMesh
 
