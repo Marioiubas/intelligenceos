@@ -330,6 +330,128 @@
           }
         }
       }
+    },
+    {
+      "id": "chronos.campaign/3",
+      "status": "draft",
+      "note": "No consumer yet: nothing in IntelligenceOS reads this format. Merge only when something does.",
+      "owner": "chronos",
+      "owner_repository": "Marioiubas/chronos",
+      "semantics": [
+        "contracts/chronos/campaign/3/README.md",
+        "contracts/chronos/campaign/2/README.md",
+        "contracts/chronos/campaign/1/README.md",
+        "Chronos docs/05-decisions/0074-commit-names-of-64-digits.md"
+      ],
+      "schema": "contracts/chronos/campaign/3/campaign.schema.json",
+      "extends": {},
+      "consumer": null,
+      "posture_group": null,
+      "producer": {
+        "command": "written by hand; read by chronos campaign FILE OBSERVATIONS DIR",
+        "fixtures_from": "version 1's valid fixture with its schema field changed and not_seen added afterwards, as its README says: no campaign of this version has been run yet"
+      },
+      "files": {
+        "contracts/chronos/campaign/3/campaign.schema.json": "a93bf31016a2dd2c84f93b0f1e4801064059a6609b239156b80312d1b3a792d0",
+        "contracts/chronos/campaign/3/README.md": "86da569bfb0f8667bb447ee0473a5c68898f895b859ae1361398dabb1015be9e"
+      },
+      "fixtures": {
+        "valid": {
+          "contracts/chronos/campaign/3/fixtures/valid/computemesh-1.3.0-services.json": "04434ed2efa5e4fd331df7a6e6fdf0f2b0aa6fe781a5cb025ec093c11a827bf2"
+        },
+        "invalid": {
+          "contracts/chronos/campaign/3/fixtures/invalid/accepts-a-release.json": {
+            "sha256": "04f1be08c9ede04ba31bc51a9f187b4dc009398c58144a59af935b9b6d7c1f6e",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "accepts is \"ComputeMesh 1.3.0\", but it can only be \"nothing\""
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/blank-reason.json": {
+            "sha256": "8687426fe602d29d0493a0f45c1768a806fe3a93cf8445866a6f81e886a3c630",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "why in not_seen[22] is not a text"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/excuse-says-it-was-reviewed.json": {
+            "sha256": "fb756ed8eddb527614645976f058fbc61c72b11aa6f3baf0c803505ad1874ed1",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "unknown key reviewed_by in not_seen[22]"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/excused-twice.json": {
+            "sha256": "3af1deb94821908a6720d4bc2548e4960cfb8b28b9929df6556263a6417b2675",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C9: health_kills is given twice in not_seen"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/excuses-an-outcome.json": {
+            "sha256": "62684b3352194e2ba962249a033af338903343808f6328859486bd13ad541c13",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C8: not_seen[23] fits nothing in scenarios"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/misspelt-check.json": {
+            "sha256": "e5be4c3abeeb26f61e4b4d9535e8ef93e2820f2b66733c3b77ace1ed4ea27330",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C8: not_seen[0] fits nothing in scenarios"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/no-not-seen.json": {
+            "sha256": "ec573a8ba0f59ed6d2dc253fdf8d9bcc91d5279676af3b34091cd6d726d2fd9c",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "the campaign has no not_seen"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/no-platforms.json": {
+            "sha256": "decc6942057c7c8b72b8fa841f4e42399e358207a2e7404bb26ca151a8feb0e9",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "not_seen[22] has no platforms"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/no-reason.json": {
+            "sha256": "fc51f54263c19052fb47e5cd08c3b288156a2087f94030b62b548131ab9e4d40",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "not_seen[22] has no why"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/no-scenario.json": {
+            "sha256": "9ea4d0e14ce82a684c446974f03d6d16898602a6f4f5784514133c5635382783",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "not_seen[14] fits nothing in scenarios"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/not-in-that-scenario.json": {
+            "sha256": "a80a1bb4511f354730a79a2811b2f782b51d9b91fdf5d1a069c9a38f8579ff95",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C8: no run of service-stop can have it"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/scenario-given-twice.json": {
+            "sha256": "be8f5ff41be58d8e72de149dbd8da3a5bf28a1f917c994ae7ca039825ad43c2d",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "service-start-fails is given twice in not_seen[20]"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/unknown-platform.json": {
+            "sha256": "2426e9ba475bbc7253cdfc907e5d016d388c94ce60de207c446e4fcd94724662",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C7: platforms in not_seen[22] has a name the campaign has not"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/unknown-scenario.json": {
+            "sha256": "cdbbe48a89ab49af57b38f629c39f067d11d25610b459818e76de03938da00ce",
+            "outcome": "refused",
+            "by": "consistency",
+            "reason": "C7: scenarios in not_seen[20] has a name the campaign has not"
+          },
+          "contracts/chronos/campaign/3/fixtures/invalid/version-2.json": {
+            "sha256": "914bbac7d3eda9f8e47ddb9c64e16b6a2642cb48241ba4a029dad27360841cc7",
+            "outcome": "refused",
+            "by": "schema",
+            "reason": "schema is not chronos-campaign/3"
+          }
+        }
+      }
     }
   ]
 }
